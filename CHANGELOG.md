@@ -1,5 +1,15 @@
 # Changelog
 
+## Beta 0.4.2l — 2026-11-28
+
+- Added 20 original painterly WebP locality illustrations (four architectural families × five population tiers), 857,471-byte JS pack.
+- Settlement cards and detail sheets choose art from current era and actual simulated population. Existing era banners stay unchanged.
+- 13 engine eras grouped into historical (1000–1799), industrial (1800–1949), contemporary (1950–2049), and future (2050+). Reuses the existing five demographic thresholds; legacy saves without demographics use the slot's original tier.
+- Generic illustrative scenery, not a reconstruction of named real locations; no new playable slots or demographic rules. The art changes by family and tier rather than every individual year.
+- Cache and script order updated. Core blob unchanged; no save key, schema, action, or balance changes.
+- Validation: 388 JavaScript assertions executed against the remote registry and art pack, with a stub of the existing population classification; 8 remote integration checks and game/service-worker syntax checks passed. Reproducible registry tests: `node tests/painterly-localities.cjs`. Full gameplay regression, actual browser rendering, live Pages deployment and mobile acceptance not verified.
+- Next: 0.4.2m event illustrations.
+
 ## Beta 0.4.2k — 2026-11-28
 
 - Added nine original painted WebP property illustrations: factory, rail depot, commercial building, hotel, office building, logistics center, technology company, skyscraper and robotics laboratory.
