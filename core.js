@@ -186,6 +186,19 @@
   };
   H.TRADE_ORDER = ['farmer', 'smith', 'merchant', 'innkeeper', 'soldier', 'cleric', 'scribe', 'physician', 'mason', 'navigator'];
 
+  /* World careers: numeric values are game balance, not real salaries. */
+  var careerRows=[["banker","Banker",1700,23,105,14,0,0.35,1,1,"Manage loans and capital; earnings vary with business conditions.",[0.65,1.15,1.2,1.35]],["researcher","Researcher",1700,21,100,15,0,0.18,1,1,"Research and scholarship reward sustained education.",[0.8,1,1.05,1.4]],["laborer","Factory worker",1800,13,22,6,2,0.12,0,0,"Accessible industrial employment with modest pay.",[1,1.25,1.2,1.05]],["industrialist","Industrialist",1800,28,150,20,1,0.4,1,1,"Manage industrial production and accept variable profits.",[0.8,1.25,1.35,1.2]],["engineer","Engineer",1800,25,120,18,1,0.15,1,1,"Design machinery and infrastructure.",[0.9,1.2,1.15,1.25]],["train_driver","Train driver",1850,21,75,12,2,0.15,1,0,"Operate rail services; the work is physically demanding.",[0.85,1.15,1.1,1.2]],["journalist","Journalist",1850,20,65,11,0,0.3,1,1,"Report on trade, society and politics.",[0.8,1.05,1.1,1.3]],["entrepreneur","Entrepreneur",1850,27,120,18,1,0.45,1,1,"Build commercial ventures; returns are uncertain.",[0.9,1.2,1.25,1.3]],["mechanic","Mechanic",1900,23,65,12,1,0.14,0,0,"Maintain and repair machinery and motor vehicles.",[1.05,1.2,1.2,1.15]],["electrician","Electrician",1900,24,80,13,1,0.15,0,0,"Install and maintain electrical systems.",[1,1.15,1.15,1.25]],["pilot","Pilot",1903,30,160,20,1,0.25,1,0,"Train to fly aircraft; this profession unlocks after 1900.",[0.8,1.05,1.2,1.35]],["aircraft_mechanic","Aircraft mechanic",1950,28,100,16,1,0.15,1,0,"Inspect and maintain aircraft and their systems.",[0.85,1.05,1.2,1.25]],["aerospace_engineer","Aerospace engineer",1950,34,170,23,1,0.16,1,1,"Design and develop aircraft and aerospace systems.",[0.8,1.1,1.2,1.35]],["scientist","Scientist",1950,30,135,19,0,0.18,1,1,"Investigate new materials, medicine and technology.",[0.85,1.05,1.1,1.35]],["lawyer","Lawyer",1950,29,130,18,0,0.22,1,1,"Provide legal advice and representation.",[0.8,1.1,1.15,1.35]],["programmer","Software developer",2000,34,110,16,0,0.18,1,0,"Build software and digital services.",[1.05,1.15,1.2,1.3]],["investor","Investor",2000,32,170,22,0,0.5,1,0,"Invest capital; earnings fluctuate substantially.",[0.9,1.05,1.2,1.35]],["tech_entrepreneur","Tech entrepreneur",2000,38,190,24,1,0.45,1,1,"Develop technology businesses with uncertain returns.",[0.9,1.15,1.2,1.35]],["robotics_engineer","Robotics engineer",2050,41,180,25,1,0.15,1,1,"Speculative future career designing automated systems.",[1,1.15,1.2,1.35]],["ai_specialist","AI specialist",2050,43,185,26,0,0.2,1,1,"Speculative future career building intelligent systems.",[1.05,1.15,1.2,1.35]],["astronaut","Astronaut",2050,45,230,30,2,0.25,1,1,"Speculative future career in space operations; travel systems pending.",[0.8,1.05,1.2,1.4]]];
+  careerRows.forEach(function(a){
+    var id=a[0]; H.TRADES[id]={name:a[1],from:a[2],base:a[3],entry:a[4],lesson:a[5],wear:a[6],vari:a[7],minRank:a[8],pres:a[9],note:a[10],modern:true};
+    H.TRADE_ORDER.push(id);
+    H.PLACE_ORDER.forEach(function(k,i){H.PLACES[k].mult[id]=a[11][i];});
+    H.ERAS.forEach(function(e){if(e.from>=a[2])e.mult[id]=1+Math.min(.25,(e.from-a[2])/1000);});
+  });
+  H.startCareers=function(scenario,slot){
+    var sc=H.SCENARIOS[scenario]||H.SCENARIOS.standard;
+    return sc.year>=1800?H.TRADE_ORDER.filter(function(id){var t=H.TRADES[id];return t.modern&&t.from<=sc.year&&H.PLACES[slot||'hollowford'].mult[id]!==undefined;}):[];
+  };
+
   /* ---------- houses (index = level) ---------- */
   H.HOUSES = [
     { id: 'hovel', name: 'Rented hovel',   short: 'hovel',        price: 0,    rent: 4, upkeep: 0,  health: 0, kids: 2,  wooing: 0,    pres: 0,   nursery: 0.025, rank: 0 },
@@ -660,6 +673,7 @@
       origin: org, diff: dfc, perks: perks, staff: { steward: false, nanny: false }, faith: null, tips: [], hints: o.hints !== false, cargoTrips: 0, realm: H.newRealm()
     };
     if (O.trade) { s.p.lv[O.trade] = 1; s.p.trade = O.trade; }
+    if(SC.year>=1800&&!o.daily){var available=H.startCareers(SCN,s.place),job=available.indexOf(o.career)>=0?o.career:'laborer';s.rank=Math.max(1,s.rank);s.p.lv[job]=1;s.p.trade=job;}
     perks.forEach(function (id) {
       if (id === 'gen3') s.gold += 20;
       if (id === 'rich') s.gold += 40;
@@ -678,10 +692,10 @@
     if (perk(s, 'mayor')) s.rivals.forEach(function (rv) { rv.rel = 1; });
     if (perk(s, 'patron') && s.rivals.length) s.rivals[0].rel = 1;
     makeSuitors(s);
-    if (!O.trade || !canWork(s, s.p, s.p.trade)) s.p.trade = bestTrade(s, s.p);
+    if ((SC.year<1800&&!O.trade) || !canWork(s, s.p, s.p.trade)) s.p.trade = bestTrade(s, s.p);
     assignGoals(s);
     var from = org === 'serf' ? 'bound to the lord\'s land' : org === 'craftsman' ? 'a freeman with a smith\'s hands' : 'a gentleman\'s younger child with no land of your own';
-    log(s, s.p.name + ' turns 16 in ' + SC.year + ' and begins life in a rented hovel in ' + PLACES[s.place].name + ', ' + from + ', with ' + s.gold + ' gold.', 'milestone');
+    log(s, s.p.name + ' turns 16 in ' + SC.year + ' and begins life in a rented home in ' + PLACES[s.place].name + ', ' + (SC.year>=1800?'trained as '+TRADES[s.p.trade].name.toLowerCase():from) + ', with ' + s.gold + ' gold.', 'milestone');
     return s;
   }
   /* Older saves lack newer fields: give them defaults. */
@@ -835,7 +849,7 @@
       var why = master ? 'You are already a master' : rank ? 'Needs rank: ' + RANKS[TRADES[t].minRank].name : 'You need ' + (c - s.gold) + ' more gold';
       return { arg: t, name: TRADES[t].name, det: rank ? 'Needs rank: ' + RANKS[TRADES[t].minRank].name : det, note: TRADES[t].note, on: !master && !rank && s.gold >= c, why: why };
     });
-    A('learn', 'Life', 'Learn a trade', 'Pay for lessons to gain a level', learn.some(function (o) { return o.on; }), 'No gold for lessons',
+    A('learn', 'Life', s.year>=1800?'Education & training':'Learn a trade', 'Pay for lessons to gain a level', learn.some(function (o) { return o.on; }), 'No gold for lessons',
       { choice: learn, title: 'Which trade do you want to learn?', intro: 'A lesson is worth three days of work. To start a new trade you first pay an apprentice\'s entry fee.' });
     A('rest', 'Life', 'Rest', '+' + (12 + h.health + (has(p, 'robust') ? 3 : 0) + 2 * relicTier(s, 'chalice')) + ' health', p.health < 100, 'You are in full health');
     var dc = donationCost(s);
