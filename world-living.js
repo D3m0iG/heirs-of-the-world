@@ -36,7 +36,8 @@ function national(q,y,s){
 }
 function local(q,y,s){
  var home=q.countries[q.home],cs=Object.values(q.places),urban=y<1500?.06:y<1800?.11:y<1900?.25:y<1950?.42:y<2000?.58:.70;
- cs.forEach(function(c){var eco=s?s.politics.countries[q.home].economy:55,desired=home.population*urban*c.share;
+ var attractions=cs.map(function(c){return c.share*clamp(1+(10-c.unemployment)*.025+(100-c.housingPressure)*.012,.45,1.8);}),weight=attractions.reduce(function(a,b){return a+b;},0)||1;
+ cs.forEach(function(c,i){var eco=s?s.politics.countries[q.home].economy:55,desired=home.population*urban*attractions[i]/weight;
  var old=c.population,growth=clamp((desired-old)*.018,-old*.025,old*.045+10);
  var natural=Math.round(old*(home.births-home.deaths)/Math.max(1,home.population));
  var migration=Math.round(growth)-natural;
@@ -71,8 +72,8 @@ function rents(s){var c=place(s);return c?clamp(1+(c.housingPressure-100)*.003+(
 function revenue(s,n){var q=s.living,c=q&&q.countries[n];return c?clamp(1+(10-c.unemployment)*.008,.8,1.08):1;}
 function choices(s,A){var q=ensure(s);if(!q||!G.authority(s))return;var options=[],c=money(s,100);
  H.geo.places(s.geography).forEach(function(p){var a=q.places[p.id];if(!a)return;
- options.push({arg:'housing:'+p.id,name:'Housing · '+p.name,det:c+' public funds · expand housing capacity by 8%',on:G.funds(s)>=c,why:'Insufficient public funds'});
- options.push({arg:'jobs:'+p.id,name:'Employment · '+p.name,det:c+' public funds · create jobs for 4% of residents',on:G.funds(s)>=c,why:'Insufficient public funds'});});
+ options.push({arg:'housing:'+p.id,name:'Housing · '+p.name,det:c+' public funds · expand housing capacity by 8%',on:G.funds(s)>=c&&a.housing<a.population*1.5,why:'Insufficient funds or abundant housing'});
+ options.push({arg:'jobs:'+p.id,name:'Employment · '+p.name,det:c+' public funds · create jobs for 4% of residents',on:G.funds(s)>=c&&a.jobs<a.population*.60,why:'Insufficient funds or abundant jobs'});});
  options.push({arg:'health',name:'National healthcare',det:c+' public funds · +8 health index',on:G.funds(s)>=c&&q.countries[q.home].health<98,why:'Maximum health or insufficient funds'});
  A('living_invest','Politics','Regional development','Improve housing, jobs and health',options.some(function(x){return x.on;}),'No available public investment',{choice:options,title:'Regional development'});}
 H.DO.living_invest=function(s,arg){var q=ensure(s);if(!G.pay(s,money(s,100)))return;if(arg==='health'){q.countries[q.home].health=clamp(q.countries[q.home].health+8,15,98);record(s,'National healthcare investment.');return;}var i=arg.indexOf(':'),k=arg.slice(0,i),c=q.places[arg.slice(i+1)];if(k==='housing')c.housing+=Math.max(1,Math.round(c.population*.08));else c.jobs=Math.min(Math.round(c.population*.65),c.jobs+Math.max(1,Math.round(c.population*.04)));metrics(c);record(s,'Public '+k+' investment in '+c.name+'.');};
