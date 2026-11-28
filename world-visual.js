@@ -10,7 +10,7 @@ function card(kind,era){
  var old=historic.includes(era),m=/^modernhome([0-5])$/.exec(kind);
  if(m)return img(custom.homes[era+':'+m[1]],'k7-art');
  if(Object.prototype.hasOwnProperty.call(towns,kind))return img(custom.places[era+':'+kind]||(old?H.IMG.scene[towns[kind]]:null),'k7-art v11-townart');
- if(custom.vehicles[kind])return img(custom.vehicles[kind],'k7-art');
+ if(custom.vehicles[kind])return img(custom.vehicles[kind],'k7-art hotw-vehicle');
  if(custom.buildings[era+':'+kind])return img(custom.buildings[era+':'+kind],'k7-art');
  if(old&&root.HOA11){var original=root.HOA11.art(kind);if(original)return original;}
  return '';

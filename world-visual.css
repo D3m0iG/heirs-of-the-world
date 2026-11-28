@@ -12,3 +12,6 @@
 
 /* Painted raster art keeps the original aspect ratio and is never stretched. */
 .hotw-painted{display:block;width:100%;height:auto;object-fit:cover}.app .top>.scene.hotw-painted{aspect-ratio:3.2/1}.k7-place .hotw-painted{width:88px;flex-shrink:0;aspect-ratio:1.75/1}.k7-card .hotw-painted{aspect-ratio:2/1}.k7-card:not(:has(>.k7-art)) .k7-body{padding-top:12px}@media(max-width:370px){.k7-place .hotw-painted{width:64px}}
+
+/* Transport art is panoramic: preserve both wheels and full vehicle silhouette. */
+.k7-card .hotw-painted.hotw-vehicle{width:100%;height:auto;aspect-ratio:3/1;object-fit:contain;background:#151e19}
