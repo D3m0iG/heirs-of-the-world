@@ -5,7 +5,8 @@
 - Fixed the "An orphan at the gate" softlock: the event is no longer drawn when the player cannot afford either option, `advance()` now skips any event whose options are all disabled, and `H.unstick()` releases saves that were already stuck (called on render). No save-format change; existing saves stay compatible.
 - Fixed two outdated tests: `tests/geography.test.js` (minimum places per country is now 8) and `tests/painterly-buildings.cjs` (version and offline cache name are now read from `index.html` instead of hardcoded).
 - Added `tests/orphan-event.test.js` (9 assertions, confirmed to fail on the previous code and pass on the fix).
-- Added dependency-free tests: `event-softlock`, `engine-campaign` (48 bot campaigns), `new-game-matrix` (224 games), `save-compat` (v2–v5 upgrade, export code, corrupt input), plus `tests/run-all.cjs`; and browser QA tools in `tools/qa/` (fixtures + screens at 7 widths, exits 1 on horizontal overflow).
+- Action-button text is now light on the dark-green plate in every era and state (rendered contrast ≥ 6.5:1; before, several buttons were as low as 1.5:1). Map labels no longer overlap labels or markers in any of the 128 localities (56 maps had overlaps). A visible warning appears when the browser cannot store the save. No rule or save-format change.
+- Added dependency-free tests: `event-softlock`, `engine-campaign` (48 bot campaigns), `new-game-matrix` (224 games), `save-compat` (v2–v5 upgrade, export code, corrupt input), plus `tests/run-all.cjs`; and browser QA tools in `tools/qa/` (fixtures, screens at 7 widths, button contrast, map labels, save warning).
 - Validation: all 6 inherited/new unit tests in `tests/` pass; 120-game bot campaign and a 15,120-build event scan show no stuck event; headless Chrome confirmed a stuck save loads and continues. Version string and cache name unchanged until release.
 
 ## Beta 0.4.2n — 2026-11-28

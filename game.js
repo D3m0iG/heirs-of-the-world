@@ -60,7 +60,8 @@
   function num(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
 
   /* ---------- saving (this browser only) ---------- */
-  function save() { v83PinRoster(false); noteBest(); noteMeta(); noteDaily(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* no storage: the game goes on */ } }
+  var saveFailed = false;
+  function save() { v83PinRoster(false); noteBest(); noteMeta(); noteDaily(); try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; } catch (e) { saveFailed = true; /* the game goes on, but the player is warned (see render) */ } }
   function load() {
     try { var t = localStorage.getItem(KEY); if (!t) return null; var o = JSON.parse(t); return H.valid(o) ? o : null; }
     catch (e) { return null; }
@@ -720,9 +721,16 @@ function modernPortraitEra(p){
     for(var y=20;y<220;y+=40)out+='<path d="M0 '+y+'H320" stroke="#607367" stroke-width=".5" opacity=".45"/>';
     var me=ps.find(function(p){return p.slot===S.place;});
     ps.forEach(function(p){if(me&&p.slot!==me.slot)out+='<path d="M'+me.x+' '+me.y+'L'+p.x+' '+p.y+'" stroke="#c6a76c" stroke-dasharray="3 4" fill="none" opacity=".85"/>';});
-    var labels=[];
-    ps.slice().sort(function(a,b){return a.y-b.y;}).forEach(function(p){var ly=Math.max(14,Math.min(209,p.y+15)),lx=Math.max(54,Math.min(266,p.x));while(labels.some(function(q){return Math.abs(q.x-lx)<100&&Math.abs(q.y-ly)<15;})&&ly<207)ly+=16;ly=Math.min(210,ly);labels.push({x:lx,y:ly});
-      out+='<g data-a="town" data-v="'+h(p.slot)+'" role="button" tabindex="0" aria-label="'+h(p.name)+'"><circle cx="'+p.x+'" cy="'+p.y+'" r="14" fill="transparent"/><path d="M'+p.x+' '+p.y+'L'+lx+' '+(ly-4)+'" stroke="#8c9a83" stroke-width=".6"/><circle cx="'+p.x+'" cy="'+p.y+'" r="'+(p.slot===S.place?6:4)+'" fill="'+(p.slot===S.place?'#f0c66b':'#d8dcc2')+'" stroke="#17281d" stroke-width="1.5"/><text x="'+lx+'" y="'+ly+'" fill="#fff1d2" font-size="9" text-anchor="middle" paint-order="stroke" stroke="#293e32" stroke-width="2.4">'+h(p.name)+'</text></g>';});
+    /* 0.4.3: label placement tries several positions around each marker and avoids other labels and markers. */
+    var placed=[],marks=ps.map(function(p){return {l:p.x-5,r:p.x+5,t:p.y-5,b:p.y+5};});
+    function lhit(a,b){return a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;}
+    function lplace(p){var w=p.name.length*5+6,c=[[0,15],[0,-9],[w/2+9,3],[-w/2-9,3],[0,28],[0,-22],[w/2+9,17],[-w/2-9,17],[w/2+9,-11],[-w/2-9,-11],[0,41],[0,-35]],best=null;
+      for(var i=0;i<c.length;i++){var lx=Math.max(w/2+2,Math.min(318-w/2,p.x+c[i][0])),ly=Math.max(12,Math.min(214,p.y+c[i][1])),box={l:lx-w/2,r:lx+w/2,t:ly-9,b:ly+3},n=0;
+        placed.forEach(function(q){if(lhit(box,q))n+=2;});marks.forEach(function(m){if(lhit(box,m))n+=1;});
+        if(!best||n<best.n)best={x:lx,y:ly,n:n,box:box};if(!n)break;}
+      placed.push(best.box);return best;}
+    ps.slice().sort(function(a,b){return (me&&b.slot===me.slot)-(me&&a.slot===me.slot)||a.y-b.y;}).forEach(function(p){var pl=lplace(p),lx=pl.x,ly=pl.y,far=Math.abs(lx-p.x)+Math.abs(ly-4-p.y)>20;
+      out+='<g data-a="town" data-v="'+h(p.slot)+'" role="button" tabindex="0" aria-label="'+h(p.name)+'"><circle cx="'+p.x+'" cy="'+p.y+'" r="14" fill="transparent"/>'+(far?'<path d="M'+p.x+' '+p.y+'L'+lx+' '+(ly-4)+'" stroke="#8c9a83" stroke-width=".6"/>':'')+'<circle cx="'+p.x+'" cy="'+p.y+'" r="'+(p.slot===S.place?6:4)+'" fill="'+(p.slot===S.place?'#f0c66b':'#d8dcc2')+'" stroke="#17281d" stroke-width="1.5"/><text x="'+lx+'" y="'+ly+'" fill="#fff1d2" font-size="9" text-anchor="middle" paint-order="stroke" stroke="#293e32" stroke-width="2.4">'+h(p.name)+'</text></g>';});
     out+='<g transform="translate(297 19)" fill="#e1cfa0"><text x="0" y="-3" text-anchor="middle" font-size="9">N</text><path d="M0 0L-4 12L0 9L4 12Z"/></g></svg>';
     return out;
   }
@@ -1262,7 +1270,7 @@ function modernPortraitEra(p){
       var body = tab === 'life' ? lifeHTML() : v5Other();
       var loc=H.geo.current(S), birth=H.geo.birthplace(S.geography);
       var geoNote=loc&&birth?'<div class="pad small muted" style="padding-top:6px;padding-bottom:6px">'+h(H.geo.countryName(S.geography)+' · '+loc.name+' · Born in '+birth.name)+'<br>Real-world territories · dynamic alternate-history governments</div>':'';
-      app.innerHTML = topHTML() + geoNote + v5HUD() + body + v5Year() + tabsHTML();
+      app.innerHTML = (saveFailed ? '<p class="save-warn" role="alert">Could not save on this device (storage may be full or blocked). Your progress is kept only while this page stays open. Use Menu → Save and load to export a save code.</p>' : '') + topHTML() + geoNote + v5HUD() + body + v5Year() + tabsHTML();
       app.setAttribute('data-tab',tab);
     }
     drawSheet();

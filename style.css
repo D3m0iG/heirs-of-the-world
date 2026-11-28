@@ -665,3 +665,13 @@ body{background:radial-gradient(circle at top,#1d3227 0,#0e1c16 60%,#09120f 100%
 .era-automation{--era:#377b8b;--on-era:#eafaff}.era-spaceage{--era:#454c82;--on-era:#f0edff}
 .k7-nav button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:420px){.k7-nav{grid-template-columns:repeat(3,minmax(0,1fr))}.k7-nav button{font-size:.73rem}}
+
+/* Beta 0.4.3 — legible action buttons.
+   The ornate .primary face is a dark-green plate drawn by ::after, so its text must be light in every era and state.
+   Earlier era rules set dark text (#261b0c, #152631) that was meant for a light face and became unreadable on the plate. */
+.primary,.primary:not(:disabled),.primary:disabled,.hotw-modern .primary:not(:disabled){color:#fff0cb;text-shadow:0 1px 2px #07170a}
+.primary small,.primary:not(:disabled) small,.primary:disabled small,.hotw-modern .primary:not(:disabled) small{color:#fff6dc;text-shadow:0 1px 1px #07170a}
+.k7-card .primary:disabled{opacity:.82;filter:saturate(.4)}
+
+/* Beta 0.4.3 — visible warning when saving fails */
+.save-warn{margin:0 0 8px;padding:9px 12px;border:1px solid #e0a35a;border-radius:8px;background:#4a2d17;color:#ffe9c4;font:600 .8125rem/1.35 var(--sans)}
