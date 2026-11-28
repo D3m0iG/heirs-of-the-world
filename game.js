@@ -486,7 +486,7 @@ function modernPortraitEra(p){
     else{var col=kind==='electric_car'?'#659ba2':kind==='autonomous_car'?'#c2cbd8':'#a86247';z+='<path d="M72 105L89 87 113 81 133 63H187L213 84 243 92 252 118H67Z" fill="'+col+'" stroke="#38484e" stroke-width="3"/><path d="M125 83L140 69H182L199 83Z" fill="#c4d7de"/><circle cx="109" cy="118" r="17" fill="#32383c"/><circle cx="218" cy="118" r="17" fill="#32383c"/><circle cx="109" cy="118" r="7" fill="#a6b0b4"/><circle cx="218" cy="118" r="7" fill="#a6b0b4"/>';}}
     return '<svg class="k7-art" viewBox="0 0 320 160" aria-hidden="true" style="display:block;width:100%;height:auto">'+z+'</svg>';
   }
-  function k7Art(kind) {return window.HOTWVisual?window.HOTWVisual.card(kind,S?H.eraOf(S).id:'landed'):'';}
+  function k7Art(kind) {var local=S&&H.PLACE_ORDER.indexOf(kind)>=0&&H.living?H.living.place(S,kind):null;return window.HOTWVisual?window.HOTWVisual.card(kind,S?H.eraOf(S).id:'landed',local?local.population:undefined):'';}
   function k7Action(id){return v5Actions.find(function(a){return a.id===id;});}
   function k7Button(id,label,arg){var a=k7Action(id),o=arg===undefined?null:a&&a.choice&&a.choice.find(function(o){return String(o.arg)===String(arg);});if(!a||(arg!==undefined&&!o))return '';var on=a.on&&(!o||o.on),det=on?(o?o.det:a.det):(S.acts<=0?'No actions left this year':((o&&o.why)||a.why||a.det));return '<button type="button" class="primary small" data-a="'+(o?'k7confirm':'act')+'" data-v="'+h(o?id+'|'+arg:id)+'"'+(on?'':' disabled')+'>'+h(label||a.name)+'<small>'+h(det||'')+'</small></button>';}
   function k7Card(kind,name,caption,body,button,extra){return '<article class="card k7-card '+(extra||'')+'">'+k7Art(kind)+'<div class="k7-body"><span class="k7-label">'+h(caption)+'</span><h3>'+h(name)+'</h3>'+body+(button||'')+'</div></article>';}
@@ -745,15 +745,15 @@ function modernPortraitEra(p){
     return out + '</svg>';
   }
   function townSheet() {
-    var id = sheet.id, T = H.PLACES[id], here = id === S.place, era = H.eraOf(S);
+    var id = sheet.id, T = H.PLACES[id], here = id === S.place, era = H.eraOf(S), local=H.living.place(S,id);
     var top = H.TRADE_ORDER.filter(function (t) { return T.mult[t] !== undefined && H.TRADES[t].from <= S.year; }).sort(function (a, b) { return T.mult[b] - T.mult[a]; }).slice(0, 3).map(function (t) { return h(H.TRADES[t].name); }).join(', ');
     var goods = function (l) { return l.filter(function (g) { return H.GOODS[g].from <= S.year; }).map(function (g) { return H.GOODS[g].name; }).join(', '); };
     var acts = H.listActions(S), mv = acts.filter(function (a) { return a.id === 'move'; })[0], cg = acts.filter(function (a) { return a.id === 'cargo'; })[0];
     var mo = mv && mv.choice.filter(function (o) { return o.arg === id; })[0], co = cg && cg.choice.filter(function (o) { return o.arg === id; })[0];
-    var out = '<h2 id="sheet-title">' + h(T.name) + '</h2><p class="small muted">' + h(T.kind) + (here ? ' · you are here' : ' · ' + distanceLabel(S.place,id) + ' from ' + h(H.placeOf(S).name)) + '</p><p>' + h(T.text) + '</p>' +
+    var out = '<h2 id="sheet-title">' + h(T.name) + '</h2><p class="small muted">' + h(local?H.living.kind(local):T.kind) + (here ? ' · you are here' : ' · ' + distanceLabel(S.place,id) + ' from ' + h(H.placeOf(S).name)) + '</p>' + (window.HOTWVisual?window.HOTWVisual.settlement(era.id,id,local?local.population:undefined,true):'') + '<p class="small muted">Illustrative settlement · architecture and scale reflect the simulated era and population.</p><p>' + h(T.text) + '</p>' +
       '<div class="card"><dl class="kv"><dt>Prices</dt><dd>×' + T.prices.toFixed(2) + '</dd><dt>Best paid trades</dt><dd>' + top + '</dd><dt>Makes</dt><dd>' + goods(T.make) + '</dd><dt>Wants</dt><dd>' + goods(T.want) + '</dd><dt>Prices now</dt><dd>' + T.make.concat(T.want).filter(function (g, i, a) { return a.indexOf(g) === i && H.GOODS[g].from <= S.year; }).map(function (g) { return H.GOODS[g].name + ' ' + H.priceWord(S.mkt[g] || 1); }).join(', ') + '</dd>' +
       '<dt>Guilds and council</dt><dd>' + (T.kind === 'Village' ? 'None' : 'Yes') + '</dd></dl></div>';
-    var local=H.living.place(S,id);if(local)out+='<section class="card"><h3>Local development</h3><dl class="kv"><dt>Settlement type</dt><dd>'+H.living.kind(local)+'</dd><dt>Population</dt><dd>'+num(local.population)+'</dd><dt>Unemployment</dt><dd>'+local.unemployment+'%</dd><dt>Housing pressure</dt><dd>'+local.housingPressure+'%</dd></dl></section>';
+    if(local)out+='<section class="card"><h3>Local development</h3><dl class="kv"><dt>Settlement type</dt><dd>'+H.living.kind(local)+'</dd><dt>Population</dt><dd>'+num(local.population)+'</dd><dt>Unemployment</dt><dd>'+local.unemployment+'%</dd><dt>Housing pressure</dt><dd>'+local.housingPressure+'%</dd></dl></section>';
     if (!here) {
       out += '<h2 class="sh">From where you stand</h2><div class="list">' +
         (mo ? '<button type="button" class="row" data-a="townact" data-v="move:' + id + '"' + (mo.on ? '' : ' disabled') + '><span class="rt"><span class="rn">Move here</span><span class="rd">' + h(mo.on ? mo.det : mo.why) + '</span></span><span class="go">›</span></button>' : '') +
