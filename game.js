@@ -222,7 +222,7 @@ function modernGarment(trade,stage,index){
     var x=a[0],y=a[1],w=a[2]-x,c=x+w/2;
     var technical=['engineer','mechanic','aircraft_mechanic','electrician','laborer','robotics_engineer','train_driver'].includes(trade);
     var medical=['physician','scientist','researcher'].includes(trade),space=trade==='astronaut';
-    var col=space?'#d7e3e5':medical?'#d6dadc':technical?'#355c74':'#37414e',shirt=technical?'#aab7bf':'#ecede8';
+    var era=S?H.eraOf(S).id:'modern',period={industrial:['#665143','#534738','#e1d3b9'],modern:['#414b53','#4e5960','#e3dcc7'],postwar:['#426052','#4b6376','#eee7d9'],global:['#37414e','#355c74','#ecede8'],automation:['#354d65','#3d7180','#e4f0f3'],spaceage:['#434b70','#4e6d8a','#e4f0f3']}[era]||['#37414e','#355c74','#ecede8'];var col=space?'#d7e3e5':medical?'#d6dadc':technical?period[1]:period[0],shirt=technical?'#aab7bf':period[2];
     return '<span class="v86-fit" aria-hidden="true"><svg viewBox="0 0 '+dim[0]+' '+dim[1]+'" preserveAspectRatio="xMidYMid slice"><g transform="scale('+dim[0]/200+' '+dim[1]/200+')"><path d="M'+(x-12)+' '+(y+10)+'L'+x+' '+y+'L'+(c-12)+' '+(y+8)+'L'+(c+12)+' '+(y+8)+'L'+(x+w)+' '+(y-3)+'L'+(x+w+12)+' '+(y+10)+'L'+(x+w+20)+' 210H'+(x-20)+'Z" fill="'+col+'"/><path d="M'+(c-15)+' '+(y+4)+'L'+c+' '+(y+35)+'L'+(c+15)+' '+(y+4)+'Z" fill="'+shirt+'"/><path d="M'+c+' '+(y+24)+'V210" stroke="#1b3042" stroke-width="1.5" opacity=".65"/><path d="M'+(x+6)+' '+(y+27)+'h12v8h-12Z" fill="'+(space?'#608ca5':'#c6cfd1')+'" opacity=".65"/></g></svg></span>';
   }
   function portrait(p,o){
@@ -239,6 +239,7 @@ function modernGarment(trade,stage,index){
   function v8Timeline(p){var id=v8Identity(p),current=v8AgeStage(Number(p.age)||0);return '<section class="v8-timeline"><h3>Portrait through the years</h3><div class="v8-age-grid v84-six">'+v8Stages.map(function(st,i){var approx=(id.intermediate||[]).indexOf(i)>=0;return '<div class="v8-age'+(i===current?' current':'')+v84Treatment(id,i)+'"><img alt="'+h(st.name)+' portrait of '+h(p.name)+'" src="'+illustratedPortraits[id.stages[i]].src+'" decoding="async"><span>'+st.name+'</span><small>'+st.range+'</small>'+(i===current?'<small class="v83-current">Current</small>':'')+(approx?'<small class="v84-derived">Approx.</small>':'')+'</div>';}).join('')+'</div><p class="small muted">'+((id.intermediate||[]).length?'The teen and mature stages are adapted from the original illustrations.':'Six illustrated age portraits; resemblance is approximate.')+'</p></section>';}
 
   function sceneCanvas(eraId) {
+    if(window.HOTWVisual) return window.HOTWVisual.scene(eraId,S&&S.place,false);
     return '<canvas class="scene" role="img" aria-label="' + (H.ERAS.some(function (x) { return x.id === eraId; }) ? 'Scene from the ' + h(eraId) + ' era' : 'Illustration') + '" data-art="scene" data-spec="' + h(JSON.stringify({ era: eraId })) + '"></canvas>';
   }
   function houseCanvas(level, name) {
@@ -462,6 +463,7 @@ function modernGarment(trade,stage,index){
     return '<svg class="k7-art" viewBox="0 0 320 160" aria-hidden="true" style="display:block;width:100%;height:auto">'+z+'</svg>';
   }
   function k7Art(kind) {
+    if(S&&window.HOTWVisual){var era=H.eraOf(S).id;if(/^modernhome[0-5]$/.test(kind))return window.HOTWVisual.home(era,Number(kind.slice(-1)));if(H.VEHICLES.some(function(v){return v.id===kind;}))return window.HOTWVisual.vehicle(kind,era);if(H.PLACE_ORDER.indexOf(kind)>=0)return window.HOTWVisual.scene(era,kind,true);}
     var modern=eraAssetArt(kind);if(modern)return modern;
     var newArt = window.HOA11.art(kind); if(newArt) return newArt;
     var uid=kind+(++k7ArtId);

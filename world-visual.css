@@ -1,0 +1,11 @@
+/* Beta 0.4.1 — chronological identity and responsive illustration. */
+.hotw-era-art{display:block;width:100%;height:auto;overflow:hidden}
+.app .top>.hotw-era-art{aspect-ratio:3.2/1}
+.k7-place .hotw-era-art{width:88px;flex-shrink:0;aspect-ratio:1.75/1}
+.k7-card .hotw-era-art{aspect-ratio:2/1}
+:root[data-era="industrial"] .top-main,:root[data-era="industrial"] .top-bar{background:linear-gradient(115deg,#49362f,#292c2d)}
+:root[data-era="modern"] .top-main,:root[data-era="modern"] .top-bar{background:linear-gradient(115deg,#394a54,#24313a)}
+:root[data-era="postwar"] .top-main,:root[data-era="postwar"] .top-bar{background:linear-gradient(115deg,#36594f,#243b3b)}
+:root[data-era="global"] .top-main,:root[data-era="global"] .top-bar{background:linear-gradient(115deg,#254a66,#172d42)}
+:root[data-era="automation"] .top-main,:root[data-era="spaceage"] .top-main{background:linear-gradient(115deg,#34436d,#151e38)}
+@media(max-width:370px){.k7-place .hotw-era-art{width:64px}.app .top>.hotw-era-art{aspect-ratio:3.5/1}}
