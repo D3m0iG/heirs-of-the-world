@@ -14,6 +14,11 @@
   var nameTouched = false;
   var geoCountry = 'PT', geoBirth = 'pt-sacavem';
   function geoOptions(list){return list.slice(0,150).map(function(p){return '<option value="'+h(p.id)+'"'+(p.id===geoBirth?' selected':'')+'>'+h(p.name+' · '+p.region)+'</option>';}).join('');}
+  function dynastyPreview(){
+    var p=H.geo.resolve(geoCountry,geoBirth),sc=H.SCENARIOS[sug.scenario]||H.SCENARIOS.standard;
+    return 'House '+(sug.house||'—')+' · '+(sug.mode==='daily'?'Daily challenge · 1250':(p?p.name+' · '+H.geo.countryName(H.geo.create(geoCountry,geoBirth)):geoCountry==='legacy'?'Aldermere':'Choose a birthplace')+' · '+sc.year);
+  }
+  function refreshDynastyPreview(){var el=document.getElementById('dynasty-preview');if(el)el.textContent=dynastyPreview();}
   function geoFields(){
     var list = H.geo.list(geoCountry);if(geoBirth&&!list.slice(0,150).some(function(p){return p.id===geoBirth;})){var selected=H.geo.resolve(geoCountry,geoBirth);if(selected)list=[selected].concat(list.filter(function(p){return p.id!==geoBirth;}));}
     return '<fieldset class="field free-only"><legend>Real-world origin (pilot)</legend><label for="geo-country">Country</label><select id="geo-country" name="geo-country">'+H.geo.options().concat([{id:'legacy',name:'Aldermere (classic)'}]).map(function(c){return '<option value="'+h(c.id)+'"'+(geoCountry===c.id?' selected':'')+'>'+h(c.name)+'</option>';}).join('')+'</select><label for="geo-query">Search by town or region</label><input id="geo-query" type="search" autocomplete="off" placeholder="Manchester, Sacavém…"><label for="geo-birth">Birthplace</label><select id="geo-birth" name="geo-birth"'+(!list.length?' disabled':'')+'>'+geoOptions(list)+'</select><p class="note">Eight European origins. Search the catalogue (first 150 matches shown). Settlement positions are geographic; court and political rules remain fictional. Daily challenges use classic Aldermere.</p></fieldset>';
@@ -291,6 +296,7 @@ function portrait(p,o){
             var D = H.DIFF[id];
             return '<input type="radio" name="diff" id="df-' + id + '" value="' + id + '"' + (sug.diff === id ? ' checked' : '') + '><label for="df-' + id + '"><b>' + h(D.name) + '</b><span>' + h(D.text) + '</span></label>'; }).join('') + '</div></fieldset>' +
           '<div class="free-only">' + perkFields() + '</div>' +
+          '<div class="card" style="border-color:#a68b55;padding:12px"><p class="tag">Your legacy starts here</p><p id="dynasty-preview" aria-live="polite" style="font-weight:600">'+h(dynastyPreview())+'</p><p class="small muted">Medieval simulation · more eras will unlock in later releases.</p></div>' +
           '<button class="primary" type="submit">Found your dynasty</button>' +
         '</form>' +
         '<div><button class="linkbtn" type="button" data-a="reroll">Pick other names</button> <button class="linkbtn" type="button" data-a="rules">How it works</button> <button class="linkbtn" type="button" data-a="loadsheet">Load a save code</button></div>' +
@@ -1269,17 +1275,17 @@ function portrait(p,o){
     save(); render(); window.scrollTo(0, 0);
   });
   document.addEventListener('input', function (ev) {
-    if(ev.target.id==='geo-query'){var ps=H.geo.search(geoCountry,ev.target.value), sel=document.getElementById('geo-birth');geoBirth=ps.some(function(p){return p.id===geoBirth;})&&ps.slice(0,150).some(function(p){return p.id===geoBirth;})?geoBirth:(ps[0]?ps[0].id:'');sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);return;}
+    if(ev.target.id==='geo-query'){var ps=H.geo.search(geoCountry,ev.target.value), sel=document.getElementById('geo-birth');geoBirth=ps.some(function(p){return p.id===geoBirth;})&&ps.slice(0,150).some(function(p){return p.id===geoBirth;})?geoBirth:(ps[0]?ps[0].id:'');sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);refreshDynastyPreview();return;}
     if (ev.target.id === 'in-name') { nameTouched = true; sug.name = ev.target.value; }
-    if (ev.target.id === 'in-house') sug.house = ev.target.value;
+    if (ev.target.id === 'in-house') {sug.house = ev.target.value;refreshDynastyPreview();}
   });
   document.addEventListener('change', function (ev) {
     var n = ev.target.name;
-    if(n==='geo-country'){geoCountry=ev.target.value;var ps=H.geo.list(geoCountry);geoBirth=ps.length?ps[0].id:'';var sel=document.getElementById('geo-birth');document.getElementById('geo-query').value='';sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);return;}
-    if(n==='geo-birth'){geoBirth=ev.target.value;return;}
+    if(n==='geo-country'){geoCountry=ev.target.value;var ps=H.geo.list(geoCountry);geoBirth=ps.length?ps[0].id:'';var sel=document.getElementById('geo-birth');document.getElementById('geo-query').value='';sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);refreshDynastyPreview();return;}
+    if(n==='geo-birth'){geoBirth=ev.target.value;refreshDynastyPreview();return;}
     if (n === 'origin' || n === 'diff') { sug[n] = ev.target.value; return; }
-    if (n === 'scn') { sug.scenario = ev.target.value; return; }
-    if (n === 'mode') { sug.mode = ev.target.value; var fm = document.getElementById('f-start'); if (fm) fm.classList.toggle('daily', sug.mode === 'daily'); return; }
+    if (n === 'scn') { sug.scenario = ev.target.value; refreshDynastyPreview(); return; }
+    if (n === 'mode') { sug.mode = ev.target.value; var fm = document.getElementById('f-start'); if (fm) fm.classList.toggle('daily', sug.mode === 'daily'); refreshDynastyPreview(); return; }
     if (n === 'perk') {
       var slots = H.perkSlots(metaLoad().done.length), on = [].slice.call(document.querySelectorAll('input[name="perk"]:checked'));
       if (on.length > slots) ev.target.checked = false;
