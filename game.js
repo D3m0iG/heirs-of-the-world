@@ -41,7 +41,7 @@
   function refreshDynastyPreview(){var el=document.getElementById('dynasty-preview');if(el)el.textContent=dynastyPreview();}
   function geoFields(){
     var list = H.geo.list(geoCountry);if(geoBirth&&!list.slice(0,150).some(function(p){return p.id===geoBirth;})){var selected=H.geo.resolve(geoCountry,geoBirth);if(selected)list=[selected].concat(list.filter(function(p){return p.id!==geoBirth;}));}
-    return '<fieldset class="field free-only"><legend>Real-world origin (pilot)</legend><label for="geo-country">Country</label><select id="geo-country" name="geo-country">'+H.geo.options().concat([{id:'legacy',name:'Aldermere (classic)'}]).map(function(c){return '<option value="'+h(c.id)+'"'+(geoCountry===c.id?' selected':'')+'>'+h(c.name)+'</option>';}).join('')+'</select><label for="geo-query">Search by town or region</label><input id="geo-query" type="search" autocomplete="off" placeholder="Manchester, Sacavém…"><label for="geo-birth">Birthplace</label><select id="geo-birth" name="geo-birth"'+(!list.length?' disabled':'')+'>'+geoOptions(list)+'</select><p class="note">Eight European origins. Search the catalogue (first 150 matches shown). Settlement and territory names use real geography; court and political rules remain alternate-history. Daily challenges use classic Aldermere.</p></fieldset>';
+    return '<fieldset class="field free-only"><legend>Real-world origin</legend><label for="geo-country">Country</label><select id="geo-country" name="geo-country">'+H.geo.options().concat([{id:'legacy',name:'Aldermere (classic)'}]).map(function(c){return '<option value="'+h(c.id)+'"'+(geoCountry===c.id?' selected':'')+'>'+h(c.name)+'</option>';}).join('')+'</select><label for="geo-query">Search by town or region</label><input id="geo-query" type="search" autocomplete="off" placeholder="Manchester, Sacavém…"><label for="geo-birth">Birthplace</label><select id="geo-birth" name="geo-birth"'+(!list.length?' disabled':'')+'>'+geoOptions(list)+'</select><p class="note">Fourteen origins across six continents. Search by locality or region. Modern place names are geographic references, not proof of their existence in the chosen year. Political history is simulated. Daily challenges use classic Aldermere.</p></fieldset>';
   }
   var v5Pane = {family:'household',estate:'residence',realm:'map',chron:'history'};
   var v5Locked = {};
@@ -217,15 +217,24 @@ var v86Anchors={"35":[64,147,137,134],"36":[65,147,145,134],"37":[60,150,137,137
     }
     return out;
   }
-function portrait(p,o){
+function modernGarment(trade,stage,index){
+    var a=v86Anchors[index],dim=v86Sizes[index];if(stage===0||!a||!dim||!v863CleanBases[index])return '';
+    var x=a[0],y=a[1],w=a[2]-x,c=x+w/2;
+    var technical=['engineer','mechanic','aircraft_mechanic','electrician','laborer','robotics_engineer','train_driver'].includes(trade);
+    var medical=['physician','scientist','researcher'].includes(trade),space=trade==='astronaut';
+    var col=space?'#d7e3e5':medical?'#d6dadc':technical?'#355c74':'#37414e',shirt=technical?'#aab7bf':'#ecede8';
+    return '<span class="v86-fit" aria-hidden="true"><svg viewBox="0 0 '+dim[0]+' '+dim[1]+'" preserveAspectRatio="xMidYMid slice"><g transform="scale('+dim[0]/200+' '+dim[1]/200+')"><path d="M'+(x-12)+' '+(y+10)+'L'+x+' '+y+'L'+(c-12)+' '+(y+8)+'L'+(c+12)+' '+(y+8)+'L'+(x+w)+' '+(y-3)+'L'+(x+w+12)+' '+(y+10)+'L'+(x+w+20)+' 210H'+(x-20)+'Z" fill="'+col+'"/><path d="M'+(c-15)+' '+(y+4)+'L'+c+' '+(y+35)+'L'+(c+15)+' '+(y+4)+'Z" fill="'+shirt+'"/><path d="M'+c+' '+(y+24)+'V210" stroke="#1b3042" stroke-width="1.5" opacity=".65"/><path d="M'+(x+6)+' '+(y+27)+'h12v8h-12Z" fill="'+(space?'#608ca5':'#c6cfd1')+'" opacity=".65"/></g></svg></span>';
+  }
+  function portrait(p,o){
     o=o||{};var id=v8Identity(p),stage=v8AgeStage(Number(p.age)||0),q=illustratedPortrait(p,o),rank=Number(o.rank||0),title=v8Title(p,o),trade=o.preview?o.trade:(o.trade||p.trade),job=v8Trades[trade];
-    var portraitIndex=illustratedPortraits.indexOf(q), garment=v82Garment(trade,rank,title,stage,portraitIndex), portraitSrc=garment&&v863CleanBases[portraitIndex]?v863CleanBases[portraitIndex]:q.src;
+    var portraitIndex=illustratedPortraits.indexOf(q),modern=S&&H.modernSociety(S)&&(!o.preview)&&(!p.died||p.died>=1800), garment=modern?modernGarment(trade,stage,portraitIndex):v82Garment(trade,rank,title,stage,portraitIndex), portraitSrc=garment&&v863CleanBases[portraitIndex]?v863CleanBases[portraitIndex]:q.src;
     var royal=title===4;
+    if(modern&&!job&&H.TRADES[trade])job=[H.TRADES[trade].name,'#668ba6','◆'];
     var mark=royal?'♛':title===3?'♜':title===2?'✦':title===1?'◆':rank>=4?'◇':rank===3?'✧':rank===2?'◆':'';
-    var rankName=title&&H.TITLES[title]?H.TITLES[title][p.sex==='f'?'f':'m']:H.RANKS[rank]?H.RANKS[rank].name:'';
+    var rankName=title&&H.TITLES[title]?H.TITLES[title][p.sex==='f'?'f':'m']:H.RANKS[rank]?H.rankAt(S,rank).name:'';
     var badge=job&&stage>0?'<span class="v8-profession" style="--v8-job:'+job[1]+'" title="'+h(H.TRADES[trade]?H.TRADES[trade].name:job[0])+'" aria-hidden="true">'+job[2]+'</span>':'';
     var crest=mark?'<span class="v8-rank" title="'+h(rankName)+'" aria-hidden="true">'+mark+'</span>':'';
-    return '<span class="v8-portrait-wrap rank-'+Math.min(4,Math.max(0,rank))+(royal?' v8-royal':'')+v84Treatment(id,stage)+'" data-identity="'+id.id+'" data-age-stage="'+stage+'"><img class="por illustrated'+(o.small?' sm':'')+'" src="'+portraitSrc+'" alt="Portrait of '+h(p.name)+'" decoding="async" data-portrait-index="'+illustratedPortraits.indexOf(q)+'">'+garment+v87Accessories(p,o,stage,trade,rank,title)+badge+crest+'</span>';
+    return '<span class="v8-portrait-wrap rank-'+Math.min(4,Math.max(0,rank))+(royal?' v8-royal':'')+v84Treatment(id,stage)+'" data-identity="'+id.id+'" data-age-stage="'+stage+'"><img class="por illustrated'+(o.small?' sm':'')+'" src="'+portraitSrc+'" alt="Portrait of '+h(p.name)+'" decoding="async" data-portrait-index="'+illustratedPortraits.indexOf(q)+'">'+garment+(modern&&!royal?'':v87Accessories(p,o,stage,trade,rank,title))+badge+crest+'</span>';
   }
   function v8Timeline(p){var id=v8Identity(p),current=v8AgeStage(Number(p.age)||0);return '<section class="v8-timeline"><h3>Portrait through the years</h3><div class="v8-age-grid v84-six">'+v8Stages.map(function(st,i){var approx=(id.intermediate||[]).indexOf(i)>=0;return '<div class="v8-age'+(i===current?' current':'')+v84Treatment(id,i)+'"><img alt="'+h(st.name)+' portrait of '+h(p.name)+'" src="'+illustratedPortraits[id.stages[i]].src+'" decoding="async"><span>'+st.name+'</span><small>'+st.range+'</small>'+(i===current?'<small class="v83-current">Current</small>':'')+(approx?'<small class="v84-derived">Approx.</small>':'')+'</div>';}).join('')+'</div><p class="small muted">'+((id.intermediate||[]).length?'The teen and mature stages are adapted from the original illustrations.':'Six illustrated age portraits; resemblance is approximate.')+'</p></section>';}
 
@@ -243,7 +252,10 @@ function portrait(p,o){
   }
   function officeChips() {
     var o = '';
-    if (S.council) o += '<span class="chip gold">' + h(H.councilName(S)) + '</span>';
+    if(S.politics&&S.politics.office)o+='<span class="chip gold">'+h(H.politics.officeName(S,S.politics.office))+'</span>';
+    if(H.technology.governor(S))o+='<span class="chip gold">Governor of Mars</span>';
+    if(S.globalPower&&S.globalPower.federation&&S.globalPower.federation.player)o+='<span class="chip gold">Federal President</span>';
+    if (S.council&&H.politics.allowsFeudal(S)) o += '<span class="chip gold">' + h(H.councilName(S)) + '</span>';
     if (S.guild) o += '<span class="chip gold">' + h(H.GUILD_RANKS[S.guild.lvl].name) + ', ' + h(lc(H.TRADES[S.guild.trade].name)) + 's</span>';
     return o;
   }
@@ -289,9 +301,9 @@ function portrait(p,o){
       '<p class="motto">Every dynasty begins somewhere.</p></header>' +
       sceneCanvas('landed') +
       '<main class="pad stack" style="padding-top:14px">' +
-        '<p>You are sixteen, with a few coins and a rented hovel. ' +
+        '<p>You are sixteen, with modest savings and a rented home appropriate to your era. ' +
           'Work, learn a trade, marry, raise children and grow old. When you die, one of your children or grandchildren inherits the house, part of the gold and what you taught them. ' +
-          'Choose one of sixteen starting dates between 1000 and 2000, then play beyond 2100. Later eras are experimental.</p>' +
+          'Choose one of sixteen starting dates between 1000 and 2000, then play beyond 2100. Choose your own path through family, work, politics and science.</p>' +
         '<form class="form' + (sug.mode === 'daily' ? ' daily' : '') + '" id="f-start" novalidate>' +
           geoFields() +
           '<div class="two">' +
@@ -391,7 +403,7 @@ function portrait(p,o){
   }
   function v5PageTitle(title,sub) {return '<div class="v5-pagehead"><span class="v5-kicker">HOUSE '+h(S.house)+'</span><h2>'+title+'</h2><p>'+sub+'</p></div>';}
   function lifeHTML() {
-    var p=S.p,rk=H.RANKS[S.rank];
+    var p=S.p,rk=H.rankAt(S,S.rank);
     return '<main class="pad stack tight v5-life">'+
       '<section class="card compact v5-hero"><div class="person">'+portrait(p,{trade:p.trade,rank:S.rank,small:true})+
       '<div class="pbody"><span class="v5-kicker">CURRENT HEIR · GEN '+S.gen+'</span><div class="pname">'+h(p.name)+', '+p.age+'</div>'+ 
@@ -476,7 +488,7 @@ function portrait(p,o){
   function k7Button(id,label,arg){var a=k7Action(id),o=arg===undefined?null:a&&a.choice&&a.choice.find(function(o){return String(o.arg)===String(arg);});if(!a||(arg!==undefined&&!o))return '';var on=a.on&&(!o||o.on),det=on?(o?o.det:a.det):(S.acts<=0?'No actions left this year':((o&&o.why)||a.why||a.det));return '<button type="button" class="primary small" data-a="'+(o?'k7confirm':'act')+'" data-v="'+h(o?id+'|'+arg:id)+'"'+(on?'':' disabled')+'>'+h(label||a.name)+'<small>'+h(det||'')+'</small></button>';}
   function k7Card(kind,name,caption,body,button,extra){return '<article class="card k7-card '+(extra||'')+'">'+k7Art(kind)+'<div class="k7-body"><span class="k7-label">'+h(caption)+'</span><h3>'+h(name)+'</h3>'+body+(button||'')+'</div></article>';}
   function k7Nav(nav,p){return v5Subnav(nav,p).replace('class="v5-subnav"','class="v5-subnav k7-nav"');}
-  function k7Residence(parts){var x=H.houseOf(S),p=H.yearPreview(S),n=H.houseAt(S,S.houseLvl+1);var out=k7Card(x.art||x.id,x.name,'Current residence · '+H.placeOf(S).name,'<div class="k7-progress" aria-label="Residence tier '+(S.houseLvl+1)+' of '+H.HOUSES.length+'">'+H.HOUSES.map(function(a,i){return '<i class="'+(i<=S.houseLvl?'on':'')+'"></i>';}).join('')+'</div><div class="k7-stats"><div><b>'+x.kids+'</b><small>Children</small></div><div><b>+'+x.health+'</b><small>Health/year</small></div><div><b>'+p.cost+'</b><small>Household/year</small></div></div><p class="muted">'+h(H.placeOf(S).text)+'</p>','','k7-current');if(n)out+=k7Card(n.art||n.id,n.name,'Next upgrade','<p>+ '+(n.health-x.health)+' health/year · room for '+n.kids+' children</p><p class="muted">Requires '+h(H.RANKS[n.rank].name)+'</p>',k7Button('house','Upgrade residence'),'k7-current');out+='<section class="sec"><h2 class="sh">Residence progression</h2><div class="k7-grid">'+H.HOUSES.map(function(a,i){a=H.houseAt(S,i);return k7Card(a.art||a.id,a.name,i===S.houseLvl?'Current':i<S.houseLvl?'Earlier tier':'Future tier','<p class="muted">'+a.kids+' children · +'+a.health+' health/year</p>','');}).join('')+'</div></section>'+v5Sections(parts,function(p){return p.title==='Household';})+k7Button('staff','Manage household staff')+k7Button('move','Move to another town');return out;}
+  function k7Residence(parts){var x=H.houseOf(S),p=H.yearPreview(S),n=H.houseAt(S,S.houseLvl+1);var out=k7Card(x.art||x.id,x.name,'Current residence · '+H.placeOf(S).name,'<div class="k7-progress" aria-label="Residence tier '+(S.houseLvl+1)+' of '+H.HOUSES.length+'">'+H.HOUSES.map(function(a,i){return '<i class="'+(i<=S.houseLvl?'on':'')+'"></i>';}).join('')+'</div><div class="k7-stats"><div><b>'+x.kids+'</b><small>Children</small></div><div><b>+'+x.health+'</b><small>Health/year</small></div><div><b>'+p.cost+'</b><small>Household/year</small></div></div><p class="muted">'+h(H.placeOf(S).text)+'</p>','','k7-current');if(n)out+=k7Card(n.art||n.id,n.name,'Next upgrade','<p>+ '+(n.health-x.health)+' health/year · room for '+n.kids+' children</p><p class="muted">Requires '+h(H.rankAt(S,n.rank).name)+'</p>',k7Button('house','Upgrade residence'),'k7-current');out+='<section class="sec"><h2 class="sh">Residence progression</h2><div class="k7-grid">'+H.HOUSES.map(function(a,i){a=H.houseAt(S,i);return k7Card(a.art||a.id,a.name,i===S.houseLvl?'Current':i<S.houseLvl?'Earlier tier':'Future tier','<p class="muted">'+a.kids+' children · +'+a.health+' health/year</p>','');}).join('')+'</div></section>'+v5Sections(parts,function(p){return p.title==='Household';})+k7Button('staff','Manage household staff')+k7Button('move','Move to another town');return out;}
   function k7Buildings(){return '<section class="sec"><h2 class="sh">Estate buildings</h2><div class="k7-grid">'+H.BUILDING_ORDER.map(function(id){var b=H.BUILDINGS[id],done=S.builds&&S.builds[id];return k7Card(id,b.name,done?'Built':'Not built','<p>'+h(b.text)+'</p>',done?'':k7Button('build','Build',id));}).join('')+'</div></section><section class="sec"><h2 class="sh">Income properties</h2><div class="k7-grid">'+H.PROPS.filter(function(p){return H.propertyAvailable(S,p);}).map(function(p){var n=S.props[p.id]||0;return k7Card(p.id,p.name,n+' / '+p.max+' owned','<p class="muted">'+(n?'+ '+H.esc(S,p.rent)*n+' gold/year (base rent)':'Not owned')+'</p>',k7Button('land','Purchase',p.id));}).join('')+'</div></section>';}
   function k7Finance(parts){var p=H.yearPreview(S);return '<section class="card"><h2 class="sh">Annual balance</h2><div class="k7-fin"><div><small>Gold reserve</small><b>'+num(S.gold)+'</b></div><div class="'+(p.net<0?'neg':'')+'"><small>Net/year</small><b>'+(p.net>=0?'+':'−')+num(Math.abs(p.net))+'</b></div><div><small>Rents/year</small><b>+'+num(p.rent)+'</b></div><div class="neg"><small>Household/year</small><b>−'+num(p.cost)+'</b></div></div><p class="k7-panelnote">Forecast from the game engine; excludes discretionary actions and random events.</p></section>'+v5Sections(parts,function(x){return ['Yearly accounts','The bank','Holdings'].indexOf(x.title)>=0;})+k7Button('bank','Banking');}
   function k7Business(parts){var icons={grain:'❧',wool:'◉',iron:'⚒',cloth:'▧',wine:'♜',spice:'✿'};return '<section class="card"><h2 class="sh">Market prices</h2><div class="k7-market">'+Object.keys(H.GOODS).filter(function(g){return H.GOODS[g].from<=S.year;}).map(function(g){var m=S.mkt[g]||1,w=H.priceWord(m);return '<div class="k7-marketitem"><span class="k7-goods">'+icons[g]+'</span><b>'+h(g.charAt(0).toUpperCase()+g.slice(1))+'</b><span class="'+(w==='cheap'?'k-good':w==='dear'?'k-bad':'muted')+'">'+h(w)+' ×'+m.toFixed(2)+'</span><div class="k7-meter"><i style="width:'+Math.min(100,m*50)+'%"></i></div></div>';}).join('')+'</div><p class="k7-panelnote">Bars compare the current price multiplier (×1 = half the scale).</p></section>'+v5Sections(parts,function(x){return ['Market','Workshop','Ships and colonies'].indexOf(x.title)>=0;})+'<section class="k7-actionlist">'+['stock','sellstock','cargo','workshop','ships','colonies'].map(function(id){return k7Button(id);}).join('')+'</section>';}
@@ -501,7 +513,7 @@ function portrait(p,o){
     var minX=Math.min.apply(null,rows.map(function(t){return t.lon;}))-3,maxX=Math.max.apply(null,rows.map(function(t){return t.lon;}))+3,minY=Math.min.apply(null,rows.map(function(t){return -t.lat;}))-2,maxY=Math.max.apply(null,rows.map(function(t){return -t.lat;}))+2;
     var span=Math.max(maxX-minX,maxY-minY),rad=Math.max(.15,span*.012);
     var svg='<svg viewBox="'+minX+' '+minY+' '+(maxX-minX)+' '+(maxY-minY)+'" role="group" aria-label="Geographic territory centres" style="display:block;width:100%;max-height:360px;background:#213b49;border-radius:8px">';
-    Object.keys(data.europe).forEach(function(k){svg+='<path d="'+data.europe[k]+'" fill="#617a70" stroke="#a7b49e" stroke-width=".08"/>';});
+    if(H.globalPower.continent(geoRealmName())!=='Europe')svg+='<path d="'+data.world+'" fill="#617a70" stroke="#a7b49e" stroke-width=".25"/>';else Object.keys(data.europe).forEach(function(k){svg+='<path d="'+data.europe[k]+'" fill="#617a70" stroke="#a7b49e" stroke-width=".08"/>';});
     rows.forEach(function(t){var ow=H.ownerOf(S,t.id);svg+='<g data-a="prov" data-v="'+h(t.id)+'" role="button" tabindex="0" aria-label="'+h(t.name)+'"><circle cx="'+t.lon+'" cy="'+(-t.lat)+'" r="'+rad*2+'" fill="transparent"/><circle cx="'+t.lon+'" cy="'+(-t.lat)+'" r="'+rad+'" fill="'+(colors[ow]||'#aaa')+'" stroke="#17282a" stroke-width="'+rad*.28+'"/></g>';});
     svg+='</svg>';
     var legend=H.KINGDOM_ORDER.map(function(k){return '<span style="display:inline-flex;align-items:center;gap:4px;margin:4px"><i style="width:10px;height:10px;border-radius:50%;background:'+colors[k]+'"></i>'+h(m.names[k])+'</span>';}).join('')+'<span style="margin:4px;color:#e8c473">● Yours</span>';
@@ -540,7 +552,7 @@ function portrait(p,o){
     var g=H.globalPower.ensure(S);if(!g)return '<section class="card"><p>Federations are available in real-world dynasties.</p></section>';
     var f=g.federation,st=H.globalPower.status(S);
     var out='<section class="card"><h2 class="sh">'+h(f?f.name:'Found a federation')+'</h2>';
-    if(!f)out+='<p>From 1800, unite your country with at least four European allies. Each partner must have trade, peace and alliance agreements, trust of at least 75 and sufficient stability.</p>'+k7Button('fed_found');
+    if(!f)out+='<p>From 1800, unite your country with at least four eligible allies (European partners for European founders). Each partner must have trade, peace and alliance agreements, trust of at least 75 and sufficient stability.</p>'+k7Button('fed_found');
     else out+='<dl class="kv"><dt>Founded</dt><dd>'+f.founded+'</dd><dt>Member states</dt><dd>'+st.members+' / '+st.total+'</dd><dt>Continents</dt><dd>'+st.continents+' / 6</dd><dt>President</dt><dd>'+h(f.player?S.p.name:'Independent federal president')+'</dd><dt>Next election</dt><dd>'+f.nextElection+'</dd><dt>Your mandate ends</dt><dd>'+h(f.termEnd||'—')+'</dd></dl><p class="small muted">'+(st.unified?'All currently simulated states have joined. Your story continues.':'Membership is voluntary; countries remain sovereign.')+'</p>'+k7Button('fed_invite')+k7Button('fed_global')+k7Button('fed_run');
     out+='</section>';if(f)out+='<section class="card"><h2 class="sh">Member states</h2><div class="list">'+f.members.map(function(n){return '<div style="padding:6px 0">'+h(n)+' <span class="small muted">'+H.globalPower.continent(n)+'</span></div>';}).join('')+'</div></section>';
     return out+'<section class="card"><h2 class="sh">International chronicle</h2>'+g.history.slice(-25).reverse().map(function(a){return '<p class="small"><b>'+a.year+'</b> · '+h(a.text)+'</p>';}).join('')+'</section>';
@@ -587,7 +599,7 @@ function portrait(p,o){
       else if(p==='business') content=v5Sections(parts,function(x){return ['Market','Workshop','Ships and colonies'].indexOf(x.title)>=0;});
       else content=v5Sections(parts,function(x){return ['Yearly accounts','The bank','Holdings','Market','Workshop','Ships and colonies'].indexOf(x.title)<0;});
     } else if(tab==='realm') {
-      title='The Realm';sub=S.geography?'Real settlement pilot · the political map is still fictional.':'Explore Aldermere and shape your place in history.';
+      title='The Realm';sub=S.geography?'Real-world settlements and alternate-history governments.':'Explore Aldermere and shape your place in history.';
       nav=[['map','World map'],['standing','Standing',v5Count('Standing')],['crown','Crown',v5Count('Crown')]];
       parts=v5Parts(realmHTML());
       if(p==='standing') content=v5ActionPanel('Standing')+v5Sections(parts,function(x){return ['Houses of the region','Social rank','Offices'].indexOf(x.title)>=0;});
@@ -813,7 +825,7 @@ function portrait(p,o){
       var rel = r.you ? 'Your house' : ((r.temper ? r.temper + ' ' : '') + H.RIVAL_KINDS[r.kind].label + ' · ' + (r.rel >= 2 ? 'ally' : r.rel <= -2 ? 'feud' : r.rel > 0 ? 'friendly' : r.rel < 0 ? 'cool' : 'neutral'));
       return '<div class="stand' + (r.you ? ' you' : '') + '"><span class="pos">' + (i + 1) + '</span><span class="nm">House ' + h(r.name) + '<small>' + h(rel + (r.pact ? ' · bound by a marriage pact' : '')) + '</small></span><b>' + num(r.prestige) + '</b></div>';
     }).join('') + '</div></section>';
-    out += '<section class="card"><h2 class="sh">Social rank</h2><ul class="ladder" style="margin-top:6px">' + H.RANKS.map(function (r, i) {
+    out += '<section class="card"><h2 class="sh">Social rank</h2><ul class="ladder" style="margin-top:6px">' + H.RANKS.map(function (r, i) { r=H.rankAt(S,i);
       return '<li' + (i === S.rank ? ' aria-current="true"' : '') + '><span>' + h(r.name) + ' <span class="muted small" style="font-weight:400">' + h(r.text) + '</span></span></li>'; }).join('') + '</ul>';
     var pr = H.promotion(S);
     out += (pr ? '<p class="small muted" style="margin-top:8px">Next: ' + h(lc(pr.verb)) + ' for ' + pr.cost + ' gold' + (pr.needs.length ? ', needs ' + h(pr.needs.join(', ')) : '') + '.</p>' : '<p class="small muted" style="margin-top:8px">You are at the top of society.</p>') + '</section>';
@@ -1004,7 +1016,7 @@ function portrait(p,o){
         '<div class="nb"><div><b>' + h(a.name) + '</b> <span class="muted small">gen ' + a.gen + '</span></div><div class="small muted">' + a.born + '–' + a.died + ' · ' + h(H.RANKS[a.rank].name) + ' ' + h(lc(H.TRADES[a.trade].name)) + ' · ' + h(H.PLACES[a.place].name) +
         (a.council ? ' · ' + h(H.COUNCIL[a.council].name) : '') + '</div></div></li>';
     });
-    if (!final) out += '<li class="node now">' + portrait(S.p, { small: true, trade: S.p.trade, rank: S.rank }) + '<div class="nb"><div><b>' + h(S.p.name) + '</b> <span class="muted small">gen ' + S.gen + ', now</span></div><div class="small muted">Born ' + (S.year - S.p.age) + ' · ' + h(H.RANKS[S.rank].name) + ' ' + h(lc(H.TRADES[S.p.trade].name)) + '</div></div></li>';
+    if (!final) out += '<li class="node now">' + portrait(S.p, { small: true, trade: S.p.trade, rank: S.rank }) + '<div class="nb"><div><b>' + h(S.p.name) + '</b> <span class="muted small">gen ' + S.gen + ', now</span></div><div class="small muted">Born ' + (S.year - S.p.age) + ' · ' + h(H.rankAt(S,S.rank).name) + ' ' + h(lc(H.TRADES[S.p.trade].name)) + '</div></div></li>';
     out += '</ol>';
     return out;
   }
@@ -1213,7 +1225,7 @@ function portrait(p,o){
     H.geo.activate(S && S.geography);
     if(S){H.politics.ensure(S,false);H.globalPower.ensure(S);H.globalPower.reconcile(S);H.technology.ensure(S);}
     var eraId = S ? H.eraOf(S).id : 'landed';
-    app.className = 'app';
+    app.className = 'app'+(S&&H.modernSociety(S)?' hotw-modern hotw-era-'+eraId:'');
     if (!S) { app.innerHTML = startHTML(); }
     else {
       v5Actions = H.listActions(S);
