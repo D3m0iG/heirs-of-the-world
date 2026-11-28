@@ -524,6 +524,7 @@
     if (t === 'merchant') v *= 1 + Math.min(0.5, s.gold / 500);
     if (s.faith === 'reform' && (t === 'scribe' || t === 'merchant')) v *= 1.08;
     if(H.technology)v*=H.technology.bonus(s,t);
+    if(H.beta)v*=H.beta.multiplier(s);
     return v;
   }
   function lessonCost(s, t) {
@@ -1442,7 +1443,7 @@
     s.gold += pv.rent + pv.shop + pv.ally + pv.civic + pv.realm - pv.cost;
     if (pv.rent + pv.shop + pv.ally + pv.civic > 0) log(s, 'Your holdings and offices brought in ' + (pv.rent + pv.shop + pv.ally + pv.civic) + ' gold.', 'n');
     if (s.gold < 0) { s.gold = 0; hurt(s, -12); addPres(s, -2); log(s, 'There was not enough gold to live on. You went hungry: −12 health, −2 prestige.', 'bad'); }
-    var rp = RANKS[s.rank].pres + (s.council ? H.COUNCIL[s.council].yearly : 0) + (talent(p, p.trade, 'patron') ? 3 : 0); if (rp) addPres(s, rp);
+    var rp = RANKS[s.rank].pres + (s.council&&(!H.politics||H.politics.allowsFeudal(s)) ? H.COUNCIL[s.council].yearly : 0) + (talent(p, p.trade, 'patron') ? 3 : 0); if (rp) addPres(s, rp);
     hurt(s, houseOf(s).health - ageDecay(p) + (perk(s, 'long') && p.age >= 45 ? 1 : 0));
     if (s.workshop && s.workshop.apprentices && chance(0.04)) { s.workshop.apprentices--; log(s, 'An apprentice left your workshop for good.', 'n'); }
     offersTick(s);
@@ -1464,7 +1465,7 @@
     s.cdata = {};
     due.forEach(function (c) { s.evq.push('ch.' + c.id + '.' + c.stage); s.cdata[c.id] = c.data || {}; });
     if (chance(s.evq.length ? 0.35 : H.EVENT_PROB)) {
-      var ids = Object.keys(H.EVENTS).filter(function (id) { return s.evq.indexOf(id) < 0; });
+      var ids = Object.keys(H.EVENTS).filter(function (id) { return s.evq.indexOf(id) < 0 && (!H.beta||H.beta.eventAllowed(s,id)); });
       var id = H.weighted(ids, function (i) {
         var e = H.EVENTS[i];
         if (!e.weight) return 0;
