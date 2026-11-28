@@ -1690,7 +1690,7 @@
     });
     var cur = pick5(gens[s.gen] || []).map(function (h) { return bookLine(h); });
     if (s.phase !== 'end') out.push('Generation ' + s.gen + ' (now): ' + s.p.name + ', aged ' + s.p.age + ', ' + an(gradeName(s.p.lv[s.p.trade] || 0)).toLowerCase() + gradeName(s.p.lv[s.p.trade] || 0) + ' ' + lc(TRADES[s.p.trade].name) + ' of ' + placeOf(s).name + '. ' + cur.join(' '));
-    if (s.realm && (s.realm.title || H.realmFiefs(s))) out.push('The house holds ' + plural(H.realmFiefs(s), 'province') + ' and the title of ' + H.titleName(s).toLowerCase() + (s.realm.king ? ', and wears the crown of Aldermere' : '') + '. Its army counts ' + plural(s.realm.army, 'banner') + ' and has won ' + plural(s.realm.won, 'battle') + '.');
+    if (s.realm && (s.realm.title || H.realmFiefs(s))) out.push('The house holds ' + plural(H.realmFiefs(s), 'province') + ' and the title of ' + H.titleName(s).toLowerCase() + (s.realm.king ? ', and wears the crown of '+(s.geography&&H.geo?H.geo.countryName(s.geography):'Aldermere') : '') + '. Its army counts ' + plural(s.realm.army, 'banner') + ' and has won ' + plural(s.realm.won, 'battle') + '.');
     out.push('The house stands ' + ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth'][myPlace(s)] + ' among the houses of the region with ' + s.prestige + ' prestige: ' + verdict(s.prestige).toLowerCase() + '.');
     return out;
   }
@@ -3402,7 +3402,7 @@
   function homeMine(s) { return mine(s).filter(function (id) { return H.PROV[id].home; }); }
   function realmFiefs(s) { return mine(s).length; }
   function title(s) { return H.TITLES[R(s).title]; }
-  function titleName(s, i) { var t = H.TITLES[i === undefined ? R(s).title : i]; return s.p.sex === 'f' ? t.f : t.m; }
+  function titleName(s, i) { var n=i===undefined?R(s).title:i,t=H.TITLES[n],name=s.p.sex==='f'?t.f:t.m;return n===4&&s.geography&&H.geo?name+' of '+H.geo.countryName(s.geography):name; }
   function capFor(s) { return H.TITLES[R(s).title].cap; }
   function maxBanners(s) { var home = homeMine(s).length; return 3 + 2 * home + Math.floor((realmFiefs(s) - home) / 2) + 2 * R(s).title; }
   function court(s, role) { return R(s).court[role]; }
@@ -3535,8 +3535,8 @@
     rl.king = true; rl.title = 4; rl.owner.highmarch = 'me'; rl.since.highmarch = s.year - 20;
     H.PROV_ORDER.forEach(function (id) { if (H.PROV[id].home && ownerOf(s, id) === 'crown') rl.vas[id] = 55; });
     g = addPres(s, H.TITLES[4].gain);
-    log(s, 'The old dynasty fell. You were crowned ' + (s.p.sex === 'f' ? 'queen' : 'king') + ' of Aldermere at Highcrest: +' + g + ' prestige. Its counties are now held by your vassals.', 'milestone');
-    H.notice(s, { type: 'story', pic: 'crown', title: 'The crown of Aldermere', text: 'The old dynasty has fallen. At Highcrest, before the lords of the realm, ' + s.p.name + ' of House ' + s.house + ' is crowned ' + (s.p.sex === 'f' ? 'queen' : 'king') + '. The counties of the crown now answer to you.' });
+    log(s, 'The old dynasty fell. You were crowned ' + (s.p.sex === 'f' ? 'queen' : 'king') + ' of '+(s.geography&&H.geo?H.geo.countryName(s.geography):'Aldermere')+' at '+H.PROV.highmarch.name+': +' + g + ' prestige. Its counties are now held by your vassals.', 'milestone');
+    H.notice(s, { type: 'story', pic: 'crown', title: 'The crown of '+(s.geography&&H.geo?H.geo.countryName(s.geography):'Aldermere'), text: 'The old dynasty has fallen. At '+H.PROV.highmarch.name+', before the lords of the realm, ' + s.p.name + ' of House ' + s.house + ' is crowned ' + (s.p.sex === 'f' ? 'queen' : 'king') + '. The counties of the crown now answer to you.' });
   }
   function checkWar(s) {
     var rl = R(s), W = rl.war; if (!W) return;
@@ -3679,7 +3679,7 @@
       if (rl.army < 14) need2.push('fourteen banners');
       if (s.year < 1580) need2.push('the year 1580');
       if (truced(s, 'crown')) need2.push('the crown\'s truce to end');
-      A('claim', 'Crown', 'Claim the throne', need2.length ? 'Needs ' + need2.join(', ') : cc2 + ' gold · war on the crown for the Highcrest March', !need2.length && s.gold >= cc2, need2.length ? 'Needs ' + need2.join(', ') : 'You need ' + (cc2 - s.gold) + ' more gold');
+      A('claim', 'Crown', 'Claim the throne', need2.length ? 'Needs ' + need2.join(', ') : cc2 + ' gold · war on the crown for '+H.PROV.highmarch.name, !need2.length && s.gold >= cc2, need2.length ? 'Needs ' + need2.join(', ') : 'You need ' + (cc2 - s.gold) + ' more gold');
     }
     if (rl.king) {
       var fe = feastCost(s), fg = feastGain(s);
@@ -3732,7 +3732,7 @@
     var rl = R(s), c = sc(s, 1200);
     s.gold -= c;
     rl.war = { foe: 'crown', prov: 'highmarch', prog: 0, need: 4, years: 0, def: false, weak: 0 };
-    log(s, 'You raised your banner against the crown and marched on the Highcrest March: −' + c + ' gold.', 'milestone');
+    log(s, 'You raised your banner against the crown and marched on '+H.PROV.highmarch.name+': −' + c + ' gold.', 'milestone');
   };
   function feastCost(s) { return Math.round(sc(s, 250) * (1 + 0.2 * (s.feasts || 0))); }
   function feastGain(s) { return Math.max(1, Math.round(12 * Math.pow(0.85, s.feasts || 0))); }
@@ -3740,7 +3740,7 @@
     var rl = R(s), c = feastCost(s), g;
     s.gold -= c; g = addPres(s, feastGain(s)); s.feasts = (s.feasts || 0) + 1;
     vassalProvs(s).forEach(function (id) { rl.vas[id] = clamp((rl.vas[id] === undefined ? 55 : rl.vas[id]) + 15, 0, 100); });
-    log(s, 'You held a great court at Highcrest: −' + c + ' gold, +' + g + ' prestige. The vassals went home content.', 'good');
+    log(s, 'You held a great court at '+H.PROV.highmarch.name+': −' + c + ' gold, +' + g + ' prestige. The vassals went home content.', 'good');
   };
   DO.tribute = function (s) {
     var rl = R(s), tot = 0;
