@@ -28,7 +28,7 @@ function makeBot(H){
       while(s.phase!=='end'&&s.year<maxYear&&steps++<20000){
         step(s);
         if(!Number.isFinite(s.gold))throw new Error('gold not finite at '+s.year);
-        if(steps%40===0){const c=JSON.parse(JSON.stringify(s));if(!H.valid(c))throw new Error('save round-trip invalid at '+s.year);}
+        if(steps%40===0||s.phase!=='year'&&steps%7===0){const c=JSON.parse(JSON.stringify(s));if(!H.valid(c))throw new Error('save round-trip invalid at '+s.year);const why=H.checkImport(JSON.parse(JSON.stringify(s)));if(why)throw new Error('import check rejects a real save at '+s.year+' (phase '+s.phase+'): '+why);}
       }
     }catch(e){err=e;}
     return {start,end:s.year,gen:s.gen,phase:s.phase,err:err&&(err.message+' @'+((err.stack||'').split('\n')[1]||'').trim()),s};

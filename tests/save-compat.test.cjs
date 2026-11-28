@@ -24,6 +24,28 @@ for(const bad of [null,undefined,0,'',[],{},{v:6},{v:99,p:{},year:1,kids:[],log:
   let r;try{r=H.valid(bad);}catch(e){r='throws';}
   assert.equal(r,false,'accepted: '+JSON.stringify(bad));n++;
 }
+// Import check (stricter than valid): real saves pass, incomplete or damaged ones are rejected with a reason.
+const fresh=()=>JSON.parse(JSON.stringify(s));
+assert.equal(H.checkImport(fresh()),'');n++;
+for(const v of [2,3,4,5]){const old=fresh();old.v=v;for(const k of ['guild','council','talentQ','best','staff','faith','perks','tips','hints','offers','builds','stock','mkt','seed','realm','daily','goals','arms','scenario','start','cargoTrips'])delete old[k];assert.equal(H.checkImport(old),'','v'+v+' export must be importable');n++;}
+const damage={
+  'empty character':o=>{o.p={};},
+  'no name':o=>{o.p.name='';},
+  'bad sex':o=>{o.p.sex='x';},
+  'age NaN':o=>{o.p.age=NaN;},
+  'unknown trade':o=>{o.p.trade='nonexistent';},
+  'no gold':o=>{delete o.gold;},
+  'gold negative':o=>{o.gold=-5;},
+  'year string':o=>{o.year='1250';},
+  'year absurd':o=>{o.year=99999;},
+  'no rank':o=>{delete o.rank;},
+  'bad phase':o=>{o.phase='nope';},
+  'bad place':o=>{o.place='atlantis';},
+  'kids not list':o=>{o.kids={};},
+  'event phase without event':o=>{o.phase='event';o.event=null;},
+  'event with no options':o=>{o.phase='event';o.event={id:'ch.orphan.1',options:[]};}
+};
+for(const [name,fn] of Object.entries(damage)){const o=fresh();fn(o);const why=H.checkImport(o);assert.ok(why&&typeof why==='string','not rejected: '+name);n++;}
 // Classic (no geography) games still start.
 H.setRng(H.seeded(1));const classic=H.newGame({name:'T',house:'L'});
 assert.ok(classic.p&&H.PLACES[classic.place].name);n++;

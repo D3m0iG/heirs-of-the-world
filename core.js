@@ -787,6 +787,30 @@
     return ok;
   }
 
+  /* Stricter check for a save code the player pastes or loads from a file: an incomplete, truncated or hand-edited code must not replace the current game.
+     Returns '' when the save looks usable, otherwise a short reason. Saves already in local storage still use the lenient valid(). */
+  function checkImport(o) {
+    if (!valid(o)) return 'basic fields are missing';
+    var p = o.p, num = function (v) { return typeof v === 'number' && isFinite(v); };
+    if (typeof p.name !== 'string' || !p.name.trim()) return 'the character has no name';
+    if (p.sex !== 'm' && p.sex !== 'f') return 'the character has no valid sex';
+    if (!num(p.age) || p.age < 0 || p.age > 130) return 'the character has no valid age';
+    if (!num(p.health)) return 'the character has no health value';
+    if (typeof p.trade !== 'string' || !TRADES[p.trade]) return 'the character has an unknown trade';
+    if (!p.lv || typeof p.lv !== 'object') return 'the character has no skill levels';
+    if (!num(o.year) || o.year < 900 || o.year > 5000) return 'the year is not valid';
+    var bad = ['gold', 'prestige', 'acts', 'rank', 'houseLvl', 'gen', 'n'].filter(function (k) { return !num(o[k]) || o[k] < 0; });
+    if (bad.length) return 'these values are missing or invalid: ' + bad.join(', ');
+    if (['year', 'event', 'death', 'end'].indexOf(o.phase) < 0) return 'the game phase is not valid';
+    if (typeof o.place !== 'string' || !H.PLACES[o.place]) return 'the home town is not valid';
+    var arr = ['kids', 'grand', 'log', 'evq', 'notices', 'relics', 'chains', 'ancestors'].filter(function (k) { return o[k] !== undefined && !Array.isArray(o[k]); });
+    if (arr.length) return 'these lists are damaged: ' + arr.join(', ');
+    if (o.phase === 'event' && (!o.event || !Array.isArray(o.event.options) || !o.event.options.length || typeof o.event.id !== 'string' || !H.EVENTS[o.event.id])) return 'the pending event is damaged';
+    try { var c = JSON.parse(JSON.stringify(o)); if (H.geo) H.geo.activate(c.geography); H.eraOf(c); H.listActions(c); H.listHeirs(c); }
+    catch (e) { return 'the game cannot read it (' + String(e && e.message || e).slice(0, 60) + ')'; }
+    return '';
+  }
+
   /* ---------- actions ---------- */
 
   function guildOffer(s) {
@@ -1740,7 +1764,7 @@
   H.income = income; H.lessonCost = lessonCost; H.gradeName = gradeName; H.yearPreview = yearPreview; H.upkeep = upkeep;
   H.probDeath = probDeath; H.promotion = promotion; H.suitorChance = suitorChance;
   H.standings = standings; H.myPlace = myPlace;
-  H.newGame = newGame; H.valid = valid;
+  H.newGame = newGame; H.valid = valid; H.checkImport = checkImport;
   H.listActions = listActions; H.act = act; H.setTrade = setTrade; H.setWill = setWill;
   H.passYear = passYear; H.unstick = unstick; H.chooseEvent = chooseEvent; H.listHeirs = listHeirs; H.succeed = succeed; H.advance = advance;
   H.eligibleKids = eligibleKids; H.partition = partition;

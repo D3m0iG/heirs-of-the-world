@@ -1069,7 +1069,7 @@ function modernPortraitEra(p){
       '<div class="two"><button type="button" class="ghost" data-a="copysave">Copy code</button>' + (dl ? '<button type="button" class="ghost" data-a="dlsave">Download file</button>' : '<span></span>') + '</div><div class="sep"></div>' : '') +
       '<div class="field"><label for="sv-in">Load a save</label><textarea id="sv-in" class="ta" rows="3" placeholder="Paste a save code here" spellcheck="false"></textarea></div>' +
       '<div class="two"><label class="ghost filebtn" for="sv-file">Choose a file<input type="file" id="sv-file" accept=".json,.txt,text/plain,application/json" hidden></label><button type="button" class="primary small" data-a="importsave">Load</button></div>' + m +
-      '<p class="warn">Loading replaces the game you are playing now.</p>' + closeBtn();
+      '<p class="warn">Loading replaces the game you are playing now. The game being replaced is kept as one backup.</p>' + (hasBackup() ? '<button type="button" class="ghost" data-a="restorebackup">Restore the previous game (swaps with the current one)</button>' : '') + closeBtn();
   }
 
   function rulesSheet() {
@@ -1368,6 +1368,7 @@ function modernPortraitEra(p){
     if (a === 'copysave') { copyText(encodeSave()); return; }
     if (a === 'dlsave') { downloadSave(); return; }
     if (a === 'importsave') { importSave(); return; }
+    if (a === 'restorebackup') { restoreBackup(); return; }
     if (a === 'menu') { sheet = { type: 'menu' }; render(); return; }
     if (a === 'rules') { sheet = { type: 'rules' }; render(); return; }
     if (a === 'ancestors') { sheet = { type: 'ancestors' }; render(); return; }
@@ -1412,6 +1413,18 @@ function modernPortraitEra(p){
   function importSave() {
     var o = decodeSave((document.getElementById('sv-in') || {}).value);
     if (!o) { say('That does not look like a valid save code.', true); return; }
+    var why = H.checkImport(o);
+    if (why) { H.geo.activate(S && S.geography); say('That save is incomplete or damaged (' + why + '). Your current game was not changed.', true); return; }
+    backupCurrent();
+    S = o; v83PinRoster(!S.visualRoster); mark = S.n; tab = 'life'; sheet = null; save(); render(); window.scrollTo(0, 0);
+  }
+  /* 0.4.3: the game being replaced by a load is kept as one backup, so a wrong load can be undone from Save and load. */
+  function backupCurrent() { if (S) { try { localStorage.setItem(KEY + '-backup', JSON.stringify(S)); } catch (e) { /* no room: loading still works */ } } }
+  function hasBackup() { try { return !!localStorage.getItem(KEY + '-backup'); } catch (e) { return false; } }
+  function restoreBackup() {
+    var o = null; try { o = JSON.parse(localStorage.getItem(KEY + '-backup')); } catch (e) { /* unreadable */ }
+    if (!o || !H.valid(o)) { say('There is no earlier game to restore.', true); return; }
+    backupCurrent();
     S = o; v83PinRoster(!S.visualRoster); mark = S.n; tab = 'life'; sheet = null; save(); render(); window.scrollTo(0, 0);
   }
   document.addEventListener('change', function (ev) {
