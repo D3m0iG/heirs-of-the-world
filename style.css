@@ -646,3 +646,9 @@ body{background:radial-gradient(circle at top,#1d3227 0,#0e1c16 60%,#09120f 100%
 .v11-map .m-town{fill:#543e26;stroke:#f8e1a3;stroke-width:.95}.v11-map .m-ring{stroke:#f3be51;stroke-width:1.6}.v11-map .m-name{fill:#fff0c7!important;stroke:#263327!important;font-family:Georgia,serif;font-size:3.3px}.v11-map .m-d{fill:#4c351d;stroke:#f7e4b7}
 .primary[data-a=year]{color:#ffe8ad!important;text-shadow:0 1px 2px #14271a!important}.primary[data-a=year] small{color:#f0dfb8!important;text-shadow:0 1px 1px #10231a}
 @media(max-width:350px){.v11-editor .v11-charge{min-height:67px}.v11-editor .v11-charge svg{height:33px}.v11-colors{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Expanded era palette */
+.era-industrial { --era:#77634e; --on-era:#fff2dc; }
+.era-modern { --era:#526775; --on-era:#f6efdc; }
+.era-postwar { --era:#526c60; --on-era:#f6efdc; }
+.era-global { --era:#385c86; --on-era:#f6efdc; }
