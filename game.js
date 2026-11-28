@@ -166,6 +166,13 @@ var v86Anchors={"35":[64,147,137,134],"36":[65,147,145,134],"37":[60,150,137,137
   function v82Wardrobe(p,rank,trade){
     if(Number(p.age)<13)return '';
     var actual=trade||p.trade;
+    if(S&&H.modernSociety(S)&&(!p.died||p.died>=1800)){
+      var era=modernPortraitEra(p),year=p.died||S.year,labels={industrial_worker:'Industrial workwear',industrial_formal:'Period formalwear',formal:'Formal suit',military:'Military uniform',casual:'Everyday clothing',technical:'Technical workwear',medical:'Medical coat',astronaut:'Space suit'};
+      var current=modernClothingKey(actual,rank,v8Title(p,{}),era),examples=[],seen={};
+      Object.keys(H.TRADES).forEach(function(k){var t=H.TRADES[k];if(t.from>year)return;var style=modernClothingKey(k,0,0,era);if(seen[style])return;seen[style]=true;examples.push({trade:k,style:style});});
+      if(!seen[current])examples.unshift({trade:actual,style:current,rank:rank,title:v8Title(p,{})});
+      return '<section class="v8-timeline v82-wardrobe"><h3>Wardrobe</h3><div class="v85-wardrobe-current">Current clothing: <b>'+h(labels[current])+'</b></div><div class="v8-age-grid">'+examples.map(function(c){return '<div class="v8-age">'+portrait(p,{small:true,trade:c.trade,rank:c.rank||0,title:c.title||0,preview:true})+'<span>'+h(labels[c.style])+'</span></div>';}).join('')+'</div><p class="small muted">Illustrative profession styles for this era. Previews never change gameplay or the character’s identity.</p></section>';
+    }
     var choices=[{name:'Everyday',trade:'farmer',rank:0,title:0},{name:'Military',trade:'soldier',rank:0,title:0},{name:'Nobility',trade:'',rank:3,title:0},{name:'Royal',trade:'',rank:4,title:4}];
     function tiles(list){return '<div class="v8-age-grid">'+list.map(function(c){return '<div class="v8-age">'+portrait(p,{small:true,trade:c.trade,rank:c.rank,title:c.title,preview:true})+'<span>'+h(c.name)+'</span></div>';}).join('')+'</div>';}
     var jobs=Object.keys(v8Trades).map(function(k){return {name:H.TRADES[k]?H.TRADES[k].name:v8Trades[k][0],trade:k,rank:0,title:0};});
@@ -217,17 +224,34 @@ var v86Anchors={"35":[64,147,137,134],"36":[65,147,145,134],"37":[60,150,137,137
     }
     return out;
   }
-function modernGarment(trade,stage,index){
-    var a=v86Anchors[index],dim=v86Sizes[index];if(stage===0||!a||!dim||!v863CleanBases[index])return '';
-    var x=a[0],y=a[1],w=a[2]-x,c=x+w/2;
-    var technical=['engineer','mechanic','aircraft_mechanic','electrician','laborer','robotics_engineer','train_driver'].includes(trade);
-    var medical=['physician','scientist','researcher'].includes(trade),space=trade==='astronaut';
-    var era=S?H.eraOf(S).id:'modern',period={industrial:['#665143','#534738','#e1d3b9'],modern:['#414b53','#4e5960','#e3dcc7'],postwar:['#426052','#4b6376','#eee7d9'],global:['#37414e','#355c74','#ecede8'],automation:['#354d65','#3d7180','#e4f0f3'],spaceage:['#434b70','#4e6d8a','#e4f0f3']}[era]||['#37414e','#355c74','#ecede8'];var col=space?'#d7e3e5':medical?'#d6dadc':technical?period[1]:period[0],shirt=technical?'#aab7bf':period[2];
-    return '<span class="v86-fit" aria-hidden="true"><svg viewBox="0 0 '+dim[0]+' '+dim[1]+'" preserveAspectRatio="xMidYMid slice"><g transform="scale('+dim[0]/200+' '+dim[1]/200+')"><path d="M'+(x-12)+' '+(y+10)+'L'+x+' '+y+'L'+(c-12)+' '+(y+8)+'L'+(c+12)+' '+(y+8)+'L'+(x+w)+' '+(y-3)+'L'+(x+w+12)+' '+(y+10)+'L'+(x+w+20)+' 210H'+(x-20)+'Z" fill="'+col+'"/><path d="M'+(c-15)+' '+(y+4)+'L'+c+' '+(y+35)+'L'+(c+15)+' '+(y+4)+'Z" fill="'+shirt+'"/><path d="M'+c+' '+(y+24)+'V210" stroke="#1b3042" stroke-width="1.5" opacity=".65"/><path d="M'+(x+6)+' '+(y+27)+'h12v8h-12Z" fill="'+(space?'#608ca5':'#c6cfd1')+'" opacity=".65"/></g></svg></span>';
+function modernPortraitEra(p){
+    var year=p&&Number.isFinite(p.died)?p.died:S&&S.year;
+    return H.eraOf({year:year||1800}).id;
+  }
+  function modernClothingKey(trade,rank,title,era){
+    var industrial=era==='industrial';
+    var technical=['engineer','mechanic','aircraft_mechanic','electrician','laborer','robotics_engineer','train_driver','smith','mason'];
+    var professional=['merchant','industrialist','banker','lawyer','politician','civil_servant','scribe','accountant','tech_entrepreneur','programmer','ai_specialist'];
+    if(industrial)return title>0||rank>=3||professional.includes(trade)||trade==='physician'?'industrial_formal':'industrial_worker';
+    if(trade==='astronaut'&&['postwar','global','automation','spaceage'].includes(era))return 'astronaut';
+    if(['soldier','officer','military_officer'].includes(trade))return 'military';
+    if(['physician','scientist','researcher'].includes(trade))return 'medical';
+    if(technical.includes(trade)||trade==='pilot'||trade==='aerospace_engineer')return era==='modern'?'industrial_worker':'technical';
+    if(title>0||rank>=3||professional.includes(trade)||era==='modern')return 'formal';
+    return 'casual';
+  }
+  function modernGarment(trade,stage,index,rank,title,era){
+    var a=v86Anchors[index],dim=v86Sizes[index],all=window.HOTWVisual&&window.HOTWVisual.custom.garments;
+    if(stage===0||!a||!dim||!v863CleanBases[index]||!all)return '';
+    var item=all[modernClothingKey(trade,rank,title,era)];
+    if(!item||!item.src||!item.anchor)return '';
+    var b=item.anchor,sx=(a[2]-a[0])/(b[2]-b[0]),sy=sx*.88,sh=(a[3]-a[1]-sy*(b[3]-b[1]))/(b[2]-b[0]);
+    var matrix=[sx,sh,0,sy,a[0]-sx*b[0],a[1]-sh*b[0]-sy*b[1]].map(function(n){return n.toFixed(5);}).join(' ');
+    return '<span class="v86-fit hotw-painted-garment" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+dim[0]+' '+dim[1]+'" preserveAspectRatio="xMidYMid slice" focusable="false"><g transform="scale('+dim[0]/200+' '+dim[1]/200+')"><image href="'+item.src+'" width="270" height="170" preserveAspectRatio="none" transform="matrix('+matrix+')"/></g></svg></span>';
   }
   function portrait(p,o){
     o=o||{};var id=v8Identity(p),stage=v8AgeStage(Number(p.age)||0),q=illustratedPortrait(p,o),rank=Number(o.rank||0),title=v8Title(p,o),trade=o.preview?o.trade:(o.trade||p.trade),job=v8Trades[trade];
-    var portraitIndex=illustratedPortraits.indexOf(q),modern=S&&H.modernSociety(S)&&(!p.died||p.died>=1800), garment=modern?'':v82Garment(trade,rank,title,stage,portraitIndex), portraitSrc=modern?(v863CleanBases[portraitIndex]||q.src):(garment&&v863CleanBases[portraitIndex]?v863CleanBases[portraitIndex]:q.src);
+    var portraitIndex=illustratedPortraits.indexOf(q),modern=S&&H.modernSociety(S)&&(!p.died||p.died>=1800), garment=modern?modernGarment(trade,stage,portraitIndex,rank,title,modernPortraitEra(p)):v82Garment(trade,rank,title,stage,portraitIndex), portraitSrc=garment&&v863CleanBases[portraitIndex]?v863CleanBases[portraitIndex]:q.src;
     var royal=title===4;
     if(modern&&!job&&H.TRADES[trade])job=[H.TRADES[trade].name,'#668ba6','◆'];
     var mark=royal?'♛':title===3?'♜':title===2?'✦':title===1?'◆':rank>=4?'◇':rank===3?'✧':rank===2?'◆':'';
