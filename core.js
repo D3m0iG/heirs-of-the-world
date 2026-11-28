@@ -63,7 +63,7 @@
       text: 'Scholars, surgeons and engineers are the fashion. Learning pays, and the old guilds are losing their grip.' },
     { id: 'industrial', name: 'The Industrial Age', short: 'Industry', from: 1800, prices: 2.7,
       mult: { farmer: 1.0, smith: 1.8, merchant: 2.0, mason: 1.6, navigator: 1.5, innkeeper: 1.5, soldier: 1.2, cleric: 0.9, scribe: 1.7, physician: 1.9 },
-      text: 'Industry and urban growth shape the economy. This era currently uses the classic occupations and political systems.' },
+      text: 'Industry and urban growth shape the economy. Industrial careers are available; political systems still follow the classic simulation.' },
     { id: 'modern', name: 'The Modern Age', short: 'Modern', from: 1900, prices: 3.2,
       mult: { farmer: 0.95, smith: 1.9, merchant: 2.1, mason: 1.7, navigator: 1.5, innkeeper: 1.6, soldier: 1.4, cleric: 0.9, scribe: 1.9, physician: 2.1 },
       text: 'Mass production and international trade define a changing world. Modern institutions and events are still in development.' },
@@ -72,7 +72,7 @@
       text: 'Reconstruction and global trade offer new opportunities. Modern institutions and events are still in development.' },
     { id: 'global', name: 'The Global Age', short: 'Global', from: 2000, prices: 4.2,
       mult: { farmer: 0.95, smith: 1.9, merchant: 2.4, mason: 1.8, navigator: 1.7, innkeeper: 1.8, soldier: 1.3, cleric: 0.9, scribe: 2.2, physician: 2.5 },
-      text: 'A connected world and a new millennium. Digital careers, elections and modern states will arrive in later updates.' }
+      text: 'A connected world and a new millennium. Digital careers are available; elections and modern states will arrive in later updates.' }
   ];
 
   /* ---------- places ---------- */
@@ -1363,6 +1363,8 @@
         newTrades: H.TRADE_ORDER.filter(function (t) { return TRADES[t].from > from.from && TRADES[t].from <= to.from; }).map(function (t) { return TRADES[t].name; }),
         prices: Math.round((to.prices / from.prices - 1) * 100) });
     }
+    var fresh=H.TRADE_ORDER.filter(function(t){return TRADES[t].modern&&TRADES[t].from===s.year;});
+    if(fresh.length)log(s,'New career opportunities: '+fresh.map(function(t){return TRADES[t].name;}).join(', ')+'.','milestone');
     if (s.year >= H.END_YEAR && !s.won) {
       s.won = true;
       var pl = myPlace(s), bonus = 100 + (pl === 1 ? 100 : 0);
