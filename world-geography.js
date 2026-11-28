@@ -1,0 +1,86 @@
+/* Phase 1: geographical identities over legacy gameplay slots. */
+(function(root){
+  'use strict';
+  var H=root.Heirs;
+  var slots=['hollowford','stonebridge','merrowport','highcrest'];
+  var profiles={
+    PT:{name:'Portugal',places:[
+      ['pt-sacavem','Sacavém','Lisboa',38.79,-9.11],
+      ['pt-sintra','Sintra','Lisboa',38.80,-9.39],
+      ['pt-porto','Porto','Porto',41.15,-8.61],
+      ['pt-lisboa','Lisboa','Lisboa',38.72,-9.14]]},
+    ENG:{name:'England',places:[
+      ['eng-castle-combe','Castle Combe','Wiltshire',51.49,-2.23],
+      ['eng-canterbury','Canterbury','Kent',51.28,1.08],
+      ['eng-bristol','Bristol','Bristol',51.45,-2.59],
+      ['eng-london','London','Greater London',51.51,-0.13]]}
+  };
+  var original={};
+  slots.forEach(function(k){original[k]={name:H.PLACES[k].name,text:H.PLACES[k].text};});
+  var originalOrigin={};
+  Object.keys(H.ORIGINS).forEach(function(k){originalOrigin[k]=H.ORIGINS[k].text;});
+  function baseList(country){
+    if(!Object.prototype.hasOwnProperty.call(profiles,country))return [];
+    return profiles[country].places.map(function(p,i){return {id:p[0],name:p[1],region:p[2],lat:p[3],lon:p[4],slot:slots[i]};});
+  }
+  function fold(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
+  function list(country){
+    var base=baseList(country);
+    if(!base.length)return [];
+    var rows=((root.HOTW_CATALOG||{})[country]||[]).concat((root.HOTW_IMPORTED||{})[country]||[]);
+    var seen=new Set(base.map(function(p){return p.id;})), names=new Set(base.map(function(p){return fold(p.name);}));
+    rows.forEach(function(a){
+      if(!Array.isArray(a)||typeof a[0]!=='string'||typeof a[1]!=='string'||!Number.isFinite(a[3])||!Number.isFinite(a[4])||seen.has(a[0]))return;
+      if(a[0].indexOf('gn-')===0&&names.has(fold(a[1])))return;
+      seen.add(a[0]); if(a[0].indexOf('gn-')!==0)names.add(fold(a[1]));
+      var idx={village:0,town:1,port:2,capital:3}[a[5]];
+      base.push({id:a[0],name:a[1],region:a[2]||'',lat:a[3],lon:a[4],slot:slots[idx===undefined?1:idx],aliases:a[6]||''});
+    });
+    return base;
+  }
+  function search(country,q){var needle=fold(q);return list(country).filter(function(p){return !needle||fold(p.name+' '+p.region+' '+(p.aliases||'')).includes(needle);}).sort(function(a,b){return Number(!fold(a.name).startsWith(needle))-Number(!fold(b.name).startsWith(needle))||a.name.localeCompare(b.name);});}
+  function resolve(country,id){return list(country).find(function(p){return p.id===id;})||null;}
+  function snapshot(p){return {id:p.id,name:p.name,region:p.region,lat:p.lat,lon:p.lon,slot:p.slot};}
+  function create(country,id){
+    var p=resolve(country,id);if(!p)return null;
+    var mapped=baseList(country).map(function(x){return snapshot(x.slot===p.slot?p:x);});
+    return {version:2,country:country,birthplace:p.id,places:mapped};
+  }
+  function normalize(g){
+    if(!g||!Object.prototype.hasOwnProperty.call(profiles,g.country))return null;
+    if(g.version===1){var p=baseList(g.country).find(function(x){return x.id===g.birthplace;});return p?{version:1,country:g.country,birthplace:p.id}:null;}
+    if(g.version!==2||!Array.isArray(g.places)||g.places.length!==4)return null;
+    var valid=g.places.every(function(p,i){return p&&typeof p.id==='string'&&typeof p.name==='string'&&typeof p.region==='string'&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180&&p.slot===slots[i];});
+    if(!valid||new Set(g.places.map(function(p){return p.id;})).size!==4||!g.places.some(function(p){return p.id===g.birthplace;}))return null;
+    return {version:2,country:g.country,birthplace:g.birthplace,places:g.places.map(snapshot)};
+  }
+  function mapped(g){return g.version===2?g.places:baseList(g.country);}
+  function birthplace(g){g=normalize(g);return g?mapped(g).find(function(p){return p.id===g.birthplace;}):null;}
+  var active=null;
+  function activate(g){
+    active=normalize(g);
+    var ps=active?mapped(active):[];
+    slots.forEach(function(k,i){
+      H.PLACES[k].name=active?ps[i].name:original[k].name;
+      H.PLACES[k].text=active?H.PLACES[k].kind+' in '+ps[i].region+'. Economic and travel rules use the original game model.':original[k].text;
+    });
+    Object.keys(H.ORIGINS).forEach(function(k){
+      H.ORIGINS[k].text=active?originalOrigin[k].replace(/Hollowford|Stonebridge/g,'your starting settlement'):originalOrigin[k];
+    });
+    return active;
+  }
+  function countryName(g){return normalize(g)?profiles[g.country].name:'Aldermere';}
+  function current(s){var g=normalize(s&&s.geography);return g?mapped(g).find(function(p){return p.slot===s.place;})||null:null;}
+  function options(){return Object.keys(profiles).map(function(k){return {id:k,name:profiles[k].name};});}
+  var priorNew=H.newGame;
+  H.newGame=function(o){
+    o=o||{};
+    var g=o.daily?null:normalize(o.geography);
+    activate(g);
+    if(!g)return priorNew(o);
+    var origin=H.ORIGINS[o.origin]?o.origin:'serf', O=H.ORIGINS[origin], old=O.place;
+    O.place=birthplace(g).slot;
+    try{var s=priorNew(o);s.geography=g;return s;}finally{O.place=old;}
+  };
+  H.geo={list:list,search:search,resolve:resolve,create:create,birthplace:birthplace,normalize:normalize,activate:activate,countryName:countryName,current:current,options:options};
+})(typeof window!=='undefined'?window:globalThis);

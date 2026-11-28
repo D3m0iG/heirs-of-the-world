@@ -1,0 +1,1312 @@
+
+/* Heirs of the World: interface. Draws the game state and handles taps. */
+(function () {
+  'use strict';
+  var H = window.Heirs, Art = H.Art;
+  var KEY = 'heirs-of-the-world-v1'; // separate game, never read or write Aldermere saves
+
+  var S = null;            // game state (plain JSON from core.js)
+  var tab = 'life';
+  var sheet = null;        // sheet opened by the player: {type, ...}
+  var mark = 0;            // S.n at the start of the player's last step, so we can show what happened
+  var sug = H.suggestion();
+  sug.origin = 'serf'; sug.diff = 'normal'; sug.perks = []; sug.mode = 'free'; sug.scenario = 'standard'; sug.arms = H.randomArms();
+  var nameTouched = false;
+  var geoCountry = 'PT', geoBirth = 'pt-sacavem';
+  function geoOptions(list){return list.slice(0,150).map(function(p){return '<option value="'+h(p.id)+'"'+(p.id===geoBirth?' selected':'')+'>'+h(p.name+' · '+p.region)+'</option>';}).join('');}
+  function geoFields(){
+    var list = H.geo.list(geoCountry);if(geoBirth&&!list.slice(0,150).some(function(p){return p.id===geoBirth;})){var selected=H.geo.resolve(geoCountry,geoBirth);if(selected)list=[selected].concat(list.filter(function(p){return p.id!==geoBirth;}));}
+    return '<fieldset class="field free-only"><legend>Real-world origin (pilot)</legend><label for="geo-country">Country</label><select id="geo-country" name="geo-country">'+H.geo.options().concat([{id:'legacy',name:'Aldermere (classic)'}]).map(function(c){return '<option value="'+h(c.id)+'"'+(geoCountry===c.id?' selected':'')+'>'+h(c.name)+'</option>';}).join('')+'</select><label for="geo-query">Search by town or region</label><input id="geo-query" type="search" autocomplete="off" placeholder="Manchester, Sacavém…"><label for="geo-birth">Birthplace</label><select id="geo-birth" name="geo-birth"'+(!list.length?' disabled':'')+'>'+geoOptions(list)+'</select><p class="note">Portugal and England pilot. Search the settlement catalogue (first 150 matches shown). The map, court and political rules remain the original fictional model for now. Daily challenges use classic Aldermere.</p></fieldset>';
+  }
+  var v5Pane = {family:'household',estate:'residence',realm:'map',chron:'history'};
+  var v5Locked = {};
+  var v5Actions = [];
+  var grp = 'Life', showLocked = false;
+  var lastFocus = null;
+
+  var app = document.getElementById('app');
+  var veil = document.getElementById('veil');
+  var sheetEl = document.getElementById('sheet');
+
+  function h(x) {
+    return String(x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+  function lc(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
+  function num(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  /* ---------- saving (this browser only) ---------- */
+  function save() { v83PinRoster(false); noteBest(); noteMeta(); noteDaily(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* no storage: the game goes on */ } }
+  function load() {
+    try { var t = localStorage.getItem(KEY); if (!t) return null; var o = JSON.parse(t); return H.valid(o) ? o : null; }
+    catch (e) { return null; }
+  }
+  function bestScore() { try { return Number(localStorage.getItem(KEY + '-best')) || 0; } catch (e) { return 0; } }
+  function metaLoad() { try { var m = JSON.parse(localStorage.getItem(KEY + '-meta')); if (m && Array.isArray(m.done)) return m; } catch (e) { /* none yet */ } return { done: [] }; }
+  function noteMeta() {
+    if (!S) return;
+    try {
+      var m = metaLoad(), ch = false;
+      H.achievements(S).forEach(function (a) { if (a.done && m.done.indexOf(a.id) < 0) { m.done.push(a.id); ch = true; } });
+      if (ch) localStorage.setItem(KEY + '-meta', JSON.stringify(m));
+    } catch (e) { /* light convenience only */ }
+  }
+  function today() { return new Date().toISOString().slice(0, 10); }
+  function dailyLoad() { try { var d = JSON.parse(localStorage.getItem(KEY + '-daily')); if (d && d.date === today()) return d; } catch (e) { /* none */ } return { date: today(), best: 0 }; }
+  function noteDaily() {
+    if (!S || !S.daily) return;
+    try { var d = dailyLoad(); if (S.daily === d.date && S.prestige > d.best) { d.best = S.prestige; localStorage.setItem(KEY + '-daily', JSON.stringify(d)); } } catch (e) { /* light convenience only */ }
+  }
+  function noteBest() { try { if (S && S.prestige > bestScore()) localStorage.setItem(KEY + '-best', String(S.prestige)); } catch (e) { /* light convenience only */ } }
+  function wipe() { try { localStorage.removeItem(KEY); } catch (e) { /* nothing to remove */ } }
+
+  /* ---------- save code: export and import ---------- */
+  function encodeSave() { return 'HOTW1:' + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
+  function decodeSave(text) {
+    var t = String(text || '').trim();
+    if (!t) return null;
+    try {
+      if (t.charAt(0) !== '{') { t = t.replace(/^HOTW1:/, '').replace(/\s+/g, ''); t = decodeURIComponent(escape(atob(t))); }
+      var o = JSON.parse(t);
+      return H.valid(o) ? o : null;
+    } catch (e) { return null; }
+  }
+
+  /* ---------- small pieces ---------- */
+  function starPts(cx, cy, R, r) { var pts = []; for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R; pts.push((cx + rr * Math.cos(a)).toFixed(1) + ',' + (cy + rr * Math.sin(a)).toFixed(1)); } return pts.join(' '); }
+  function symSVG(sym, c) {
+    var newCharge = window.HOA11.charge(sym,c); if(newCharge) return newCharge;
+    var f = ' fill="' + c + '"';
+    if (sym === 'star') return '<polygon points="' + starPts(20, 23, 10, 4.2) + '"' + f + '/>';
+    if (sym === 'tower') return '<rect x="14" y="19" width="12" height="14"' + f + '/><rect x="14" y="14" width="3.6" height="5"' + f + '/><rect x="18.2" y="14" width="3.6" height="5"' + f + '/><rect x="22.4" y="14" width="3.6" height="5"' + f + '/>';
+    if (sym === 'tree') return '<circle cx="20" cy="19" r="8"' + f + '/><rect x="18.4" y="24" width="3.2" height="9"' + f + '/>';
+    if (sym === 'sword') return '<rect x="19" y="10" width="2" height="19"' + f + '/><rect x="14" y="27" width="12" height="2.6"' + f + '/><circle cx="20" cy="33" r="2"' + f + '/>';
+    if (sym === 'wheat') return '<rect x="19.2" y="14" width="1.6" height="19"' + f + '/>' + [16, 21, 26].map(function (y) { return '<ellipse cx="16.5" cy="' + y + '" rx="1.8" ry="3.4" transform="rotate(-25 16.5 ' + y + ')"' + f + '/><ellipse cx="23.5" cy="' + y + '" rx="1.8" ry="3.4" transform="rotate(25 23.5 ' + y + ')"' + f + '/>'; }).join('');
+    if (sym === 'ship') return '<path d="M11 26 H29 L26 32 H14 Z"' + f + '/><rect x="19.4" y="12" width="1.6" height="14"' + f + '/><path d="M21.6 13 L28 24 H21.6 Z"' + f + '/>';
+    if (sym === 'moon') return '<path d="M26 12 A12 12 0 1 0 26 34 A11 11 0 0 1 26 12 Z"' + f + '/>';
+    return '<rect x="18" y="12" width="4" height="21"' + f + '/><rect x="12" y="18" width="16" height="4"' + f + '/>';
+  }
+  function armsSVG(a, rank, big) { return window.HOA11.arms(a,rank,big,symSVG); }
+  function armsPicker(a) { return window.HOA11.picker(a,symSVG); }
+  var illustratedPortraits = [{"sex":"m","age":30,"status":0,"skin":1,"hair":2,"trade":"farmer","crown":0,"src":HOA_ASSETS[20]},{"sex":"m","age":33,"status":0,"skin":5,"hair":0,"trade":"smith","crown":0,"src":HOA_ASSETS[21]},{"sex":"m","age":30,"status":2,"skin":1,"hair":0,"trade":"","crown":1,"src":HOA_ASSETS[22]},{"sex":"m","age":37,"status":2,"skin":0,"hair":4,"trade":"","crown":0,"src":HOA_ASSETS[23]},{"sex":"f","age":27,"status":0,"skin":0,"hair":5,"trade":"farmer","crown":0,"src":HOA_ASSETS[24]},{"sex":"f","age":29,"status":0,"skin":5,"hair":0,"trade":"smith","crown":0,"src":HOA_ASSETS[25]},{"sex":"f","age":30,"status":2,"skin":2,"hair":0,"trade":"","crown":0,"src":HOA_ASSETS[26]},{"sex":"f","age":31,"status":2,"skin":0,"hair":4,"trade":"","crown":0,"src":HOA_ASSETS[27]},{"sex":"m","age":9,"status":0,"skin":0,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[28]},{"sex":"m","age":9,"status":0,"skin":3,"hair":0,"trade":"","crown":0,"src":HOA_ASSETS[29]},{"sex":"f","age":9,"status":0,"skin":2,"hair":1,"trade":"","crown":0,"src":HOA_ASSETS[30]},{"sex":"f","age":9,"status":1,"skin":0,"hair":4,"trade":"","crown":0,"src":HOA_ASSETS[31]},{"sex":"m","age":66,"status":0,"skin":2,"hair":2,"trade":"farmer","crown":0,"src":HOA_ASSETS[32]},{"sex":"m","age":65,"status":2,"skin":1,"hair":0,"trade":"","crown":0,"src":HOA_ASSETS[33]},{"sex":"f","age":65,"status":0,"skin":1,"hair":1,"trade":"","crown":0,"src":HOA_ASSETS[34]},{"sex":"f","age":65,"status":2,"skin":0,"hair":4,"trade":"","crown":0,"src":HOA_ASSETS[35]},{"sex":"m","age":30,"status":2,"skin":1,"hair":0,"trade":"","crown":1,"src":HOA_ASSETS[36]},{"sex":"m","age":36,"status":1,"skin":2,"hair":2,"trade":"soldier","crown":0,"src":HOA_ASSETS[37]},{"sex":"m","age":31,"status":0,"skin":2,"hair":1,"trade":"farmer","crown":0,"src":HOA_ASSETS[38]},{"sex":"m","age":36,"status":1,"skin":2,"hair":1,"trade":"merchant","crown":0,"src":HOA_ASSETS[39]},{"sex":"m","age":59,"status":1,"skin":1,"hair":1,"trade":"scribe","crown":0,"src":HOA_ASSETS[40]},{"sex":"f","age":28,"status":2,"skin":1,"hair":1,"trade":"","crown":1,"src":HOA_ASSETS[41]},{"sex":"f","age":30,"status":1,"skin":0,"hair":5,"trade":"soldier","crown":0,"src":HOA_ASSETS[42]},{"sex":"f","age":28,"status":0,"skin":2,"hair":1,"trade":"farmer","crown":0,"src":HOA_ASSETS[43]},{"sex":"f","age":30,"status":1,"skin":1,"hair":0,"trade":"merchant","crown":0,"src":HOA_ASSETS[44]},{"sex":"f","age":33,"status":1,"skin":0,"hair":4,"trade":"scribe","crown":0,"src":HOA_ASSETS[45]},{"sex":"m","age":8,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[46]},{"sex":"f","age":8,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[47]},{"sex":"m","age":19,"status":0,"skin":1,"hair":1,"trade":"","crown":0,"src":HOA_ASSETS[48]},{"sex":"m","age":36,"status":1,"skin":2,"hair":1,"trade":"","crown":0,"src":HOA_ASSETS[49]},{"sex":"m","age":52,"status":1,"skin":1,"hair":1,"trade":"","crown":0,"src":HOA_ASSETS[50]},{"sex":"m","age":68,"status":2,"skin":1,"hair":0,"trade":"","crown":0,"src":HOA_ASSETS[51]},{"sex":"f","age":8,"status":0,"skin":2,"hair":1,"trade":"","crown":0,"src":HOA_ASSETS[52]},{"sex":"m","age":8,"status":0,"skin":0,"hair":4,"trade":"","crown":0,"src":HOA_ASSETS[53]},{"src":HOA_ASSETS[54],"sex":"m","age":8,"skin":1,"hair":2,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[55],"sex":"m","age":20,"skin":1,"hair":2,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[56],"sex":"m","age":37,"skin":1,"hair":2,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[57],"sex":"m","age":67,"skin":1,"hair":2,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[58],"sex":"m","age":8,"skin":5,"hair":0,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[59],"sex":"m","age":20,"skin":5,"hair":0,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[60],"sex":"m","age":37,"skin":5,"hair":0,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[61],"sex":"m","age":67,"skin":5,"hair":0,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[62],"sex":"f","age":8,"skin":0,"hair":5,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[63],"sex":"f","age":20,"skin":0,"hair":5,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[64],"sex":"f","age":37,"skin":0,"hair":5,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[65],"sex":"f","age":67,"skin":0,"hair":5,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[66],"sex":"f","age":8,"skin":2,"hair":1,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[67],"sex":"f","age":20,"skin":2,"hair":1,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[68],"sex":"f","age":37,"skin":2,"hair":1,"status":0,"trade":"","crown":0},{"src":HOA_ASSETS[69],"sex":"f","age":67,"skin":2,"hair":1,"status":0,"trade":"","crown":0},{"sex":"m","age":8,"skin":0,"hair":4,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[70]},{"sex":"m","age":20,"skin":0,"hair":4,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[71]},{"sex":"m","age":37,"skin":0,"hair":4,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[72]},{"sex":"m","age":67,"skin":0,"hair":4,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[73]},{"sex":"m","age":8,"skin":2,"hair":0,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[74]},{"sex":"m","age":20,"skin":2,"hair":0,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[75]},{"sex":"m","age":37,"skin":2,"hair":0,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[76]},{"sex":"m","age":67,"skin":2,"hair":0,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[77]},{"sex":"f","age":8,"skin":0,"hair":4,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[78]},{"sex":"f","age":20,"skin":0,"hair":4,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[79]},{"sex":"f","age":37,"skin":0,"hair":4,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[80]},{"sex":"f","age":67,"skin":0,"hair":4,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[81]},{"sex":"f","age":8,"skin":5,"hair":0,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[82]},{"sex":"f","age":20,"skin":5,"hair":0,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[83]},{"sex":"f","age":37,"skin":5,"hair":0,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[84]},{"sex":"f","age":67,"skin":5,"hair":0,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[85]},{"sex":"m","age":8,"skin":1,"hair":1,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[86]},{"sex":"m","age":20,"skin":1,"hair":1,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[87]},{"sex":"m","age":37,"skin":1,"hair":1,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[88]},{"sex":"m","age":67,"skin":1,"hair":1,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[89]},{"sex":"m","age":8,"skin":0,"hair":5,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[90]},{"sex":"m","age":20,"skin":0,"hair":5,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[91]},{"sex":"m","age":37,"skin":0,"hair":5,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[92]},{"sex":"m","age":67,"skin":0,"hair":5,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[93]},{"sex":"f","age":8,"skin":1,"hair":2,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[94]},{"sex":"f","age":20,"skin":1,"hair":2,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[95]},{"sex":"f","age":37,"skin":1,"hair":2,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[96]},{"sex":"f","age":67,"skin":1,"hair":2,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[97]},{"sex":"f","age":8,"skin":2,"hair":0,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[98]},{"sex":"f","age":20,"skin":2,"hair":0,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[99]},{"sex":"f","age":37,"skin":2,"hair":0,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[100]},{"sex":"f","age":67,"skin":2,"hair":0,"status":0,"trade":"","crown":0,"src":HOA_ASSETS[101]},{"sex":"m","age":8,"status":0,"skin":2,"hair":1,"trade":"","crown":0,"src":HOA_ASSETS[102]},{"sex":"m","age":20,"status":0,"skin":2,"hair":1,"trade":"","crown":0,"src":HOA_ASSETS[103]},{"sex":"m","age":37,"status":0,"skin":2,"hair":1,"trade":"","crown":0,"src":HOA_ASSETS[104]},{"sex":"m","age":67,"status":0,"skin":2,"hair":1,"trade":"","crown":0,"src":HOA_ASSETS[105]},{"sex":"m","age":8,"status":0,"skin":4,"hair":0,"trade":"","crown":0,"src":HOA_ASSETS[106]},{"sex":"m","age":20,"status":0,"skin":4,"hair":0,"trade":"","crown":0,"src":HOA_ASSETS[107]},{"sex":"m","age":37,"status":0,"skin":4,"hair":0,"trade":"","crown":0,"src":HOA_ASSETS[108]},{"sex":"m","age":67,"status":0,"skin":4,"hair":0,"trade":"","crown":0,"src":HOA_ASSETS[109]},{"sex":"f","age":8,"status":0,"skin":1,"hair":0,"trade":"","crown":0,"src":HOA_ASSETS[110]},{"sex":"f","age":20,"status":0,"skin":1,"hair":0,"trade":"","crown":0,"src":HOA_ASSETS[111]},{"sex":"f","age":37,"status":0,"skin":1,"hair":0,"trade":"","crown":0,"src":HOA_ASSETS[112]},{"sex":"f","age":67,"status":0,"skin":1,"hair":0,"trade":"","crown":0,"src":HOA_ASSETS[113]},{"sex":"f","age":8,"status":0,"skin":2,"hair":3,"trade":"","crown":0,"src":HOA_ASSETS[114]},{"sex":"f","age":20,"status":0,"skin":2,"hair":3,"trade":"","crown":0,"src":HOA_ASSETS[115]},{"sex":"f","age":37,"status":0,"skin":2,"hair":3,"trade":"","crown":0,"src":HOA_ASSETS[116]},{"sex":"f","age":67,"status":0,"skin":2,"hair":3,"trade":"","crown":0,"src":HOA_ASSETS[117]},{"sex":"m","age":8,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[118]},{"sex":"m","age":16,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[119]},{"sex":"m","age":24,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[120]},{"sex":"m","age":36,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[121]},{"sex":"m","age":55,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[122]},{"sex":"m","age":72,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[123]},{"sex":"f","age":8,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[124]},{"sex":"f","age":16,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[125]},{"sex":"f","age":24,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[126]},{"sex":"f","age":36,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[127]},{"sex":"f","age":55,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[128]},{"sex":"f","age":72,"status":0,"skin":1,"hair":2,"trade":"","crown":0,"src":HOA_ASSETS[129]}];
+  var v8Identities = [{"id":"m-chestnut","sex":"m","skin":1,"hair":2,"eyes":2,"stages":[34,35,35,36,36,37],"exact":true,"intermediate":[1,4]},{"id":"m-darkcurl","sex":"m","skin":5,"hair":0,"eyes":2,"stages":[38,39,39,40,40,41],"exact":true,"intermediate":[1,4]},{"id":"f-copper","sex":"f","skin":0,"hair":5,"eyes":1,"stages":[42,43,43,44,44,45],"exact":true,"intermediate":[1,4]},{"id":"f-chestnut","sex":"f","skin":2,"hair":1,"eyes":2,"stages":[46,47,47,48,48,49],"exact":true,"intermediate":[1,4]},{"id":"m-gold","sex":"m","skin":0,"hair":4,"eyes":0,"stages":[50,51,51,52,52,53],"exact":true,"intermediate":[1,4]},{"id":"m-ebony","sex":"m","skin":2,"hair":0,"eyes":2,"stages":[54,55,55,56,56,57],"exact":true,"royal":16,"intermediate":[1,4]},{"id":"f-gold","sex":"f","skin":0,"hair":4,"eyes":0,"stages":[58,59,59,60,60,61],"exact":true,"intermediate":[1,4]},{"id":"f-darkcurl","sex":"f","skin":5,"hair":0,"eyes":2,"stages":[62,63,63,64,64,65],"exact":true,"intermediate":[1,4]},{"id":"m-hazel","sex":"m","skin":1,"hair":1,"eyes":2,"stages":[66,67,67,68,68,69],"exact":true,"intermediate":[1,4]},{"id":"m-copper","sex":"m","skin":0,"hair":5,"eyes":1,"stages":[70,71,71,72,72,73],"exact":true,"intermediate":[1,4]},{"id":"f-hazel","sex":"f","skin":1,"hair":2,"eyes":2,"stages":[74,75,75,76,76,77],"exact":true,"intermediate":[1,4]},{"id":"f-ebony","sex":"f","skin":2,"hair":0,"eyes":2,"stages":[78,79,79,80,80,81],"exact":true,"intermediate":[1,4]},{"id":"m-walnut","sex":"m","skin":2,"hair":1,"eyes":2,"stages":[82,83,83,84,84,85],"exact":true,"label":"Walnut","intermediate":[1,4]},{"id":"m-coil","sex":"m","skin":4,"hair":0,"eyes":2,"stages":[86,87,87,88,88,89],"exact":true,"label":"Short dark curls","intermediate":[1,4]},{"id":"f-slate","sex":"f","skin":1,"hair":0,"eyes":3,"stages":[90,91,91,92,92,93],"exact":true,"label":"Slate eyes","intermediate":[1,4]},{"id":"f-auburn","sex":"f","skin":2,"hair":3,"eyes":2,"stages":[94,95,95,96,96,97],"exact":true,"label":"Auburn curls","intermediate":[1,4]},{"id":"m-bramble","sex":"m","skin":1,"hair":2,"eyes":2,"stages":[98,99,100,101,102,103],"exact":false,"label":"Bramble","intermediate":[]},{"id":"f-marigold","sex":"f","skin":1,"hair":2,"eyes":2,"stages":[104,105,106,107,108,109],"exact":false,"label":"Marigold","intermediate":[]}];
+
+  /* V8 visual identity: stable from original name, sex and inherited genome. */
+  var v8Stages=[{name:'Child',age:8,range:'0–12'},{name:'Teen',age:16,range:'13–17'},{name:'Young adult',age:24,range:'18–26'},{name:'Adult',age:37,range:'27–44'},{name:'Mature',age:50,range:'45–56'},{name:'Elder',age:67,range:'57+'}];
+  function v8Genome(p){var g=p.gen&&typeof p.gen==='object'?p.gen:p.g&&typeof p.g==='object'?p.g:{};return g;}
+  function v83Key(p){
+    var g=v8Genome(p),keys=['skin','hair','eyes','style','nose','jaw'];
+    return (p.sex==='f'?'f':'m')+'|'+String(p.name||'').trim().toLowerCase()+'|'+keys.map(function(k){return typeof g[k]==='number'?g[k]:'?';}).join(',');
+  }
+  function v83Pick(p,legacy){
+    var sex=p.sex==='f'?'f':'m',g=v8Genome(p),key=v83Key(p),best=null,score=Infinity;
+    (legacy?v8Identities.slice(0,12):v8Identities).forEach(function(q){if(q.sex!==sex)return;
+      var d=typeof g.skin==='number'?Math.abs(q.skin-g.skin)*2.1:0;
+      if(typeof g.hair==='number'){var family=function(n){return n<=2?'dark':n===4?'blond':'red';};d+=q.hair===g.hair?0:family(q.hair)===family(g.hair)?1.1:3.3;}
+      if(typeof g.eyes==='number')d+=q.eyes===g.eyes?0:0.35;
+      d+=(H.hash(key+'|'+q.id)%1000)/1000*1.6;
+      if(d<score){score=d;best=q;}
+    });return best;
+  }
+  function v8Identity(p){
+    var key=v83Key(p),r=S&&S.visualRoster,assigned=r&&r[key],found=v8Identities.find(function(q){return q.id===assigned&&q.sex===(p.sex==='f'?'f':'m');});
+    return found||v83Pick(p,false);
+  }
+  function v83PinRoster(legacy){
+    if(!S)return;
+    if(!S.visualRoster||typeof S.visualRoster!=='object'||Array.isArray(S.visualRoster))S.visualRoster={};
+    var r=S.visualRoster;
+    function pin(p){if(!p||!p.name)return;var k=v83Key(p);if(!v8Identities.some(function(q){return q.id===r[k]&&q.sex===(p.sex==='f'?'f':'m');}))r[k]=v83Pick(p,legacy).id;}
+    pin(S.p);pin(S.spouse);
+    ['kids','grand','ancestors','suitors','offers'].forEach(function(k){(S[k]||[]).forEach(function(p){pin(p);pin(p.spouse);});});
+  }
+  function v8AgeStage(age){return age<13?0:age<18?1:age<27?2:age<45?3:age<57?4:5;}
+  function v84Treatment(id,stage){return (id.intermediate||[]).indexOf(stage)>=0?' v84-intermediate v84-stage-'+stage:'';}
+  function illustratedPortrait(p,o){var id=v8Identity(p),stage=v8AgeStage(Number(p.age)||0);return illustratedPortraits[id.stages[stage]];}
+  function v8Title(p,o){if(typeof o.title==='number')return o.title;if(S&&p===S.p&&S.realm)return S.realm.title||0;return typeof p.title==='number'?p.title:0;}
+  var v8Trades={farmer:['Wheat','#658550','✦'],smith:['Smithing','#7a8188','⚒'],merchant:['Trade','#875780','◆'],innkeeper:['Innkeeping','#9a683b','✧'],soldier:['Military','#934744','⚔'],cleric:['Clergy','#958363','✝'],scribe:['Letters','#4b7192','✎'],physician:['Medicine','#477d6c','✚'],mason:['Masonry','#857460','▦'],navigator:['Navigation','#3c7895','✥']};
+
+  var v83GarmentSeq=0;
+  var v85Garments = {"farmer":HOA_ASSETS[130],"smith":HOA_ASSETS[131],"merchant":HOA_ASSETS[132],"innkeeper":HOA_ASSETS[133],"soldier":HOA_ASSETS[134],"cleric":HOA_ASSETS[135],"scribe":HOA_ASSETS[136],"physician":HOA_ASSETS[137],"mason":HOA_ASSETS[138],"navigator":HOA_ASSETS[139],"noble":HOA_ASSETS[140],"royal":HOA_ASSETS[141]};
+  function v85GarmentKey(trade,rank,title){return title>=4?'royal':(title>0||rank>=3)?'noble':v85Garments[trade]?trade:null;}
+var v86Anchors={"35":[64,147,137,134],"36":[65,147,145,134],"37":[60,150,137,137],"39":[60,140,145,137],"40":[55,148,142,137],"41":[59,146,149,136],"43":[67,157,140,150],"44":[67,154,141,147],"45":[58,158,140,146],"47":[65,156,141,147],"48":[65,159,142,148],"49":[60,158,142,146],"51":[62,144,140,135],"52":[62,147,145,136],"53":[55,151,140,138],"55":[61,154,141,140],"56":[61,151,141,140],"57":[56,151,143,138],"59":[67,161,141,150],"60":[67,161,142,151],"61":[59,161,139,150],"63":[64,159,140,152],"64":[64,157,140,150],"65":[57,158,142,147],"67":[63,147,142,136],"68":[63,146,142,137],"69":[58,147,141,136],"71":[63,146,142,135],"72":[60,148,143,135],"73":[58,149,140,136],"75":[65,159,141,150],"76":[65,156,141,147],"77":[58,158,140,147],"79":[65,159,142,151],"80":[63,159,142,150],"81":[57,161,139,148],"83":[60,147,142,137],"84":[61,147,144,137],"85":[57,152,145,138],"87":[61,147,143,137],"88":[60,144,145,132],"89":[57,153,144,139],"91":[66,157,141,148],"92":[65,156,141,147],"93":[58,159,139,148],"95":[66,158,141,148],"96":[64,159,140,149],"97":[57,161,140,149],"99":[61,173,144,157],"100":[60,170,142,153],"101":[61,170,144,152],"102":[57,166,142,146],"103":[57,166,145,146],"105":[65,170,142,165],"106":[65,169,142,162],"107":[65,169,142,162],"108":[60,166,141,154],"109":[59,168,141,156]},v86Source={"farmer":[91,3,179,3],"smith":[93,4,181,3],"merchant":[92,2,179,3],"innkeeper":[91,2,178,2],"soldier":[90,2,179,2],"cleric":[94,2,181,2],"scribe":[94,2,176,2],"physician":[93,2,176,2],"mason":[93,2,178,2],"navigator":[94,2,185,2],"noble":[94,2,179,2],"royal":[94,2,182,2]},v86Sizes={"35":[300,300],"36":[300,300],"37":[300,300],"39":[300,300],"40":[300,300],"41":[300,300],"43":[300,300],"44":[300,300],"45":[300,300],"47":[300,300],"48":[300,300],"49":[300,300],"51":[300,300],"52":[300,300],"53":[300,300],"55":[300,300],"56":[300,300],"57":[300,300],"59":[300,300],"60":[300,300],"61":[300,300],"63":[300,300],"64":[300,300],"65":[300,300],"67":[299,300],"68":[299,300],"69":[300,300],"71":[300,300],"72":[300,300],"73":[300,299],"75":[300,300],"76":[300,300],"77":[300,299],"79":[299,300],"80":[299,300],"81":[300,300],"83":[288,288],"84":[288,288],"85":[288,288],"87":[288,288],"88":[288,288],"89":[288,288],"91":[288,288],"92":[288,288],"93":[288,288],"95":[288,288],"96":[288,288],"97":[288,288],"99":[220,250],"100":[220,250],"101":[220,250],"102":[220,250],"103":[220,250],"105":[220,250],"106":[220,250],"107":[220,250],"108":[220,250],"109":[220,250]};
+  var v863CleanBases={"35":HOA_ASSETS[142],"36":HOA_ASSETS[143],"37":HOA_ASSETS[144],"39":HOA_ASSETS[145],"40":HOA_ASSETS[146],"41":HOA_ASSETS[147],"43":HOA_ASSETS[148],"44":HOA_ASSETS[149],"45":HOA_ASSETS[150],"47":HOA_ASSETS[151],"48":HOA_ASSETS[152],"49":HOA_ASSETS[153],"51":HOA_ASSETS[154],"52":HOA_ASSETS[155],"53":HOA_ASSETS[156],"55":HOA_ASSETS[157],"56":HOA_ASSETS[158],"57":HOA_ASSETS[159],"59":HOA_ASSETS[160],"60":HOA_ASSETS[161],"61":HOA_ASSETS[162],"63":HOA_ASSETS[163],"64":HOA_ASSETS[164],"65":HOA_ASSETS[165],"67":HOA_ASSETS[166],"68":HOA_ASSETS[167],"69":HOA_ASSETS[168],"71":HOA_ASSETS[169],"72":HOA_ASSETS[170],"73":HOA_ASSETS[171],"75":HOA_ASSETS[172],"76":HOA_ASSETS[173],"77":HOA_ASSETS[174],"79":HOA_ASSETS[175],"80":HOA_ASSETS[176],"81":HOA_ASSETS[177],"83":HOA_ASSETS[178],"84":HOA_ASSETS[179],"85":HOA_ASSETS[180],"87":HOA_ASSETS[181],"88":HOA_ASSETS[182],"89":HOA_ASSETS[183],"91":HOA_ASSETS[184],"92":HOA_ASSETS[185],"93":HOA_ASSETS[186],"95":HOA_ASSETS[187],"96":HOA_ASSETS[188],"97":HOA_ASSETS[189],"99":HOA_ASSETS[190],"100":HOA_ASSETS[191],"101":HOA_ASSETS[192],"102":HOA_ASSETS[193],"103":HOA_ASSETS[194],"105":HOA_ASSETS[195],"106":HOA_ASSETS[196],"107":HOA_ASSETS[197],"108":HOA_ASSETS[198],"109":HOA_ASSETS[199]};
+  function v82Garment(trade,rank,title,stage,index){
+    if(stage===0)return '';
+    var k=v85GarmentKey(trade,rank,title), a=v86Anchors[index], b=v86Source[k], dim=v86Sizes[index];
+    if(!k||!a||!b||!dim)return '';
+    var sx=(a[2]-a[0])/(b[2]-b[0]),sy=sx*.88,sh=(a[3]-a[1]-sy*(b[3]-b[1]))/(b[2]-b[0]);
+    var matrix=[sx,sh,0,sy,a[0]-sx*b[0],a[1]-sh*b[0]-sy*b[1]].map(function(n){return n.toFixed(5);}).join(' ');
+    return '<span class="v86-fit" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+dim[0]+' '+dim[1]+'" preserveAspectRatio="xMidYMid slice" focusable="false"><g transform="scale('+dim[0]/200+' '+dim[1]/200+')"><image href="'+v85Garments[k]+'" width="270" height="170" preserveAspectRatio="none" transform="matrix('+matrix+')"/></g></svg></span>';
+  }
+  function v82Wardrobe(p,rank,trade){
+    if(Number(p.age)<13)return '';
+    var actual=trade||p.trade;
+    var choices=[{name:'Everyday',trade:'farmer',rank:0,title:0},{name:'Military',trade:'soldier',rank:0,title:0},{name:'Nobility',trade:'',rank:3,title:0},{name:'Royal',trade:'',rank:4,title:4}];
+    function tiles(list){return '<div class="v8-age-grid">'+list.map(function(c){return '<div class="v8-age">'+portrait(p,{small:true,trade:c.trade,rank:c.rank,title:c.title,preview:true})+'<span>'+h(c.name)+'</span></div>';}).join('')+'</div>';}
+    var jobs=Object.keys(v8Trades).map(function(k){return {name:H.TRADES[k]?H.TRADES[k].name:v8Trades[k][0],trade:k,rank:0,title:0};});
+    var titles=[{name:'Commoner',trade:actual,rank:1,title:0},{name:'Noble',trade:actual,rank:3,title:0}];
+    for(var i=1;i<=4;i++)if(H.TITLES[i])titles.push({name:H.TITLES[i][p.sex==='f'?'f':'m'],trade:actual,rank:4,title:i});
+    return '<section class="v8-timeline v82-wardrobe"><h3>Wardrobe &amp; regalia</h3><div class="v85-wardrobe-current">Current clothing: <b>'+h(v85GarmentKey(actual,rank,v8Title(p,{}))?(v85GarmentKey(actual,rank,v8Title(p,{}))==='royal'?'Royal regalia':v85GarmentKey(actual,rank,v8Title(p,{}))==='noble'?'Noble attire':H.TRADES[actual]?H.TRADES[actual].name:'Everyday'):'Original portrait')+'</b></div>'+tiles(choices)+'<details class="v83-wardrobe-details"><summary>All profession styles</summary>'+tiles(jobs)+'</details><details class="v83-wardrobe-details"><summary>Titles &amp; regalia</summary>'+tiles(titles)+'</details><p class="small muted">Illustrated clothing is individually fitted to each portrait and clipped inside its frame. The four previews and expanded collections show the same face; previews never change gameplay. Children retain their original clothes.</p></section>';
+  }
+  var v83Filter='all',v84AgeFilter='all';
+  function v83Gallery(){
+    var names={'m-chestnut':'Chestnut','m-darkcurl':'Dark curls','m-gold':'Golden hair','m-ebony':'Raven hair','m-hazel':'Hazel','m-copper':'Copper hair','f-copper':'Copper braid','f-chestnut':'Chestnut braid','f-gold':'Golden braid','f-darkcurl':'Dark curls','f-hazel':'Hazel','f-ebony':'Raven hair'};
+    var shown=v8Identities.filter(function(q){return v83Filter==='all'||q.sex===v83Filter;});
+    function tile(q,idx,i,label){var approx=(q.intermediate||[]).indexOf(i)>=0;return '<div class="v8-age'+v84Treatment(q,i)+'"><img loading="lazy" src="'+illustratedPortraits[idx].src+'" alt="'+h(label+' – '+v8Stages[i].name)+'"><span>'+v8Stages[i].name+'</span><small>'+v8Stages[i].range+'</small>'+(approx?'<small class="v84-derived">Approx.</small>':'')+'</div>';}
+    return '<h2 id="sheet-title">Portrait gallery</h2><p class="note">'+v8Identities.length+' illustrated identities · six life stages · '+shown.length+' shown. Some intermediate ages are visually adapted from existing art.</p><div class="v83-filter" role="group" aria-label="Filter by sex">'+[['all','All'],['m','Men'],['f','Women']].map(function(a){return '<button class="ghost" data-a="v83filter" data-v="'+a[0]+'" aria-pressed="'+(v83Filter===a[0])+'">'+a[1]+'</button>';}).join('')+'</div><div class="v84-ages" role="group" aria-label="Filter by age">'+[['all','All ages']].concat(v8Stages.map(function(st,i){return [String(i),st.name];})).map(function(a){return '<button class="ghost" data-a="v84age" data-v="'+a[0]+'" aria-pressed="'+(v84AgeFilter===a[0])+'">'+a[1]+'</button>';}).join('')+'</div>'+ (v84AgeFilter==='all'?['m','f'].filter(function(sex){return v83Filter==='all'||sex===v83Filter;}).map(function(sex){return '<h3>'+ (sex==='m'?'Male identities':'Female identities')+'</h3>'+shown.filter(function(q){return q.sex===sex;}).map(function(q){var label=q.label||names[q.id]||q.id;return '<section class="v8-timeline v83-gallery"><h3>'+h(label)+'</h3><div class="v8-age-grid v84-six">'+q.stages.map(function(idx,i){return tile(q,idx,i,label);}).join('')+'</div></section>';}).join('');}).join(''):'<div class="v84-results">'+shown.map(function(q){var i=Number(v84AgeFilter),label=q.label||names[q.id]||q.id;return '<section class="v8-timeline v83-gallery"><h3>'+h(label)+'</h3>'+tile(q,q.stages[i],i,label)+'</section>';}).join('')+'</div>')+'<button type="button" class="ghost" data-a="menu">Back to menu</button>';
+  }
+
+  
+  function v87SVG(kind, female){
+    if(kind==='necklace') return '<svg viewBox="0 0 120 70" aria-hidden="true"><path d="M22 12 Q60 58 98 12" fill="none" stroke="#cfaa48" stroke-width="6" stroke-linecap="round"/><circle cx="60" cy="43" r="10" fill="#ccad54" stroke="#f8e6b6" stroke-width="2"/><path d="M60 34 L64 43 L60 52 L56 43 Z" fill="#66c7ff"/></svg>';
+    if(kind==='chain') return '<svg viewBox="0 0 140 90" aria-hidden="true"><path d="M22 18 Q46 34 58 58" fill="none" stroke="#d4b053" stroke-width="6"/><path d="M118 18 Q94 34 82 58" fill="none" stroke="#d4b053" stroke-width="6"/><path d="M50 58 H90" stroke="#d4b053" stroke-width="6"/><circle cx="70" cy="58" r="11" fill="#c6932e" stroke="#f6e3b2" stroke-width="2"/><circle cx="70" cy="58" r="4" fill="#c93f51"/></svg>';
+    if(kind==='brooch-cross') return '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#c89a36" stroke="#f5e3af" stroke-width="2"/><rect x="14" y="8" width="4" height="16" fill="#f7efda"/><rect x="9" y="13" width="14" height="4" fill="#f7efda"/></svg>';
+    if(kind==='brooch-compass') return '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#bd9340" stroke="#f0ddb2" stroke-width="2"/><path d="M16 6 L19 16 L16 26 L13 16 Z" fill="#9fd9ff"/><path d="M6 16 L16 13 L26 16 L16 19 Z" fill="#f9f3e4"/></svg>';
+    if(kind==='brooch-book') return '<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="7" width="22" height="18" rx="3" fill="#d4b060" stroke="#f4e4ba" stroke-width="2"/><path d="M16 7 V25" stroke="#8a6522" stroke-width="2"/><path d="M9 12 H13 M19 12 H23 M9 16 H13 M19 16 H23" stroke="#8a6522" stroke-width="1.5"/></svg>';
+    if(kind==='brooch-hammer') return '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#c08c41" stroke="#f2ddb3" stroke-width="2"/><path d="M10 11 H20 V15 H17 V23 H14 V15 H10 Z" fill="#f0e6d2"/><path d="M18 10 H23 V16 H18" fill="#f0e6d2"/></svg>';
+    if(kind==='brooch-sword') return '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="#b88d38" stroke="#f4e4b5" stroke-width="2"/><path d="M15 8 H17 V20 H15 Z M11 18 H21 V21 H11 Z M14 21 H18 V25 H14 Z" fill="#e8edf4"/></svg>';
+    if(kind==='medal') return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 4 H15 L17 10 H15 Z" fill="#4b83c9"/><path d="M17 4 H22 L20 10 H18 Z" fill="#c94f5d"/><circle cx="16" cy="19" r="9" fill="#d4ad48" stroke="#f5e7bc" stroke-width="2"/><circle cx="16" cy="19" r="3" fill="#fff2cc"/></svg>';
+    if(kind==='earring') return '<svg viewBox="0 0 20 28" aria-hidden="true"><circle cx="10" cy="7" r="3.2" fill="#d8b24d"/><path d="M10 10 V18" stroke="#f4e6bc" stroke-width="2"/><circle cx="10" cy="21" r="4" fill="#78d0ff"/></svg>';
+    return '';
+  }
+  function v87Accessories(p,o,stage,trade,rank,title){
+    if(stage<2) return '';
+    var female=(p.sex==='f');
+    var out='';
+    if(title>=4){ out += '<span class="v87-acc v87-chain">'+v87SVG('chain',female)+'</span>'; }
+    else if(title>0 || rank>=3){ out += '<span class="v87-acc v87-necklace">'+v87SVG('necklace',female)+'</span>'; }
+    else if(['merchant','innkeeper','physician','scribe','navigator'].indexOf(trade)>=0){ out += '<span class="v87-acc v87-necklace">'+v87SVG('necklace',female)+'</span>'; }
+    if(female && (title>0 || rank>=2 || ['merchant','innkeeper'].indexOf(trade)>=0)){
+      out += '<span class="v87-acc v87-earrings-left">'+v87SVG('earring',true)+'</span><span class="v87-acc v87-earrings-right">'+v87SVG('earring',true)+'</span>';
+    }
+    var bro='';
+    if(trade==='cleric') bro='brooch-cross';
+    else if(trade==='navigator') bro='brooch-compass';
+    else if(trade==='scribe' || trade==='physician') bro='brooch-book';
+    else if(trade==='smith' || trade==='mason') bro='brooch-hammer';
+    else if(trade==='soldier') bro='brooch-sword';
+    else if(title>=4 || rank>=3) bro='medal';
+    if(bro){
+      if(bro==='medal') out += '<span class="v87-acc v87-medal">'+v87SVG('medal',female)+'</span>';
+      else out += '<span class="v87-acc v87-brooch">'+v87SVG(bro,female)+'</span>';
+    }
+    return out;
+  }
+function portrait(p,o){
+    o=o||{};var id=v8Identity(p),stage=v8AgeStage(Number(p.age)||0),q=illustratedPortrait(p,o),rank=Number(o.rank||0),title=v8Title(p,o),trade=o.preview?o.trade:(o.trade||p.trade),job=v8Trades[trade];
+    var portraitIndex=illustratedPortraits.indexOf(q), garment=v82Garment(trade,rank,title,stage,portraitIndex), portraitSrc=garment&&v863CleanBases[portraitIndex]?v863CleanBases[portraitIndex]:q.src;
+    var royal=title===4;
+    var mark=royal?'♛':title===3?'♜':title===2?'✦':title===1?'◆':rank>=4?'◇':rank===3?'✧':rank===2?'◆':'';
+    var rankName=title&&H.TITLES[title]?H.TITLES[title][p.sex==='f'?'f':'m']:H.RANKS[rank]?H.RANKS[rank].name:'';
+    var badge=job&&stage>0?'<span class="v8-profession" style="--v8-job:'+job[1]+'" title="'+h(H.TRADES[trade]?H.TRADES[trade].name:job[0])+'" aria-hidden="true">'+job[2]+'</span>':'';
+    var crest=mark?'<span class="v8-rank" title="'+h(rankName)+'" aria-hidden="true">'+mark+'</span>':'';
+    return '<span class="v8-portrait-wrap rank-'+Math.min(4,Math.max(0,rank))+(royal?' v8-royal':'')+v84Treatment(id,stage)+'" data-identity="'+id.id+'" data-age-stage="'+stage+'"><img class="por illustrated'+(o.small?' sm':'')+'" src="'+portraitSrc+'" alt="Portrait of '+h(p.name)+'" decoding="async" data-portrait-index="'+illustratedPortraits.indexOf(q)+'">'+garment+v87Accessories(p,o,stage,trade,rank,title)+badge+crest+'</span>';
+  }
+  function v8Timeline(p){var id=v8Identity(p),current=v8AgeStage(Number(p.age)||0);return '<section class="v8-timeline"><h3>Portrait through the years</h3><div class="v8-age-grid v84-six">'+v8Stages.map(function(st,i){var approx=(id.intermediate||[]).indexOf(i)>=0;return '<div class="v8-age'+(i===current?' current':'')+v84Treatment(id,i)+'"><img alt="'+h(st.name)+' portrait of '+h(p.name)+'" src="'+illustratedPortraits[id.stages[i]].src+'" decoding="async"><span>'+st.name+'</span><small>'+st.range+'</small>'+(i===current?'<small class="v83-current">Current</small>':'')+(approx?'<small class="v84-derived">Approx.</small>':'')+'</div>';}).join('')+'</div><p class="small muted">'+((id.intermediate||[]).length?'The teen and mature stages are adapted from the original illustrations.':'Six illustrated age portraits; resemblance is approximate.')+'</p></section>';}
+
+  function sceneCanvas(eraId) {
+    return '<canvas class="scene" role="img" aria-label="' + (H.ERAS.some(function (x) { return x.id === eraId; }) ? 'Scene from the ' + h(eraId) + ' era' : 'Illustration') + '" data-art="scene" data-spec="' + h(JSON.stringify({ era: eraId })) + '"></canvas>';
+  }
+  function houseCanvas(level, name) {
+    return '<canvas class="house-art" role="img" aria-label="' + h(name) + '" data-art="house" data-spec="' + h(JSON.stringify({ level: level })) + '"></canvas>';
+  }
+  function traitChips(list) {
+    return (list || []).map(function (t) { return '<span class="chip ' + (t === 'sickly' ? 'red' : 'green') + '">' + h(H.TRAITS[t].name) + '</span>'; }).join('');
+  }
+  function healthBar(v) {
+    return '<div class="bar' + (v < 30 ? ' low' : '') + '" role="img" aria-label="Health ' + Math.round(v) + ' of 100"><i style="width:' + Math.max(0, Math.min(100, v)) + '%"></i></div>';
+  }
+  function officeChips() {
+    var o = '';
+    if (S.council) o += '<span class="chip gold">' + h(H.councilName(S)) + '</span>';
+    if (S.guild) o += '<span class="chip gold">' + h(H.GUILD_RANKS[S.guild.lvl].name) + ', ' + h(lc(H.TRADES[S.guild.trade].name)) + 's</span>';
+    return o;
+  }
+  function talentList(p) {
+    var out = [];
+    Object.keys(p.talents || {}).forEach(function (t) {
+      p.talents[t].forEach(function (id) {
+        var o = null; H.TALENT_TIERS.forEach(function (T) { T.opts.forEach(function (x) { if (x.id === id) o = x; }); });
+        if (o) out.push('<li><b>' + h(H.TRADES[t].name) + ' · ' + h(o.name) + ':</b> ' + h(o.text) + '</li>');
+      });
+    });
+    return out.length ? '<h2 class="sh" style="margin-top:10px">Talents</h2><ul class="small">' + out.join('') + '</ul>' : '';
+  }
+  function pips() {
+    var out = '';
+    for (var i = 0; i < H.ACTS_PER_YEAR; i++) out += '<i' + (i < S.acts ? '' : ' class="off"') + '></i>';
+    return '<span class="pips" aria-hidden="true">' + out + '</span>';
+  }
+  function standRank(st) { return { yeoman: 1, burgher: 2, gentry: 3, noble: 4 }[st] || 1; }
+  function relName(k, par) { return (k.sex === 'f' ? 'daughter' : 'son'); }
+  function timeline(year) {
+    var ini = H.START_YEAR, fin = H.END_YEAR, tot = fin - ini;
+    var segs = H.ERAS.map(function (e, i) {
+      var to = i + 1 < H.ERAS.length ? H.ERAS[i + 1].from : fin;
+      return '<span class="era-' + e.id + '" style="flex:' + (to - e.from) + ';border-right:2px solid var(--line)"></span>';
+    }).join('');
+    var pct = Math.max(0, Math.min(100, (year - ini) / tot * 100)).toFixed(1);
+    return '<div class="timeline" role="img" aria-label="Timeline: it is ' + year + ', the game runs from ' + ini + ' to ' + fin + '">' + segs + '<i style="left:calc(' + pct + '% - 2px)"></i></div>';
+  }
+
+  /* ---------- main screens ---------- */
+
+  function perkFields() {
+    var done = metaLoad().done.filter(function (id) { return H.PERKS[id]; });
+    if (!done.length) return '<p class="note">Earn achievements to unlock founder perks for later houses.</p>';
+    var slots = H.perkSlots(done.length);
+    return '<fieldset class="field" id="perks"><legend>Founder perks (choose up to ' + slots + ')</legend><div class="opts">' + done.map(function (id) {
+      var P = H.PERKS[id];
+      return '<input type="checkbox" name="perk" id="pk-' + id + '" value="' + id + '"' + (sug.perks.indexOf(id) >= 0 ? ' checked' : '') + '><label for="pk-' + id + '"><b>' + h(P.name) + '</b><span>' + h(P.text) + '</span></label>'; }).join('') + '</div></fieldset>';
+  }
+  function startHTML() {
+    return '<header class="cover"><p class="tag">A dynasty through the ages</p><h1>Heirs of the World</h1>' +
+      '<p class="motto">One life at a time. The house must last until 1800.</p></header>' +
+      sceneCanvas('landed') +
+      '<main class="pad stack" style="padding-top:14px">' +
+        '<p>You are sixteen, with a few coins and a rented hovel. ' +
+          'Work, learn a trade, marry, raise children and grow old. When you die, one of your children or grandchildren inherits the house, part of the gold and what you taught them. ' +
+          'The Realm changes seven times between 1250 and 1800.</p>' +
+        '<form class="form' + (sug.mode === 'daily' ? ' daily' : '') + '" id="f-start" novalidate>' +
+          '<div class="two">' +
+            '<div class="field"><label for="in-name">Name</label><input type="text" id="in-name" maxlength="20" autocomplete="off" value="' + h(sug.name) + '"></div>' +
+            '<div class="field"><label for="in-house">House</label><input type="text" id="in-house" maxlength="24" autocomplete="off" value="' + h(sug.house) + '"></div>' +
+          '</div>' +
+          '<fieldset class="field"><legend>You are</legend><div class="radios">' +
+            '<input type="radio" name="sex" id="in-m" value="m"' + (sug.sex === 'm' ? ' checked' : '') + '><label for="in-m">A young man</label>' +
+            '<input type="radio" name="sex" id="in-f" value="f"' + (sug.sex === 'f' ? ' checked' : '') + '><label for="in-f">A young woman</label>' +
+          '</div></fieldset>' +
+          '<fieldset class="field"><legend>Game</legend><div class="opts">' +
+            '<input type="radio" name="mode" id="md-free" value="free"' + (sug.mode === 'free' ? ' checked' : '') + '><label for="md-free"><b>Your own game</b><span>Choose the age, your origin and the difficulty.</span></label>' +
+            '<input type="radio" name="mode" id="md-daily" value="daily"' + (sug.mode === 'daily' ? ' checked' : '') + '><label for="md-daily"><b>Daily challenge</b><span>Same random events for everyone today (' + today() + '). Serf, standard rules. ' + (dailyLoad().best ? 'Your best today: ' + num(dailyLoad().best) + '.' : 'Compare your prestige with friends.') + '</span></label></div></fieldset>' +
+          '<fieldset class="field free-only"><legend>Age to begin</legend><div class="opts">' + H.SCENARIO_ORDER.map(function (id) {
+            var C = H.SCENARIOS[id];
+            return '<input type="radio" name="scn" id="sc-' + id + '" value="' + id + '"' + (sug.scenario === id ? ' checked' : '') + '><label for="sc-' + id + '"><b>' + h(C.name) + '</b><span>' + h(C.text) + '</span></label>'; }).join('') + '</div></fieldset>' +
+          geoFields() +
+          '<fieldset class="field"><legend>Your coat of arms</legend>' + armsPicker(sug.arms) + '</fieldset>' +
+          '<fieldset class="field free-only"><legend>Where you begin</legend><div class="opts">' + H.ORIGIN_ORDER.map(function (id) {
+            var O = H.ORIGINS[id];
+            return '<input type="radio" name="origin" id="or-' + id + '" value="' + id + '"' + (sug.origin === id ? ' checked' : '') + '><label for="or-' + id + '"><b>' + h(O.name) + '</b><span>' + h(O.text.replace(/Hollowford|Stonebridge/g,'your starting settlement')) + '</span></label>'; }).join('') + '</div></fieldset>' +
+          '<fieldset class="field free-only"><legend>Difficulty</legend><div class="opts">' + H.DIFF_ORDER.map(function (id) {
+            var D = H.DIFF[id];
+            return '<input type="radio" name="diff" id="df-' + id + '" value="' + id + '"' + (sug.diff === id ? ' checked' : '') + '><label for="df-' + id + '"><b>' + h(D.name) + '</b><span>' + h(D.text) + '</span></label>'; }).join('') + '</div></fieldset>' +
+          '<div class="free-only">' + perkFields() + '</div>' +
+          '<button class="primary" type="submit">Begin in 1250</button>' +
+        '</form>' +
+        '<div><button class="linkbtn" type="button" data-a="reroll">Pick other names</button> <button class="linkbtn" type="button" data-a="rules">How it works</button> <button class="linkbtn" type="button" data-a="loadsheet">Load a save code</button></div>' +
+        (bestScore() ? '<p class="note">Best prestige on this device: ' + num(bestScore()) + '</p>' : '') +
+      '</main>';
+  }
+
+  function topHTML() {
+    var e = H.eraOf(S), big = tab === 'realm';
+    return '<header class="top era-' + e.id + '">' +
+      '<div class="top-bar"><span>' + h(e.name) + '</span><button type="button" data-a="menu" aria-haspopup="dialog">Menu</button></div>' +
+      sceneCanvas(e.id) +
+      '<div class="top-main' + (big ? '' : ' slim') + '"><div class="hd"><button type="button" class="armsbtn" data-a="armsheet" aria-label="Coat of arms">' + armsSVG(S.arms, S.rank) + '</button><div><span class="yr">' + S.year + '</span> <span class="sub">Gen ' + S.gen + ' · House ' + h(S.house) + '</span></div></div>' +
+      '<div class="pr">' + num(S.prestige) + ' prestige <small>#' + H.myPlace(S) + ' of ' + (S.rivals.length + 1) + '</small></div></div>' +
+      '</header>';
+  }
+
+  function hintHTML() {
+    var t = H.nextTip(S);
+    if (!t) return '';
+    return '<div class="hint" role="note"><p><b>Tip.</b> ' + h(t.text) + '</p><button type="button" data-a="tip" data-v="' + t.id + '">Got it</button></div>';
+  }
+  function recentHTML() {
+    var cnt = Math.min(S.n - mark, 4);
+    if (cnt <= 0) return '';
+    var rows = S.log.slice(-cnt).map(function (l) { return '<p class="k-' + h(l.k) + '">' + h(l.t) + '</p>'; }).join('');
+    return '<div class="recent" aria-live="polite">' + rows + '</div>';
+  }
+
+  function tradePicker() {
+    var known = H.knownTrades(S);
+    if (known.length < 2) return '';
+    return '<section class="sec"><h2 class="sh">Your trade</h2><div class="trades" role="group" aria-label="Your trade">' +
+      known.map(function (t) { return '<button type="button" data-a="trade" data-v="' + t + '" aria-pressed="' + (S.p.trade === t) + '">' + h(H.TRADES[t].name) + ' ' + (S.p.lv[t] || 0) + '</button>'; }).join('') +
+      '</div></section>';
+  }
+
+  function actionRow(a) {
+    var det = a.on ? a.det : (a.why || a.det);
+    return '<button type="button" class="row" data-a="act" data-v="' + a.id + '"' + (a.on ? '' : ' disabled') + '>' +
+      '<span class="rt"><span class="rn">' + h(a.name) + '</span><span class="rd">' + h(det) + '</span></span>' +
+      '<span class="go" aria-hidden="true">' + (a.choice ? '…' : '›') + '</span></button>';
+  }
+
+  function v5Count(g) { return v5Actions.filter(function(a){return a.grp===g && a.on;}).length; }
+  function v5HUD() {
+    var goals=H.goalList(S), total=(S.goals||[]).length, max=H.ACTS_PER_YEAR+(S.staff&&S.staff.steward?1:0);
+    return '<div class="v5-hud" aria-label="House resources">'+
+      '<div class="v5-stat"><span class="v5-symbol coin">◉</span><span><b>'+num(S.gold)+'</b><small>Gold</small></span></div>'+
+      '<div class="v5-stat"><span class="v5-symbol">'+(H.season(S).short==='Summer'?'☀':'❄')+'</span><span><b>'+h(H.season(S).short)+'</b><small>Season</small></span></div>'+
+      '<div class="v5-stat"><span class="v5-symbol">⌛</span><span><b>'+S.acts+'/'+max+'</b><small>Actions left</small></span></div>'+
+      '<button class="v5-stat v5-goals" type="button" data-a="goals"><span class="v5-symbol">✦</span><span><b>'+goals.filter(function(g){return g.done;}).length+'/'+total+'</b><small>Goals</small></span><span aria-hidden="true">›</span></button></div>';
+  }
+  function v5Year() {
+    var pv=H.yearPreview(S), p=S.p;
+    return '<div class="cta"><div class="cta-in"><button class="primary" type="button" data-a="year">Pass the year<small>'+(S.acts>0?S.acts+' unused · ':'')+'<span class="'+(pv.net<0?'k-bad':'k-good')+'">'+(pv.net>=0?'+':'−')+num(Math.abs(pv.net))+' gold</span> · age '+p.age+' → '+(p.age+1)+'</small></button></div></div>';
+  }
+  function v5ActionArt(a) {
+    var icons={work:'work',learn:'learn',rest:'rest',donate:'church',match:'heart',child:'heart',teach:'learn',destiny:'learn',wed:'heart',adopt:'heart',house:'property',land:'property',workshop:'work',relic:'standing',move:'horse',build:'property',stock:'coins',sellstock:'coins',cargo:'coins',staff:'generic',rank:'standing',guild:'standing',council:'standing',alliance:'heart',intrigue:'sword',treat:'heart',fief:'property',title:'crown',army:'sword',court:'crown',governor:'standing',campaign:'sword',war:'sword',claim:'crown',feast:'generic',tribute:'coins',patron:'standing',post:'learn',diplomacy:'heart',intel:'sword',ships:'horse',colonies:'property',bank:'coins'};
+    return icons[a.id] || ({Life:'work',Family:'heart',Property:'property',Standing:'standing',Crown:'crown'}[a.grp]||'generic');
+  }
+  function v5Tile(a) {
+    var det=a.on?a.det:(a.why||a.det), art=v5ActionArt(a);
+    return '<button type="button" class="row v5-action" data-a="act" data-v="'+h(a.id)+'" data-artkind="'+art+'" style="--tile-icon:var(--i-'+art+')"'+(a.on?'':' disabled')+'>'+ 
+      '<span class="v5-art" aria-hidden="true"><i></i><span>◆</span></span><span class="v5-tilebody"><span class="rn">'+h(a.name)+'</span><span class="rd">'+h(det)+'</span><span class="v5-actionfoot">'+(a.on?'1 action':'Locked')+'<span aria-hidden="true">'+(a.choice?'…':'›')+'</span></span></span></button>';
+  }
+  function v5ActionPanel(g) {
+    var list=v5Actions.filter(function(a){return a.grp===g;}), open=list.filter(function(a){return a.on;}), locked=list.filter(function(a){return !a.on;});
+    var title={Life:'Choose your next action',Family:'Family decisions',Property:'Manage your estate',Standing:'Influence and standing',Crown:'Royal decisions'}[g];
+    return '<section class="sec v5-actionpanel"><h2 class="sh">'+title+'</h2><p class="v5-subline">'+open.length+' available · '+S.acts+' actions remaining this year</p>'+(open.length?'<div class="v5-actiongrid">'+open.map(v5Tile).join('')+'</div>':'<div class="v5-empty">'+(S.acts<=0?'All actions used. Pass the year to continue.':'No decisions available here yet.')+'</div>')+(locked.length?'<button type="button" class="ghost v5-lock" data-a="v5lock" data-v="'+g+'" aria-expanded="'+!!v5Locked[g]+'">'+(v5Locked[g]?'Hide':'Show')+' locked decisions ('+locked.length+') '+(v5Locked[g]?'−':'+')+'</button>'+(v5Locked[g]?'<div class="v5-actiongrid">'+locked.map(v5Tile).join('')+'</div>':''):'')+'</section>';
+  }
+  function v5PageTitle(title,sub) {return '<div class="v5-pagehead"><span class="v5-kicker">HOUSE '+h(S.house)+'</span><h2>'+title+'</h2><p>'+sub+'</p></div>';}
+  function lifeHTML() {
+    var p=S.p,rk=H.RANKS[S.rank];
+    return '<main class="pad stack tight v5-life">'+
+      '<section class="card compact v5-hero"><div class="person">'+portrait(p,{trade:p.trade,rank:S.rank,small:true})+
+      '<div class="pbody"><span class="v5-kicker">CURRENT HEIR · GEN '+S.gen+'</span><div class="pname">'+h(p.name)+', '+p.age+'</div>'+ 
+      '<div class="small muted">'+h(rk.name)+' · '+h(H.placeOf(S).name)+'</div><div class="v5-trade">'+h(H.TRADES[p.trade].name)+' · '+h(H.gradeName(p.lv[p.trade]||0))+'</div>'+ 
+      '<div class="hp-row">'+healthBar(p.health)+'<span class="small">'+p.health+'</span></div>'+ 
+      '<div class="chips">'+traitChips(p.traits)+(p.apt?'<span class="chip gold">Gift: '+h(H.TRADES[p.apt].name)+'</span>':'')+officeChips()+'</div></div></div><button class="v8-profile-link" data-a="dynprofile" data-v="self" type="button">Character profile <span>›</span></button></section>'+ 
+      (S.realm&&S.realm.war?'<div class="warbar" role="note"><b>At war.</b> '+h(H.realmWarText(S))+'</div>':'')+recentHTML()+(S.v9Last?'<button class="ghost v9-summary-link" data-a="v9last">Annual review · '+S.v9Last.year+' ›</button>':'')+tradePicker()+v5ActionPanel('Life')+hintHTML()+'</main>';
+  }
+  function v5Subnav(items,active) {
+    return '<div class="v5-subnav" role="group" aria-label="Subsections">'+items.map(function(x){return '<button type="button" data-a="v5pane" data-v="'+x[0]+'" aria-pressed="'+(active===x[0])+'">'+x[1]+(x[2]!==undefined?' <span class="v5-count">'+x[2]+'</span>':'')+'</button>';}).join('')+'</div>';
+  }
+  function v5Parts(html) {
+    var t=document.createElement('template');t.innerHTML=html;var main=t.content.querySelector('main');
+    return Array.from(main.children).map(function(el,i){var title=el.querySelector('h2.sh,h3');return {title:title?title.textContent:'',html:el.outerHTML,first:i===0};});
+  }
+  function v5Sections(parts,filter) {return parts.filter(filter).map(function(p){return p.html;}).join('');}
+
+  /* V6: presentation only; no new state fields or changes to inheritance rules. */
+  function dynMembers(){
+    var a=[{key:'self',p:S.p,role:'Head of house',rank:S.rank}];
+    if(S.spouse)a.push({key:'spouse',p:S.spouse,role:'Spouse',rank:standRank(S.spouse.standing)});
+    S.kids.forEach(function(k){a.push({key:'kid:'+k.id,p:k,role:k.sex==='f'?'Daughter':'Son',rank:S.rank,kind:'kid'});if(k.spouse)a.push({key:'inlaw:'+k.id,p:k.spouse,role:'Spouse of '+k.name,rank:standRank(k.spouse.standing)});});
+    S.grand.forEach(function(k){a.push({key:'grand:'+k.id,p:k,role:(k.sex==='f'?'Granddaughter':'Grandson')+' · '+(k.parName||'family line'),rank:S.rank,kind:'grand'});});
+    S.ancestors.forEach(function(k,i){a.push({key:'anc:'+i,p:Object.assign({},k,{gen:k.g}),role:'Past ruler · Gen '+k.gen,rank:k.rank,ancestor:k});});
+    return a;
+  }
+  function dynFind(key){return dynMembers().filter(function(m){return m.key===key;})[0];}
+  function dynEligible(m){return m.kind&&H.listHeirs(S).some(function(e){return e.id===m.p.id;});}
+  function dynTrade(p){return p.trade||Object.keys(p.lv||{}).filter(function(t){return H.TRADES[t]&&p.lv[t]>0;}).sort(function(a,b){return p.lv[b]-p.lv[a];})[0];}
+  function dynCard(m){if(!m)return '';var p=m.p,t=dynTrade(p),elig=m.kind?(dynEligible(m)?'<span class="dyn-eligible">◆ Eligible heir</span>':'<span class="dyn-excluded">Not in succession</span>'):'';
+    return '<button type="button" class="dyn-person'+(m.key==='self'?' dyn-current':'')+'" data-a="dynprofile" data-v="'+h(m.key)+'">'+portrait(p,{rank:m.rank,trade:t})+'<span><b>'+h(p.name)+'</b><span class="dyn-role" style="display:block">'+h(m.role)+' · '+p.age+'</span>'+elig+'<span class="dyn-more" style="display:block">View profile ›</span></span></button>';}
+  function dynGroup(title,keys){return '<section class="sec dyn-section"><h2 class="sh">'+h(title)+'</h2>'+(keys.length?'<div class="dyn-grid">'+keys.map(function(k){return dynCard(dynFind(k));}).join('')+'</div>':'<div class="dyn-empty">No members yet.</div>')+'</section>';}
+  function dynHousehold(){var heirs=H.listHeirs(S);return '<div class="dyn-banner">'+armsSVG(S.arms,S.rank)+'<div style="flex:1;min-width:0"><h3>House '+h(S.house)+'</h3><p>Generation '+S.gen+' · '+h(H.placeOf(S).name)+'</p><div class="dyn-counts"><div><b>'+S.kids.length+'</b><small>Children</small></div><div><b>'+S.grand.length+'</b><small>Grandchildren</small></div><div><b>'+heirs.length+'</b><small>Eligible heirs</small></div></div></div></div>'+dynGroup('Heads of the household',S.spouse?['self','spouse']:['self'])+(!S.spouse?'<button type="button" class="row" data-a="v5pane" data-v="marriage"><span class="rt"><span class="rn">Seek a spouse</span><span class="rd">Explore available matches</span></span><span class="go">›</span></button>':'')+dynGroup('Children',S.kids.map(function(k){return 'kid:'+k.id;}))+(S.kids.some(function(k){return k.spouse;})?dynGroup('Children’s spouses',S.kids.filter(function(k){return k.spouse;}).map(function(k){return 'inlaw:'+k.id;})):'')+(S.grand.length?dynGroup('Grandchildren',S.grand.map(function(k){return 'grand:'+k.id;})):'');}
+  function dynTree(){var hist=S.ancestors.map(function(k,i){return dynCard(dynFind('anc:'+i));}).join('<div class="dyn-line"></div>');var branches=S.kids.map(function(k){var kids=S.grand.filter(function(g){return g.par===k.id;});return '<div class="dyn-branch">'+dynCard(dynFind('kid:'+k.id))+(k.spouse?'<h4>Married to</h4>'+dynCard(dynFind('inlaw:'+k.id)):'')+(kids.length?'<div class="dyn-desc"><h4>Their children</h4>'+kids.map(function(g){return dynCard(dynFind('grand:'+g.id));}).join('')+'</div>':'')+'</div>';}).join('');var missing=S.grand.filter(function(g){return !S.kids.some(function(k){return k.id===g.par;});});var parents={};missing.forEach(function(g){(parents[g.par]||(parents[g.par]=[])).push(g);});Object.keys(parents).forEach(function(k){var group=parents[k];branches+='<div class="dyn-branch"><h4>'+h(group[0].parName||'Parent not recorded')+' · deceased</h4><div class="dyn-desc">'+group.map(function(g){return dynCard(dynFind('grand:'+g.id));}).join('')+'</div></div>';});return '<section class="dyn-tree"><h2 class="sh" style="text-align:center">The line of House '+h(S.house)+'</h2><p class="dyn-caption">Tap any portrait to explore their story.</p>'+(hist?'<div class="dyn-history">'+hist+'</div><div class="dyn-line"></div><p class="dyn-caption">Line of succession · not necessarily direct parentage</p>':'<p class="dyn-caption">Your story begins here.</p>')+'<div class="dyn-pair">'+dynCard(dynFind('self'))+(S.spouse?dynCard(dynFind('spouse')):'')+'</div>'+(branches?'<div class="dyn-line"></div><div class="dyn-branches">'+branches+'</div>':'<p class="dyn-caption">No descendants yet.</p>')+'</section><p class="dyn-legend">Past rulers and the current household are shown. Earlier collateral branches are not retained by the original game.</p>';}
+  function dynActionChoices(m){var p=m.p;if(m.kind!=='kid')return '';var out=[];v5Actions.filter(function(a){return a.choice&&a.grp==='Family';}).forEach(function(a){var opts=a.choice.filter(function(o){if(a.id==='teach')return String(o.arg)===String(p.id);if(a.id==='destiny')return String(o.arg).split(':')[0]===String(p.id);if(a.id==='wed')return (S.offers||[]).some(function(x){return x.kid===p.id&&String(x.id)===String(o.arg);});return false;});if(opts.length)out.push('<button type="button" class="row" data-a="dynfilter" data-v="'+h(a.id+'|'+m.key)+'"'+(a.on&&opts.some(function(o){return o.on;})?'':' disabled')+'><span class="rt"><span class="rn">'+h(a.name)+'</span><span class="rd">'+h(a.on?a.det:(a.why||a.det))+'</span></span><span class="go">›</span></button>');});return out.length?'<div class="dyn-detail"><h3>Decisions</h3><div class="list" style="margin-top:7px">'+out.join('')+'</div></div>':'';}
+  function dynProfile(){var m=dynFind(sheet.id);if(!m)return closeBtn();var p=m.p,t=dynTrade(p),a=m.ancestor,lv=a?(a.trade?[[a.trade,a.lv]]:[]):Object.keys(p.lv||{}).filter(function(t){return H.TRADES[t]&&(p.lv[t]>0||t===p.trade);}).map(function(t){return [t,p.lv[t]];});var rows=[['Relationship',m.role],['Age',p.age+' years'],['Born',a?a.born:S.year-p.age]];if(a){rows.push(['Died',a.died],['Gold at death',num(a.gold)],['Residence',H.PLACES[a.place]?H.PLACES[a.place].name:'Unknown']);}if(p.standing&&H.STAND[p.standing])rows.push(['Standing',H.STAND[p.standing].label]);if(p.destiny)rows.push(['Path',H.DESTINIES[p.destiny]?H.DESTINIES[p.destiny].name:p.destiny]);if(p.role&&H.ROLES[p.role])rows.push(['Office',H.ROLES[p.role].name]);if(p.spouse)rows.push(['Spouse',p.spouse.name]);if(m.kind==='kid')rows.push(['Children',S.grand.filter(function(g){return g.par===p.id;}).length]);if(m.kind)rows.push(['Succession',dynEligible(m)?'Eligible heir':'Not eligible']);return '<p class="pre">House '+h(S.house)+' · Character profile</p><div class="dyn-profile"><div class="person">'+portrait(p,{rank:m.rank,trade:t})+'<div class="pbody"><h2 id="sheet-title">'+h(p.name)+'</h2><p class="dyn-relationship">'+h(m.role)+'</p><p class="small muted">'+(t?h(H.TRADES[t].name):'No recorded trade')+'</p><div class="chips">'+traitChips(p.traits)+(p.apt&&H.TRADES[p.apt]?'<span class="chip gold">Gift: '+h(H.TRADES[p.apt].name)+'</span>':'')+'</div>'+(typeof p.health==='number'?'<div class="hp-row">'+healthBar(p.health)+'<span>'+Math.round(p.health)+'</span></div>':'')+'</div></div><dl class="kv">'+rows.map(function(r){return '<dt>'+h(r[0])+'</dt><dd>'+h(r[1])+'</dd>';}).join('')+'</dl>'+(lv.length?'<div class="dyn-detail"><h3>Trades and skills</h3><dl class="kv">'+lv.map(function(r){return '<dt>'+h(H.TRADES[r[0]].name)+'</dt><dd>Level '+r[1]+'</dd>';}).join('')+'</dl></div>':'')+((p.traits||[]).length?'<div class="dyn-detail"><h3>Traits</h3>'+p.traits.map(function(t){return '<p class="small"><b>'+h(H.TRAITS[t].name)+':</b> '+h(H.TRAITS[t].text)+'</p>';}).join('')+'</div>':'')+(m.key==='self'?talentList(p):'')+'</div>'+v8Timeline(p)+v82Wardrobe(p,m.rank,t)+dynActionChoices(m)+closeBtn();}
+  function dynMatchCards(){var a=v5Actions.find(function(a){return a.id==='match';}),w=v5Actions.find(function(a){return a.id==='wed';});function cards(action,people){if(!action||!action.choice||!people.length)return '<div class="dyn-empty">No offers currently available.</div>';return people.map(function(p){var o=action.choice.find(function(o){return String(o.arg)===String(p.id);});if(!o)return '';var enabled=action.on&&o.on;return '<article class="card dyn-match"><div class="person">'+portrait(p,{rank:standRank(p.standing)})+'<div class="pbody"><h3>'+h(p.name)+', '+p.age+'</h3><p class="small muted">'+h(H.STAND[p.standing].label)+'</p><div class="chips">'+traitChips(p.traits)+'</div><p class="small">'+h(o.det)+'</p></div></div>'+(action.id==='wed'?'<p class="dyn-focus">'+h(o.name)+'</p>':'')+(o.note?'<p class="small muted">'+h(o.note)+'</p>':'')+(!enabled?'<p class="small k-bad">'+h(!action.on?(action.why||'Unavailable'):(o.why||'Unavailable'))+'</p>':'')+'<button type="button" class="primary" data-a="dynmatch" data-v="'+h(action.id+'|'+p.id)+'"'+(enabled?'':' disabled')+'>'+(action.id==='wed'?'Review proposal':'Review match')+'</button></article>';}).join('');}return '<section class="sec"><h2 class="sh">Your marriage</h2>'+(S.spouse?'<div class="dyn-grid">'+dynCard(dynFind('self'))+dynCard(dynFind('spouse'))+'</div>':cards(a,S.suitors))+'</section><section class="sec"><h2 class="sh">Marriage proposals for children</h2>'+cards(w,S.offers||[])+'</section>';}
+  function dynConfirm(){var a=H.listActions(S).find(function(a){return a.id===sheet.id;});var o=a&&a.choice&&a.choice.find(function(o){return String(o.arg)===String(sheet.arg);});if(!o)return '<h2 id="sheet-title">Offer no longer available</h2>'+closeBtn();var p=(a.id==='match'?S.suitors:S.offers).find(function(p){return String(p.id)===String(o.arg);});return '<p class="pre">Marriage decision</p><h2 id="sheet-title">'+h(o.name)+'</h2><div class="card dyn-choice">'+(p?'<div class="person">'+portrait(p,{rank:standRank(p.standing)})+'<div class="pbody"><h3>'+h(p.name)+'</h3><p>'+h(o.det)+'</p><div class="chips">'+traitChips(p.traits)+'</div></div></div>':'<p>'+h(o.det)+'</p>')+'<p class="small muted">'+h(o.note||'')+'</p><button class="primary" type="button" data-a="pick" data-v="'+h(o.arg)+'"'+(a.on&&o.on?'':' disabled')+'>Confirm '+(a.id==='match'?'courtship':'marriage')+'</button></div>'+closeBtn('Cancel');}
+  function dynHeir(e,forced){var pt=e.part,p=e.person;return '<article class="heir dyn-heir"><div class="person">'+portrait(p,{rank:S.rank,trade:dynTrade(p)})+'<div class="pbody"><h3>'+h(e.name)+', '+e.age+'</h3><p class="dyn-relationship">'+h(e.kind==='kid'?(e.sex==='f'?'Daughter':'Son'):'Grandchild of '+e.parent)+'</p><div class="chips">'+traitChips(e.traits)+(e.apt?'<span class="chip gold">Gift: '+h(H.TRADES[e.apt].name)+'</span>':'')+'</div><p class="small muted">'+(e.knows.length?h(e.knows.join(', ')):'No trade learned yet')+'</p></div></div><div class="dyn-forecast"><div><small>Inherited gold</small><b>'+num(pt.gold)+'</b></div><div><small>Heriot</small><b>'+num(pt.heriot)+'</b></div><div><small>Guardian years</small><b>'+pt.tutela+'</b></div><div><small>Age at succession</small><b>'+Math.max(e.age,H.ADULT_AGE)+'</b></div></div><p class="small muted">Inherits the '+h(H.houseOf(S).short)+'.'+(pt.tutela?' Guardian cost: '+num(pt.tutor)+' gold.':'')+(pt.sibs?' Siblings retain '+num(pt.sibs)+' gold.':'')+(pt.church?' Church receives '+num(pt.church)+' gold.':'')+(e.spouse?' Spouse: '+h(e.spouse)+'.':'')+(e.kids?' Children: '+e.kids+'.':'')+(e.studying?' At the Studium.':'')+'</p>'+(forced?'<button type="button" class="primary" data-a="heir" data-v="'+e.id+'">Continue as '+h(e.name)+'</button>':'<button type="button" class="ghost" data-a="dynprofile" data-v="'+h(e.kind+':'+e.id)+'">View profile</button>')+'</article>';}
+  function dynSuccession(){var w=H.WILLS[S.will],heirs=H.listHeirs(S);return '<section class="dyn-summary"><h3>Last will and testament</h3><p><b>'+h(w.name)+'</b></p><p class="small muted">'+h(w.text)+'</p><button type="button" class="ghost dyn-cardlink" data-a="will">Change the will ›</button></section><section class="sec"><h2 class="sh">Eligible heirs · '+heirs.length+'</h2><p class="small muted">Estimated inheritance if succession happened now. The final choice is made upon death.</p>'+(heirs.length?'<div class="dyn-heirs">'+heirs.map(function(e){return dynHeir(e,false);}).join('')+'</div>':'<div class="dyn-empty">No eligible heirs. Your house is at risk of ending.</div>')+'</section><button class="row" type="button" data-a="legacy"><span class="rt"><span class="rn">House legacy</span><span class="rd">Achievements and past generations</span></span><span class="go">›</span></button>';}
+  function dynFamily(p){var opts=[['household','Household'],['tree','Family tree'],['marriage','Marriage'],['succession','Succession'],['actions','Actions']];return '<main class="pad stack v5-other">'+v5PageTitle('Your dynasty','Bloodline, marriages and the future of your house.')+'<nav class="dyn-nav" aria-label="Dynasty sections">'+opts.map(function(x){return '<button type="button" data-a="v5pane" data-v="'+x[0]+'" aria-pressed="'+(p===x[0])+'">'+x[1]+(x[0]==='actions'?'<span>'+v5Count('Family')+' available</span>':x[0]==='marriage'&&(S.offers||[]).length?'<span>'+S.offers.length+' proposals</span>':'')+'</button>';}).join('')+'</nav>'+(p==='tree'?dynTree():p==='marriage'?dynMatchCards():p==='succession'?dynSuccession():p==='actions'?v5ActionPanel('Family'):dynHousehold())+'</main>';}
+
+
+  /* V7 presentation layer. All costs, permissions and mutations remain in H. */
+  var k7ArtId=0;
+  function k7Art(kind) {
+    var newArt = window.HOA11.art(kind); if(newArt) return newArt;
+    var uid=kind+(++k7ArtId);
+    var sky='<defs><linearGradient id="sky'+uid+'" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#819ca0"/><stop offset="1" stop-color="#e1cfa0"/></linearGradient></defs><rect width="320" height="160" fill="url(#sky'+uid+')"/><circle cx="257" cy="30" r="17" fill="#f1d899" opacity=".8"/><path d="M0 85Q55 28 110 75T210 65T320 72V160H0Z" fill="#6d8270"/><path d="M0 103Q70 58 135 100T260 81T320 90V160H0Z" fill="#81945d"/><path d="M0 120Q100 96 165 119T320 111V160H0Z" fill="#667a47"/><path d="M125 160L153 110H180L218 160" fill="#b7a074"/>';
+    function tree(x,y,z){return '<g transform="translate('+x+' '+y+') scale('+z+')"><path d="M-2 0V-29H2V0" fill="#594735"/><path d="M-17-10Q-22-30-10-33Q-9-49 5-44Q21-45 19-25Q28-12 9-9Z" fill="#344e35"/><path d="M-12-19Q-20-32-6-38Q9-46 12-29Q20-17 1-17Z" fill="#57754a"/></g>';}
+    function house(x,y,w,ht,wall,roof,stone){var z='<g stroke="#49392a" stroke-width="1.5" stroke-linejoin="round"><path d="M'+x+' '+y+'h'+w+'v'+ht+'h-'+w+'Z" fill="'+wall+'"/><path d="M'+(x+w)+' '+y+'l16 -10v'+ht+'l-16 10Z" fill="#79644c"/><path d="M'+(x-8)+' '+y+'l'+(w/2+8)+' -'+Math.round(w*.43)+' '+(w/2+8)+' '+Math.round(w*.43)+'Z" fill="'+roof+'"/><path d="M'+(x+w/2)+' '+(y-Math.round(w*.43))+'l16 -10 '+(w/2+8)+' '+Math.round(w*.43)+' -16 10Z" fill="#735344"/>';for(var i=1;i<ht/7;i++){z+='<path d="M'+x+' '+(y+i*7)+'h'+w+'" stroke="#574331" opacity=".26"/>';if(stone)for(var j=10;j<w;j+=15)z+='<path d="M'+(x+j+(i%2)*4)+' '+(y+i*7-7)+'v7" stroke="#574331" opacity=".22"/>';}z+='<path d="M'+(x+w/2-8)+' '+(y+ht)+'v-23q8-11 16 0v23" fill="#483729"/>';for(var a of [x+10,x+w-21])z+='<rect x="'+a+'" y="'+(y+8)+'" width="11" height="13" fill="#e9c575"/><path d="M'+(a+5.5)+' '+(y+8)+'v13m-5.5-6h11"/>';return z+'</g>';}
+    function tower(x,y,w,ht){return '<g stroke="#55483b" stroke-width="1.3"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+ht+'" fill="#b6ab8e"/><path d="M'+(x-3)+' '+y+'v-13h8v6h6v-6h8v6h6v-6h8v13Z" fill="#cfc3a0"/><path d="M'+(x+w/2-2)+' '+(y+12)+'v13h4v-13Z" fill="#423e38"/></g>';}
+    var z=tree(27,128,1)+tree(290,126,.86)+tree(64,115,.65), wall='#c7a77b', roof='#8a5039';
+    if(kind==='hovel'||kind==='cabin'){z+=house(108,96,92,42,kind==='hovel'?'#9b7955':'#b38b58', '#b08b43',false);if(kind==='cabin')z+=house(210,108,38,27,'#a58560','#b69a58',false);}
+    else if(kind==='stone'||kind==='library'||kind==='infirmary'){z+=house(97,80,122,60,'#bdb297',roof,true);if(kind==='infirmary')z+='<path d="M151 94h12v-8h8v8h12v8h-12v9h-8v-9h-12Z" fill="#943e35"/>';}
+    else if(kind==='manor'||kind==='estate'||kind==='highcrest'){z+=house(87,87,145,51,'#d7c19a','#7f463c',true)+house(125,68,67,70,'#e1cba5','#754438',false);}
+    else if(kind==='hall'||kind==='keep'){z+=house(88,76,144,63,'#bcb59c','#55636b',true)+tower(72,73,34,67)+tower(219,70,34,70);if(kind==='keep')z+=tower(134,49,43,91);}
+    else if(kind==='chapel'){z+=house(95,87,112,51,'#c7bd9e','#54636a',true)+tower(193,64,32,74)+'<path d="M190 64l19-36 19 36Z" fill="#5a5e65" stroke="#423a32"/><path d="M209 29V17m-5 5h10" stroke="#c5a45a" stroke-width="3"/>';}
+    else if(kind==='field'){z+='<path d="M42 133Q125 98 248 119L300 156H10Z" fill="#bda356"/>';for(var i=0;i<8;i++)z+='<path d="M'+(55+i*25)+' 121l'+(i*4-44)+' 38" stroke="#79613a" stroke-width="2"/>';z+=house(130,87,59,32,'#b79262','#b3934f',false);}
+    else if(kind==='mill'){z+='<path d="M0 145Q70 117 141 134T320 131V160H0Z" fill="#5d8b8e"/>'+house(100,77,93,61,'#cab48b','#785043',true)+'<circle cx="205" cy="122" r="24" stroke="#65452b" stroke-width="5" fill="none"/>';for(var i=0;i<8;i++)z+='<path d="M205 122h24" transform="rotate('+i*45+' 205 122)" stroke="#705039" stroke-width="3"/>';}
+    else if(kind==='rows'||kind==='stonebridge'){z+=house(53,96,61,44,wall,roof,false)+house(120,76,62,64,'#dac49d','#886145',false)+house(188,91,65,49,wall,'#745046',false);}
+    else if(kind==='merrowport'||kind==='ships'){z+='<path d="M0 112Q80 125 142 110T320 112V160H0Z" fill="#547d8a"/><path d="M90 128h143l-18 17H110Z" fill="#76503a" stroke="#493828" stroke-width="2"/><path d="M163 126V42" stroke="#574334" stroke-width="4"/><path d="M160 45Q112 65 119 111h41M167 47Q211 65 205 111h-38" fill="#ecdbac" stroke="#8d8061"/>';}
+    else if(kind==='hollowford'){z+=house(72,96,65,40,wall,'#b3914e',false)+house(162,91,67,45,'#c8af85','#8e5539',false);}
+    else if(kind==='relic'){z+='<ellipse cx="160" cy="121" rx="80" ry="13" fill="#42382b"/><path d="M102 91l58-33 58 33v35H102Z" fill="#765035" stroke="#d7b574" stroke-width="3"/><path d="M102 91h116m-60 0v35" stroke="#e1bf76" stroke-width="3"/><rect x="151" y="100" width="14" height="12" fill="#d7b574"/>';}
+    else {z+=house(88,91,139,49,kind==='stable'?'#b4976d':'#c6af82',kind==='granary'?'#a78645':'#84593d',false);if(kind==='stable')z+='<path d="M107 139v-27h30v27m49 0v-27h24v27" fill="#46372a"/>';}
+    return '<svg class="k7-art" viewBox="0 0 320 160" aria-hidden="true">'+sky+z+'<path d="M0 155Q60 147 120 155T240 154T320 151V160H0Z" fill="#394d32"/></svg>';
+  }
+  function k7Action(id){return v5Actions.find(function(a){return a.id===id;});}
+  function k7Button(id,label,arg){var a=k7Action(id),o=arg===undefined?null:a&&a.choice&&a.choice.find(function(o){return String(o.arg)===String(arg);});if(!a||(arg!==undefined&&!o))return '';var on=a.on&&(!o||o.on),det=on?(o?o.det:a.det):(S.acts<=0?'No actions left this year':((o&&o.why)||a.why||a.det));return '<button type="button" class="primary small" data-a="'+(o?'k7confirm':'act')+'" data-v="'+h(o?id+'|'+arg:id)+'"'+(on?'':' disabled')+'>'+h(label||a.name)+'<small>'+h(det||'')+'</small></button>';}
+  function k7Card(kind,name,caption,body,button,extra){return '<article class="card k7-card '+(extra||'')+'">'+k7Art(kind)+'<div class="k7-body"><span class="k7-label">'+h(caption)+'</span><h3>'+h(name)+'</h3>'+body+(button||'')+'</div></article>';}
+  function k7Nav(nav,p){return v5Subnav(nav,p).replace('class="v5-subnav"','class="v5-subnav k7-nav"');}
+  function k7Residence(parts){var x=H.houseOf(S),p=H.yearPreview(S),n=H.HOUSES[S.houseLvl+1];var out=k7Card(x.id,x.name,'Current residence · '+H.placeOf(S).name,'<div class="k7-progress" aria-label="Residence tier '+(S.houseLvl+1)+' of '+H.HOUSES.length+'">'+H.HOUSES.map(function(a,i){return '<i class="'+(i<=S.houseLvl?'on':'')+'"></i>';}).join('')+'</div><div class="k7-stats"><div><b>'+x.kids+'</b><small>Children</small></div><div><b>+'+x.health+'</b><small>Health/year</small></div><div><b>'+p.cost+'</b><small>Household/year</small></div></div><p class="muted">'+h(H.placeOf(S).text)+'</p>','','k7-current');if(n)out+=k7Card(n.id,n.name,'Next upgrade','<p>+ '+(n.health-x.health)+' health/year · room for '+n.kids+' children</p><p class="muted">Requires '+h(H.RANKS[n.rank].name)+'</p>',k7Button('house','Upgrade residence'),'k7-current');out+='<section class="sec"><h2 class="sh">Residence progression</h2><div class="k7-grid">'+H.HOUSES.map(function(a,i){return k7Card(a.id,a.name,i===S.houseLvl?'Current':i<S.houseLvl?'Earlier tier':'Future tier','<p class="muted">'+a.kids+' children · +'+a.health+' health/year</p>','');}).join('')+'</div></section>'+v5Sections(parts,function(p){return p.title==='Household';})+k7Button('staff','Manage household staff')+k7Button('move','Move to another town');return out;}
+  function k7Buildings(){return '<section class="sec"><h2 class="sh">Estate buildings</h2><div class="k7-grid">'+H.BUILDING_ORDER.map(function(id){var b=H.BUILDINGS[id],done=S.builds&&S.builds[id];return k7Card(id,b.name,done?'Built':'Not built','<p>'+h(b.text)+'</p>',done?'':k7Button('build','Build',id));}).join('')+'</div></section><section class="sec"><h2 class="sh">Income properties</h2><div class="k7-grid">'+H.PROPS.map(function(p){var n=S.props[p.id]||0;return k7Card(p.id,p.name,n+' / '+p.max+' owned','<p class="muted">'+(n?'+ '+H.esc(S,p.rent)*n+' gold/year (base rent)':'Not owned')+'</p>',k7Button('land','Purchase',p.id));}).join('')+'</div></section>';}
+  function k7Finance(parts){var p=H.yearPreview(S);return '<section class="card"><h2 class="sh">Annual balance</h2><div class="k7-fin"><div><small>Gold reserve</small><b>'+num(S.gold)+'</b></div><div class="'+(p.net<0?'neg':'')+'"><small>Net/year</small><b>'+(p.net>=0?'+':'−')+num(Math.abs(p.net))+'</b></div><div><small>Rents/year</small><b>+'+num(p.rent)+'</b></div><div class="neg"><small>Household/year</small><b>−'+num(p.cost)+'</b></div></div><p class="k7-panelnote">Forecast from the game engine; excludes discretionary actions and random events.</p></section>'+v5Sections(parts,function(x){return ['Yearly accounts','The bank','Holdings'].indexOf(x.title)>=0;})+k7Button('bank','Banking');}
+  function k7Business(parts){var icons={grain:'❧',wool:'◉',iron:'⚒',cloth:'▧',wine:'♜',spice:'✿'};return '<section class="card"><h2 class="sh">Market prices</h2><div class="k7-market">'+Object.keys(H.GOODS).filter(function(g){return H.GOODS[g].from<=S.year;}).map(function(g){var m=S.mkt[g]||1,w=H.priceWord(m);return '<div class="k7-marketitem"><span class="k7-goods">'+icons[g]+'</span><b>'+h(g.charAt(0).toUpperCase()+g.slice(1))+'</b><span class="'+(w==='cheap'?'k-good':w==='dear'?'k-bad':'muted')+'">'+h(w)+' ×'+m.toFixed(2)+'</span><div class="k7-meter"><i style="width:'+Math.min(100,m*50)+'%"></i></div></div>';}).join('')+'</div><p class="k7-panelnote">Bars compare the current price multiplier (×1 = half the scale).</p></section>'+v5Sections(parts,function(x){return ['Market','Workshop','Ships and colonies'].indexOf(x.title)>=0;})+'<section class="k7-actionlist">'+['stock','sellstock','cargo','workshop','ships','colonies'].map(function(id){return k7Button(id);}).join('')+'</section>';}
+  function k7Collection(parts){return k7Card('relic','Family treasures','Heirlooms','<p class="muted">'+S.relics.length+' collected · passed to your heir</p>',k7Button('relic','Commission an heirloom'),'k7-current')+v5Sections(parts,function(x){return x.title==='Heirlooms';});}
+  function k7Places(){return '<section class="sec"><h2 class="sh">Explore the towns</h2><div class="k7-places">'+H.PLACE_ORDER.map(function(id){var p=H.PLACES[id];return '<button class="row k7-place" data-a="town" data-v="'+id+'">'+k7Art(id)+'<span class="rt"><span class="rn">'+h(p.name)+(id===S.place?' · Here':'')+'</span><span class="rd">'+h(p.kind)+' · '+(id===S.place?'Your home':H.dist(S.place,id)+' leagues')+'</span></span><span class="go">›</span></button>';}).join('')+'</div></section>';}
+  function k7Terrain(map,continental){return window.HOA11.terrain(map,continental);}
+  function k7Estate(p){var parts=v5Parts(estateHTML()),nav=[['residence','Residence'],['buildings','Buildings'],['finances','Finances'],['business','Business'],['collection','Collection'],['actions','Actions',v5Count('Property')]];var content=p==='buildings'?k7Buildings():p==='finances'?k7Finance(parts):p==='business'?k7Business(parts):p==='collection'?k7Collection(parts):p==='actions'?v5ActionPanel('Property'):k7Residence(parts);return '<main class="pad stack v5-other">'+v5PageTitle('Your Estate','From a rented hovel to a fortified keep.')+k7Nav(nav,p)+content+'</main>';}
+  function k7Realm(p){var parts=v5Parts(realmHTML()),nav=[['map','World map'],['territory','Territories'],['standing','Standing'],['diplomacy','Diplomacy'],['crown','Crown'],['military','Military']];var take=function(t){return v5Sections(parts,function(x){return t.indexOf(x.title)>=0;});},actions=function(ids){return '<div class="k7-actionlist">'+ids.map(function(id){return k7Button(id);}).join('')+'</div>';},content='';if(p==='map')content='<section class="card"><h2 class="sh">The kingdom of Aldermere</h2>'+k7Terrain(mapSVG(),false)+'<p class="k7-panelnote">Tap a settlement to inspect trade and travel options. Road distances are in leagues.</p></section>'+k7Places()+v5Sections(parts,function(x){return x.title===H.eraOf(S).name;});else if(p==='territory')content=H.realmActive(S)?'<section class="card"><h2 class="sh">The continent</h2>'+k7Terrain(provMapSVG(),true)+'<div class="legend small"><span><i class="p-me"></i>Yours</span><span><i class="p-crown"></i>Crown</span><span><i class="p-valdrenne"></i>Valdrenne</span><span><i class="p-korvath"></i>Korvath</span><span><i class="p-ostmar"></i>Ostmar</span></div><p class="k7-panelnote">Select a province to inspect ownership, taxes and available actions.</p></section>'+actions(['fief','governor']):'<section class="card"><h3>Territories are not yet available</h3><p class="muted">Rise to Gentry or acquire a county to unlock the continental map.</p></section>'+actions(['fief']);else if(p==='standing')content=take(['Houses of the region','Social rank','Offices'])+v5ActionPanel('Standing');else if(p==='diplomacy')content=take(['Foreign courts'])+actions(['diplomacy','intel','treat','alliance','intrigue'])||'';else if(p==='military')content=take(['Your lands and court'])+actions(['army','war','campaign','claim']);else content=take(['Your lands and court'])+v5ActionPanel('Crown');if((p==='diplomacy'||p==='military')&&!content.replace(/<[^>]+>/g,'').trim())content='<section class="card"><p class="muted">No available decisions at your current rank or era.</p></section>';return '<main class="pad stack v5-other">'+v5PageTitle('The Realm','Explore, govern and build your legacy.')+k7Nav(nav,p)+content+'</main>';}
+  function k7Confirm(){var a=H.listActions(S).find(function(a){return a.id===sheet.id;}),o=a&&a.choice&&a.choice.find(function(o){return String(o.arg)===String(sheet.arg);});if(!o)return '<h2 id="sheet-title">Decision unavailable</h2>'+closeBtn();return '<h2 id="sheet-title">'+h(o.name)+'</h2><div class="card"><p>'+h(o.det)+'</p><p class="small muted">'+h(o.note||'')+'</p><button class="primary" data-a="pick" data-v="'+h(o.arg)+'"'+(a.on&&o.on?'':' disabled')+'>Confirm · 1 action</button></div>'+closeBtn('Cancel');}
+
+  function v5Other() {
+    var p=v5Pane[tab],out='',parts,nav,title,sub,content;
+    if(tab==='family') return dynFamily(p);
+    if(tab==='estate') return k7Estate(p);
+    if(tab==='realm') return k7Realm(p);
+    if(tab==='family') {
+      title='Your dynasty';sub='Bloodline, marriages and the future of your house.';
+      nav=[['household','Household'],['succession','Succession'],['actions','Actions',v5Count('Family')]];
+      parts=v5Parts(familyHTML());
+      if(p==='actions') content=v5ActionPanel('Family');
+      else if(p==='succession') content=v5Sections(parts,function(x){return x.title==='Your will';})+'<button class="row" type="button" data-a="ancestors"><span class="rt"><span class="rn">Ancestors</span><span class="rd">Explore past generations</span></span><span class="go">›</span></button><button class="row" type="button" data-a="legacy"><span class="rt"><span class="rn">Legacy and family tree</span><span class="rd">Achievements and the history of your house</span></span><span class="go">›</span></button>';
+      else content=v5Sections(parts,function(x){return x.title!=='Your will';});
+    } else if(tab==='estate') {
+      title='Your Estate';sub='Your residence, possessions and yearly income.';
+      nav=[['residence','Residence'],['finances','Finances'],['business','Business'],['actions','Actions',v5Count('Property')]];
+      parts=v5Parts(estateHTML());
+      if(p==='actions') content=v5ActionPanel('Property');
+      else if(p==='finances') content=v5Sections(parts,function(x){return ['Yearly accounts','The bank','Holdings'].indexOf(x.title)>=0;});
+      else if(p==='business') content=v5Sections(parts,function(x){return ['Market','Workshop','Ships and colonies'].indexOf(x.title)>=0;});
+      else content=v5Sections(parts,function(x){return ['Yearly accounts','The bank','Holdings','Market','Workshop','Ships and colonies'].indexOf(x.title)<0;});
+    } else if(tab==='realm') {
+      title='The Realm';sub=S.geography?'Real settlement pilot · the political map is still fictional.':'Explore Aldermere and shape your place in history.';
+      nav=[['map','World map'],['standing','Standing',v5Count('Standing')],['crown','Crown',v5Count('Crown')]];
+      parts=v5Parts(realmHTML());
+      if(p==='standing') content=v5ActionPanel('Standing')+v5Sections(parts,function(x){return ['Houses of the region','Social rank','Offices'].indexOf(x.title)>=0;});
+      else if(p==='crown') content=v5ActionPanel('Crown')+v5Sections(parts,function(x){return ['Your lands and court','Foreign courts'].indexOf(x.title)>=0;});
+      else content=v5Sections(parts,function(x){return ['Houses of the region','Social rank','Offices','Your lands and court','Foreign courts'].indexOf(x.title)<0;});
+    } else {
+      title='The Chronicle';sub='The story your descendants will inherit.';
+      nav=[['history','History'],['legacy','Legacy']];
+      if(p==='legacy') content='<button class="row" type="button" data-a="book"><span class="rt"><span class="rn">Book of the House</span><span class="rd">Read the story so far</span></span><span class="go">›</span></button><button class="row" type="button" data-a="legacy"><span class="rt"><span class="rn">Legacy & achievements</span><span class="rd">Milestones and family tree</span></span><span class="go">›</span></button><button class="row" type="button" data-a="ancestors"><span class="rt"><span class="rn">Ancestors</span><span class="rd">Past generations</span></span><span class="go">›</span></button>';
+      else content=v9Chronicle();
+    }
+    return '<main class="pad stack v5-other">'+v5PageTitle(title,sub)+v5Subnav(nav,p)+(content||'<div class="v5-empty">Nothing here yet.</div>')+'</main>';
+  }
+
+  function kidHTML(k, kind) {
+    var d = k.destiny ? { abbey: 'At the abbey', army: 'In the army', wed: 'Married abroad', studium: k.studyEnd ? 'At the Studium until 17' : 'Studied at the Studium' }[k.destiny] : '';
+    if (k.role) d = (d ? d + ' · ' : '') + (k.role === 'page' ? 'Page at a great court' : 'Your ' + lc(H.ROLES[k.role].name));
+    if (k.resent) d = (d ? d + ' · ' : '') + 'Holds a grudge';
+    var knows = Object.keys(k.lv).filter(function (t) { return k.lv[t] > 0; }).map(function (t) { return lc(H.TRADES[t].name) + ' ' + k.lv[t]; });
+    var sub = kind === 'grand' ? 'Grandchild of ' + h(k.parName || 'your line') : k.age < H.ADULT_AGE ? 'Child' : 'Adult child';
+    return '<div class="kid">' + portrait(k, { small: true, rank: S.rank, trade: k.destiny === 'army' || k.role === 'general' ? 'soldier' : k.destiny === 'abbey' || k.role === 'chaplain' ? 'cleric' : null }) +
+      '<div class="pbody"><div><b>' + h(k.name) + '</b>, ' + k.age + ' <span class="muted small">' + sub + '</span></div>' +
+      '<div class="chips">' + traitChips(k.traits) + (k.apt ? '<span class="chip gold">Gift: ' + h(H.TRADES[k.apt].name) + '</span>' : '') + (d ? '<span class="chip">' + d + '</span>' : '') + '</div>' +
+      '<div class="small muted">' + (knows.length ? 'Knows: ' + knows.join(', ') : 'No trade learned yet') + (k.spouse ? ' · married to ' + h(k.spouse.name) : '') + '</div></div></div>';
+  }
+
+  function familyHTML() {
+    var p = S.p, w = H.WILLS[S.will];
+    var out = '<main class="pad stack" style="padding-top:14px">';
+    out += '<section class="card"><div class="person">' + portrait(p, { trade: p.trade, rank: S.rank }) +
+      '<div class="pbody"><div class="pname">' + h(p.name) + '</div><div class="small muted">Age ' + p.age + ' · generation ' + S.gen + '</div>' +
+      '<div class="chips">' + traitChips(p.traits) + '</div></div></div>' +
+      (p.traits.length ? '<ul class="small" style="margin-top:8px">' + p.traits.map(function (t) { return '<li><b>' + h(H.TRAITS[t].name) + ':</b> ' + h(H.TRAITS[t].text) + '</li>'; }).join('') + '</ul>' : '') + talentList(p) +
+      '<dl class="kv" style="margin-top:8px">' + H.TRADE_ORDER.filter(function (t) { return (p.lv[t] || 0) > 0 || t === p.trade; }).map(function (t) {
+        return '<dt>' + h(H.TRADES[t].name) + '</dt><dd>Level ' + (p.lv[t] || 0) + ' · ' + H.gradeName(p.lv[t] || 0) + '</dd>'; }).join('') + '</dl></section>';
+    if (S.spouse) {
+      var sp = S.spouse;
+      out += '<section class="card"><h2 class="sh">Spouse</h2><div class="person" style="margin-top:6px">' + portrait(sp, { rank: standRank(sp.standing) }) +
+        '<div class="pbody"><div class="pname">' + h(sp.name) + '</div><div class="small muted">Age ' + sp.age + (sp.standing ? ' · ' + h(H.STAND[sp.standing].label) : '') + '</div>' +
+        '<div class="chips">' + traitChips(sp.traits) + '</div></div></div></section>';
+    } else {
+      out += '<section class="card"><h2 class="sh">Unmarried</h2><p class="small muted" style="margin-top:4px">Three families have put forward suitors this year. Use “Seek a match” in Family → Actions to court one of them.</p></section>';
+    }
+    out += '<section class="card"><h2 class="sh">Children (' + S.kids.length + ')</h2>' +
+      (S.kids.length ? '<div style="margin-top:8px">' + S.kids.map(function (k) { return kidHTML(k, 'kid'); }).join('') + '</div>' : '<p class="small muted" style="margin-top:4px">No children yet.</p>') + '</section>';
+    if (S.grand.length) out += '<section class="card"><h2 class="sh">Grandchildren (' + S.grand.length + ')</h2><div style="margin-top:8px">' + S.grand.map(function (k) { return kidHTML(k, 'grand'); }).join('') + '</div></section>';
+    out += '<section class="card"><h2 class="sh">Your will</h2><p style="margin-top:4px"><b>' + h(w.name) + '</b></p><p class="small muted">' + h(w.text) + '</p>' +
+      '<button type="button" class="ghost" style="margin-top:8px" data-a="will">Change the will</button></section></main>';
+    return out;
+  }
+
+  function estateHTML() {
+    var h0 = H.houseOf(S), pl = H.placeOf(S), pv = H.yearPreview(S);
+    var out = '<main class="pad stack" style="padding-top:14px">';
+    out += '<section class="card">' + houseCanvas(S.houseLvl, h0.name) + '<h3 style="margin-top:8px">' + h(h0.name) + ' in ' + h(pl.name) + '</h3>' +
+      '<p class="small muted">' + h(pl.kind) + '. ' + h(pl.text) + '</p>' +
+      '<dl class="kv" style="margin-top:8px"><dt>Room for</dt><dd>' + h0.kids + ' children</dd><dt>Health each year</dt><dd>' + (h0.health >= 0 ? '+' : '') + h0.health + '</dd>' +
+      '<dt>Prices here</dt><dd>×' + pl.prices.toFixed(2) + '</dd><dt>Household cost</dt><dd>' + pv.cost + ' gold a year</dd></dl></section>';
+    out += '<section class="card"><h2 class="sh">Yearly accounts</h2><dl class="kv" style="margin-top:6px">' +
+      '<dt>Rents</dt><dd>+' + pv.rent + ' gold</dd>' + (S.workshop ? '<dt>Workshop</dt><dd>+' + pv.shop + ' gold</dd>' : '') +
+      (pv.civic ? '<dt>Council stipend</dt><dd>+' + pv.civic + ' gold</dd>' : '') + (pv.ally ? '<dt>Allied houses</dt><dd>+' + pv.ally + ' gold</dd>' : '') +
+      (H.realmNet(S) ? '<dt>Counties, army and court</dt><dd class="' + (H.realmNet(S) < 0 ? 'k-bad' : 'k-good') + '">' + (H.realmNet(S) >= 0 ? '+' : '−') + Math.abs(H.realmNet(S)) + ' gold</dd>' : '') +
+      (H.extraNet(S) ? '<dt>Colonies, treaties and bank</dt><dd class="' + (H.extraNet(S) < 0 ? 'k-bad' : 'k-good') + '">' + (H.extraNet(S) >= 0 ? '+' : '−') + Math.abs(H.extraNet(S)) + ' gold</dd>' : '') +
+      '<dt>Household and dues</dt><dd>−' + pv.cost + ' gold</dd><dt>Net</dt><dd class="' + (pv.net < 0 ? 'k-bad' : 'k-good') + '">' + (pv.net >= 0 ? '+' : '−') + Math.abs(pv.net) + ' gold</dd></dl>' +
+      (S.dispute > 0 ? '<p class="small k-bad" style="margin-top:6px">A quarrel over the last will still divides the family.</p>' : '') + '</section>';
+    out += ventureCards();
+    out += '<section class="card"><h2 class="sh">Buildings</h2>' + (H.BUILDING_ORDER.some(function (id) { return S.builds && S.builds[id]; }) ? '<dl class="kv" style="margin-top:6px">' + H.BUILDING_ORDER.filter(function (id) { return S.builds && S.builds[id]; }).map(function (id) { return '<dt>' + h(H.BUILDINGS[id].name) + '</dt><dd class="small">' + h(H.BUILDINGS[id].text) + '</dd>'; }).join('') + '</dl>' : '<p class="small muted" style="margin-top:4px">None yet. Build in Estate → Actions once you are a burgher.</p>') + '</section>';
+    out += '<section class="card"><h2 class="sh">Market</h2><dl class="kv" style="margin-top:6px">' + Object.keys(H.GOODS).filter(function (g) { return H.GOODS[g].from <= S.year; }).map(function (g) {
+      var m = S.mkt[g] || 1, w = H.priceWord(m); return '<dt>' + h(H.GOODS[g].name.charAt(0).toUpperCase() + H.GOODS[g].name.slice(1)) + '</dt><dd class="' + (w === 'cheap' ? 'k-good' : w === 'dear' ? 'k-bad' : '') + '">' + w + ' · ×' + m.toFixed(2) + '</dd>'; }).join('') + '</dl>' +
+      ((S.stock || []).length ? '<h3 style="margin-top:10px;font-size:0.95rem">Warehouse</h3><dl class="kv">' + S.stock.map(function (it) { return '<dt>' + h(H.GOODS[it.g].name) + '</dt><dd>cost ' + it.cost + ' · sells for ' + H.stockValue(S, it) + ' here</dd>'; }).join('') + '</dl>' : '') +
+      '<p class="small muted" style="margin-top:6px">Buy cheap goods in Estate → Actions, store them, and sell when they are dear or wanted. Cheap goods also make cargo hauls pay more.</p></section>';
+    out += '<section class="card"><h2 class="sh">Household</h2><dl class="kv" style="margin-top:6px">' + H.STAFF_ORDER.map(function (id) {
+      var T = H.STAFF[id]; return '<dt>' + h(T.name) + '</dt><dd>' + (S.staff && S.staff[id] ? 'Employed · −' + H.esc(S, T.wage) + ' gold a year' : 'None') + '</dd>'; }).join('') + '</dl>' +
+      '<p class="small muted" style="margin-top:6px">Hire servants in Estate → Actions. A steward gives one more action every year.</p></section>';
+    out += '<section class="card"><h2 class="sh">Holdings</h2><dl class="kv" style="margin-top:6px">' + H.PROPS.map(function (P) {
+      var n = S.props[P.id] || 0; return '<dt>' + h(P.name) + '</dt><dd>' + n + (n ? ' · +' + H.esc(S, P.rent) * n + ' gold a year' : '') + '</dd>'; }).join('') + '</dl>' +
+      '<p class="small muted" style="margin-top:6px">Rents are paid every year and pass to your heir.</p></section>';
+    out += '<section class="card"><h2 class="sh">Workshop</h2>' + (S.workshop
+      ? '<p style="margin-top:4px"><b>' + h(H.TRADES[S.workshop.trade].name) + '\'s workshop</b> · ' + S.workshop.apprentices + ' of 3 apprentices · +' + pv.shop + ' gold a year</p><p class="small muted">Apprentices leave when you die. Your heir has to hire new ones.</p>'
+      : '<p class="small muted" style="margin-top:4px">You have no workshop. A master of any trade, with Burgher rank, can open one.</p>') + '</section>';
+    out += '<section class="card"><h2 class="sh">Heirlooms</h2>' + (S.relics.length ? '<div style="margin-top:6px">' + S.relics.map(function (rl) {
+      var R = H.RELICS[rl.id], t = H.relicTier(S, rl.id);
+      return '<div class="relic"><div><b>' + h(R.name) + '</b><div class="small muted">' + h(R.text) + '</div></div><span class="tier">Tier ' + t + '</span></div>';
+    }).join('<div class="sep" style="margin:8px 0"></div>') + '</div>' : '<p class="small muted" style="margin-top:4px">None yet. Heirlooms always pass to your heir and grow stronger every three generations.</p>') + '</section></main>';
+    return out;
+  }
+
+  function mapSVG() {
+    var P = H.PLACES, ids = H.PLACE_ORDER, out = '<svg class="kmap" viewBox="0 0 100 90" role="group" aria-label="Map of the kingdom">';
+    out += '<rect x="0" y="0" width="100" height="90" class="m-land"/><path d="M92 90 L100 90 L100 40 Q94 52 96 64 Q90 76 92 90 Z" class="m-sea"/><path d="M0 90 L0 82 Q20 88 30 84 Q50 90 60 90 Z" class="m-sea"/>';
+    for (var i = 0; i < ids.length; i++) for (var j = i + 1; j < ids.length; j++) {
+      var A = P[ids[i]], B = P[ids[j]], d = H.dist(ids[i], ids[j]), here = (ids[i] === S.place || ids[j] === S.place);
+      out += '<line x1="' + A.x + '" y1="' + A.y + '" x2="' + B.x + '" y2="' + B.y + '" class="m-road' + (here ? ' near' : '') + '"/>';
+      if (here) out += '<text x="' + ((A.x + B.x) / 2) + '" y="' + ((A.y + B.y) / 2 - 1.5) + '" class="m-d" text-anchor="middle">' + d + '</text>';
+    }
+    ids.forEach(function (id) {
+      var T = P[id], me = id === S.place, big = T.kind === 'Capital' || T.kind === 'Harbour city';
+      out += '<g data-a="town" data-v="' + id + '" role="button" tabindex="0" aria-label="' + h(T.name + (me ? ', you are here' : '')) + '"><circle cx="' + T.x + '" cy="' + T.y + '" r="9" class="m-hit"/>' +
+        (me ? '<circle cx="' + T.x + '" cy="' + T.y + '" r="6.5" class="m-ring"/>' : '') +
+        '<circle cx="' + T.x + '" cy="' + T.y + '" r="' + (big ? 4.2 : 3.2) + '" class="m-town"/><text x="' + T.x + '" y="' + (T.y + 9.5) + '" text-anchor="middle" class="m-name">' + h(T.name) + '</text></g>';
+    });
+    return out + '</svg>';
+  }
+  function townSheet() {
+    var id = sheet.id, T = H.PLACES[id], here = id === S.place, era = H.eraOf(S);
+    var top = H.TRADE_ORDER.filter(function (t) { return T.mult[t] !== undefined && H.TRADES[t].from <= S.year; }).sort(function (a, b) { return T.mult[b] - T.mult[a]; }).slice(0, 3).map(function (t) { return h(H.TRADES[t].name); }).join(', ');
+    var goods = function (l) { return l.filter(function (g) { return H.GOODS[g].from <= S.year; }).map(function (g) { return H.GOODS[g].name; }).join(', '); };
+    var acts = H.listActions(S), mv = acts.filter(function (a) { return a.id === 'move'; })[0], cg = acts.filter(function (a) { return a.id === 'cargo'; })[0];
+    var mo = mv && mv.choice.filter(function (o) { return o.arg === id; })[0], co = cg && cg.choice.filter(function (o) { return o.arg === id; })[0];
+    var out = '<h2 id="sheet-title">' + h(T.name) + '</h2><p class="small muted">' + h(T.kind) + (here ? ' · you are here' : ' · ' + H.dist(S.place, id) + ' leagues from ' + h(H.placeOf(S).name)) + '</p><p>' + h(T.text) + '</p>' +
+      '<div class="card"><dl class="kv"><dt>Prices</dt><dd>×' + T.prices.toFixed(2) + '</dd><dt>Best paid trades</dt><dd>' + top + '</dd><dt>Makes</dt><dd>' + goods(T.make) + '</dd><dt>Wants</dt><dd>' + goods(T.want) + '</dd><dt>Prices now</dt><dd>' + T.make.concat(T.want).filter(function (g, i, a) { return a.indexOf(g) === i && H.GOODS[g].from <= S.year; }).map(function (g) { return H.GOODS[g].name + ' ' + H.priceWord(S.mkt[g] || 1); }).join(', ') + '</dd>' +
+      '<dt>Guilds and council</dt><dd>' + (T.kind === 'Village' ? 'None' : 'Yes') + '</dd></dl></div>';
+    if (!here) {
+      out += '<h2 class="sh">From where you stand</h2><div class="list">' +
+        (mo ? '<button type="button" class="row" data-a="townact" data-v="move:' + id + '"' + (mo.on ? '' : ' disabled') + '><span class="rt"><span class="rn">Move here</span><span class="rd">' + h(mo.on ? mo.det : mo.why) + '</span></span><span class="go">›</span></button>' : '') +
+        (co ? '<button type="button" class="row" data-a="townact" data-v="cargo:' + id + '"' + (co.on ? '' : ' disabled') + '><span class="rt"><span class="rn">Haul cargo here</span><span class="rd">' + h(co.on ? co.det : co.why) + '</span></span><span class="go">›</span></button>' : '') + '</div>' +
+        '<p class="note">Each uses one of this year\'s actions.</p>';
+    }
+    return out + closeBtn();
+  }
+
+  /* ---------- the continent: provinces, kingdoms and your lands ---------- */
+  function provClass(id) { var ow = H.ownerOf(S, id); return ow === 'me' ? 'p-me' : H.KINGDOMS[ow] ? 'p-' + ow : 'p-free'; }
+  function provMapSVG() {
+    var out = '<svg class="kmap pmap" viewBox="0 0 112 100" role="group" aria-label="Map of the continent">', seen = {};
+    out += '<rect x="0" y="0" width="112" height="100" class="m-land"/><path d="M0 98 L0 94 Q30 100 60 96 Q90 100 112 92 L112 100 Z" class="m-sea"/>';
+    H.PROV_ORDER.forEach(function (id) { H.PROV[id].adj.forEach(function (q) {
+      var k = id < q ? id + q : q + id; if (seen[k]) return; seen[k] = 1;
+      var A = H.PROV[id], B = H.PROV[q], war = S.realm.war && ((S.realm.war.prov === id) || (S.realm.war.prov === q));
+      out += '<line x1="' + A.x + '" y1="' + A.y + '" x2="' + B.x + '" y2="' + B.y + '" class="m-road' + (war ? ' near' : '') + '"/>'; }); });
+    H.PROV_ORDER.forEach(function (id) {
+      var P = H.PROV[id], me = H.ownerOf(S, id) === 'me', cap = id === 'highmarch' || id === 'korth' || id === 'orsin' || id === 'ostmar', W = S.realm.war, tg = W && W.prov === id;
+      out += '<g data-a="prov" data-v="' + id + '" role="button" tabindex="0" aria-label="' + h(P.name + ', ' + (me ? 'yours' : H.KINGDOMS[H.ownerOf(S, id)] ? H.KINGDOMS[H.ownerOf(S, id)].short : 'independent')) + '">' +
+        '<circle cx="' + P.x + '" cy="' + P.y + '" r="8" class="m-hit"/>' + (tg ? '<circle cx="' + P.x + '" cy="' + P.y + '" r="6.5" class="m-ring war"/>' : '') +
+        '<circle cx="' + P.x + '" cy="' + P.y + '" r="' + (cap ? 4.2 : 3.2) + '" class="m-prov ' + provClass(id) + '"/>' +
+        (S.realm.gov && S.realm.gov[id] ? '<circle cx="' + (P.x + 3.6) + '" cy="' + (P.y - 3.6) + '" r="1.3" class="m-gov"/>' : '') +
+        '<text x="' + P.x + '" y="' + (P.y + 7.6) + '" text-anchor="middle" class="m-name sm">' + h(P.name.replace('The Highcrest March', 'Highcrest March')) + '</text></g>';
+    });
+    return out + '</svg>';
+  }
+  function provSheet() {
+    var id = sheet.id, P = H.PROV[id], ow = H.ownerOf(S, id), K = H.KINGDOMS[ow], mineP = ow === 'me', rl = S.realm;
+    var acts = H.listActions(S), find = function (a) { return acts.filter(function (x) { return x.id === a; })[0]; };
+    var fo = find('fief'), fopt = fo && fo.choice && fo.choice.filter(function (o) { return o.arg === id; })[0];
+    var wa = find('war'), wopt = wa && wa.choice && wa.choice.filter(function (o) { return o.arg === id; })[0];
+    var ga = find('governor'), gopt = ga && ga.choice && ga.choice.filter(function (o) { return o.arg === 'send:' + id || o.arg === 'recall:' + id; })[0];
+    var camp = find('campaign');
+    var who = mineP ? 'Yours' : ow === 'crown' ? (rl.king ? 'Held by a vassal of your crown' : 'Held by the crown of Aldermere') : K ? K.name : 'Independent';
+    var out = '<h2 id="sheet-title">' + h(P.name) + '</h2><p class="small muted">' + h(who) + (P.home ? ' · a county of Aldermere' : '') + '</p>' +
+      '<div class="card"><dl class="kv"><dt>Tax</dt><dd>' + (mineP ? '+' + H.provTax(S, id) + ' gold a year' : 'about ' + H.esc({ year: S.year, place: 'stonebridge' }, P.tax) + ' gold a year') + '</dd>' +
+      '<dt>Defences</dt><dd>' + (P.def >= 1.25 ? 'Fortress' : P.def >= 1.05 ? 'Walled' : 'Open country') + '</dd>' +
+      '<dt>Borders</dt><dd>' + P.adj.map(function (q) { return h(H.PROV[q].name); }).join(', ') + '</dd>' +
+      (mineP && H.govKid(S, id) ? '<dt>Governor</dt><dd>' + h(H.govKid(S, id).name) + '</dd>' : '') +
+      (K && !mineP ? '<dt>Kingdom</dt><dd>' + h(K.text) + '</dd>' : '') + '</dl></div>';
+    var btns = '';
+    var spent = S.phase !== 'year' || S.acts <= 0;
+    var bt = function (a, o, label) { return '<button type="button" class="row" data-a="townact" data-v="' + a + ':' + h(o.arg) + '"' + (o.on ? '' : ' disabled') + '><span class="rt"><span class="rn">' + label + '</span><span class="rd">' + h(o.on ? o.det : (spent ? 'You have used this year\'s actions' : (o.why || o.det))) + '</span>' + (o.note && o.on ? '<span class="rd">' + h(o.note) + '</span>' : '') + '</span><span class="go">›</span></button>'; };
+    if (fopt) btns += bt('fief', fopt, 'Take this county');
+    if (wopt) btns += bt('war', wopt, 'Declare war');
+    if (gopt) btns += bt('governor', gopt, mineP && H.govKid(S, id) ? 'Recall the governor' : 'Appoint a governor');
+    if (rl.war && rl.war.prov === id && camp) btns += '<button type="button" class="row" data-a="act" data-v="campaign"' + (camp.on ? '' : ' disabled') + '><span class="rt"><span class="rn">Wage the war</span><span class="rd">' + h(H.realmWarText(S)) + '</span></span><span class="go">…</span></button>';
+    if (btns) out += '<h2 class="sh">What you can do</h2><div class="list">' + btns + '</div><p class="note">Each uses one of this year\'s actions.</p>';
+    return out + closeBtn();
+  }
+
+  function ventureCards() {
+    var out = '', b;
+    if (H.colOpen(S)) {
+      var c = H.colState(S), ids = Object.keys(c.sites);
+      out += '<section class="card"><h2 class="sh">Ships and colonies</h2><dl class="kv" style="margin-top:6px"><dt>Ships</dt><dd>' + c.ships + ' of ' + H.shipMax() + (c.voyages.length ? ' · ' + c.voyages.length + ' at sea' : '') + '</dd>' +
+        c.voyages.map(function (v) { return '<dt>' + h(H.SITES[v.site].name) + '</dt><dd>Expected back in ' + v.due + '</dd>'; }).join('') +
+        ids.map(function (id) { var cs = c.sites[id]; return '<dt>' + h(H.SITES[id].name.replace(/^the /, 'The ')) + '</dt><dd>level ' + cs.lvl + ' · +' + H.colInc(S, id) + ' a year · unrest ' + cs.unrest + (cs.garrison ? ' · garrisoned' : '') + '</dd>'; }).join('') + '</dl>' +
+        '<p class="small muted" style="margin-top:6px">Build ships and send expeditions in Estate → Actions. A colony in unrest pays half, and may rise.</p></section>';
+    }
+    if (H.bankOpen(S)) {
+      b = H.bankInfo(S);
+      out += '<section class="card"><h2 class="sh">The bank</h2><dl class="kv" style="margin-top:6px"><dt>You owe</dt><dd class="' + (b.debt ? 'k-bad' : '') + '">' + b.debt + ' gold</dd><dt>On deposit</dt><dd>' + b.dep + ' gold</dd><dt>Credit</dt><dd>up to ' + b.limit + ' at ' + Math.round(b.rate * 100) + '% a year</dd></dl>' +
+        '<p class="small muted" style="margin-top:6px">Borrow, repay and deposit in Realm → Standing. A debt left too long brings the collector.</p></section>';
+    }
+    return out;
+  }
+  function dipCard() {
+    var ks = H.dipKingdoms(S); if (!ks.length) return '';
+    return '<section class="card"><h2 class="sh">Foreign courts</h2><dl class="kv" style="margin-top:6px">' + ks.map(function (k) { return '<dt>' + h(H.KINGDOMS[k].short) + '</dt><dd>' + h(H.dipStatus(S, k)) + '</dd>'; }).join('') + '</dl>' +
+      '<p class="small muted" style="margin-top:6px">Sign treaties, make alliances and arrange royal weddings in Realm → Crown. Spies and pressure are there too.</p></section>';
+  }
+  function crownCard() {
+    var rl = S.realm, T = H.TITLES[rl.title], n = H.realmFiefs(S), inc = H.realmIncome(S), up = H.realmUpkeep(S);
+    var out = '<section class="card"><h2 class="sh">Your lands and court</h2><p style="margin-top:4px"><b>' + h(H.titleName(S)) + ' ' + h(S.p.name) + '</b></p><p class="small muted">' + h(T.text) + '</p>' +
+      '<dl class="kv" style="margin-top:8px"><dt>Provinces</dt><dd>' + n + (rl.king ? ' · plus vassals' : ' · you may hold ' + H.realmCap(S) + ' of the crown\'s') + '</dd>' +
+      '<dt>Army</dt><dd>' + rl.army + ' of ' + H.maxBanners(S) + ' banners · ' + rl.won + ' battles won</dd>' +
+      '<dt>Tax</dt><dd class="k-good">+' + inc + ' gold a year</dd><dt>Army and court</dt><dd class="k-bad">−' + up + ' gold a year</dd></dl>';
+    var ct = H.COURT_ORDER.map(function (r) { var c = H.realmCourt(S, r); return '<dt>' + h(H.COURT[r].name) + '</dt><dd>' + (c ? h(c.name) + ' · loyalty ' + c.loy : 'Empty') + '</dd>'; }).join('');
+    if (rl.title >= 1) out += '<h3 style="margin-top:10px;font-size:0.95rem">Court</h3><dl class="kv">' + ct + '</dl>';
+    if (rl.king) out += '<h3 style="margin-top:10px;font-size:0.95rem">Vassals</h3><dl class="kv">' + H.vassalProvs(S).map(function (id) { var v = rl.vas[id] === undefined ? 55 : rl.vas[id]; return '<dt>' + h(H.PROV[id].name) + '</dt><dd class="' + (v < 30 ? 'k-bad' : '') + '">loyalty ' + v + '</dd>'; }).join('') + '</dl>';
+    var tr = Object.keys(rl.truce).filter(function (k) { return rl.truce[k] > S.year; });
+    if (tr.length) out += '<p class="small muted" style="margin-top:8px">Truce with ' + tr.map(function (k) { return h(H.KINGDOMS[k].short) + ' until ' + rl.truce[k]; }).join(', ') + '.</p>';
+    if (rl.war) out += '<p class="warbar" style="margin-top:8px"><b>At war.</b> ' + h(H.realmWarText(S)) + '</p>';
+    out += '<ul class="ladder" style="margin-top:10px">' + H.TITLES.map(function (t, i) { return '<li' + (i === rl.title ? ' aria-current="true"' : '') + '><span>' + h(S.p.sex === 'f' ? t.f : t.m) + ' <span class="muted small" style="font-weight:400">' + h(i === 0 ? 'no county' : i === 4 ? 'the throne' : t.fiefs + ' counties, ' + t.pres + ' prestige') + '</span></span></li>'; }).join('') + '</ul>';
+    return out + '<p class="small muted" style="margin-top:8px">Open Realm → Crown to buy counties, raise banners, appoint counsellors and go to war. Tap a province on the map to see what you can do there.</p></section>';
+  }
+  function realmHTML() {
+    var e = H.eraOf(S), out = '<main class="pad stack" style="padding-top:14px">';
+    out += '<section class="card"><h2 class="sh">The kingdom of Aldermere</h2>' + mapSVG() + '<p class="small muted" style="margin-top:4px">Tap a town. Distances are in leagues; the longer the road, the dearer to move and the riskier to carry goods.</p></section>';
+    if (H.realmActive(S)) out += '<section class="card"><h2 class="sh">The continent</h2>' + provMapSVG() + '<div class="legend small"><span><i class="p-me"></i>Yours</span><span><i class="p-crown"></i>Crown</span><span><i class="p-valdrenne"></i>Valdrenne</span><span><i class="p-korvath"></i>Korvath</span><span><i class="p-ostmar"></i>Ostmar</span></div><p class="small muted" style="margin-top:4px">Tap a province. Counties of Aldermere can be bought from the crown. Foreign provinces on your border can be taken in war.</p></section>' + crownCard() + (H.dipOpen(S) ? dipCard() : '');
+    out += '<section class="card"><h3>' + h(e.name) + '</h3><p class="small muted">' + h(e.text) + '</p><div style="margin-top:10px">' + timeline(S.year) + '</div>' +
+      '<p class="small muted" style="margin-top:4px">' + H.START_YEAR + ' to ' + H.END_YEAR + '</p></section>';
+    out += '<section class="sec"><h2 class="sh">Houses of the region</h2><div class="list">' + H.standings(S).map(function (r, i) {
+      var rel = r.you ? 'Your house' : ((r.temper ? r.temper + ' ' : '') + H.RIVAL_KINDS[r.kind].label + ' · ' + (r.rel >= 2 ? 'ally' : r.rel <= -2 ? 'feud' : r.rel > 0 ? 'friendly' : r.rel < 0 ? 'cool' : 'neutral'));
+      return '<div class="stand' + (r.you ? ' you' : '') + '"><span class="pos">' + (i + 1) + '</span><span class="nm">House ' + h(r.name) + '<small>' + h(rel + (r.pact ? ' · bound by a marriage pact' : '')) + '</small></span><b>' + num(r.prestige) + '</b></div>';
+    }).join('') + '</div></section>';
+    out += '<section class="card"><h2 class="sh">Social rank</h2><ul class="ladder" style="margin-top:6px">' + H.RANKS.map(function (r, i) {
+      return '<li' + (i === S.rank ? ' aria-current="true"' : '') + '><span>' + h(r.name) + ' <span class="muted small" style="font-weight:400">' + h(r.text) + '</span></span></li>'; }).join('') + '</ul>';
+    var pr = H.promotion(S);
+    out += (pr ? '<p class="small muted" style="margin-top:8px">Next: ' + h(lc(pr.verb)) + ' for ' + pr.cost + ' gold' + (pr.needs.length ? ', needs ' + h(pr.needs.join(', ')) : '') + '.</p>' : '<p class="small muted" style="margin-top:8px">You are at the top of society.</p>') + '</section>';
+    out += '<section class="card"><h2 class="sh">Offices</h2><dl class="kv" style="margin-top:6px">' +
+      '<dt>Guild</dt><dd>' + (S.guild ? h(H.GUILD_RANKS[S.guild.lvl].name + ', ' + lc(H.TRADES[S.guild.trade].name) + 's') : 'None') + '</dd>' +
+      '<dt>' + (S.place === 'hollowford' ? 'Village moot' : 'Town council') + '</dt><dd>' + (S.council ? h(H.councilName(S)) : 'No seat') + '</dd>' +
+      (S.faith ? '<dt>Faith</dt><dd>' + (S.faith === 'old' ? 'The old Church' : S.faith === 'reform' ? 'The reformers' : 'No side taken') + '</dd>' : '') + '</dl>' +
+      '<p class="small muted" style="margin-top:6px">Guilds exist in towns only; a village has just its reeve. Offices are lost when you move, and a seat on the council does not pass to your heir. A guild membership does, one step lower, if the heir knows the trade.</p></section>';
+    out += '<section class="card"><h2 class="sh">Places</h2><dl class="kv" style="margin-top:6px">' + H.PLACE_ORDER.map(function (id) {
+      var P = H.PLACES[id]; return '<dt>' + h(P.name) + (id === S.place ? ' ✓' : '') + '</dt><dd>' + h(P.kind) + ' · ×' + P.prices.toFixed(2) + '</dd>'; }).join('') + '</dl></section></main>';
+    return out;
+  }
+
+
+  var v9Art = {"birth":HOA_ASSETS[200],"marriage":HOA_ASSETS[201],"harvest":HOA_ASSETS[202],"trade":HOA_ASSETS[203],"illness":HOA_ASSETS[204],"war":HOA_ASSETS[205],"crown":HOA_ASSETS[206],"death":HOA_ASSETS[207]};
+  var v9Names={birth:'Family & birth',marriage:'Marriage',harvest:'Land & harvest',trade:'Trade & voyages',illness:'Health & hardship',war:'War & conflict',crown:'Titles & court',death:'Remembrance'};
+  var v9Icons={birth:'✿',marriage:'♥',harvest:'❧',trade:'◈',illness:'✚',war:'⚔',crown:'♛',death:'†',general:'◆'};
+  function v9Kind(text,kind,id){
+    if(kind==='death')return 'death';
+    var t=String(id||'').replace(/([a-z])([A-Z])/g,'$1 $2')+' '+String(text||'');
+    if(/\b(died|death|funeral|passed away|did not survive|dies out|fell in battle)\b/i.test(t))return 'death';
+    if(/birth|born|newborn|twins|foundling|orphan|gave birth|new baby|adopt/i.test(t))return 'birth';
+    if(/wedding|marri(?:ed|age)|dowry|courtship|rivalWedding|weddingFeast|betroth/i.test(t))return 'marriage';
+    if(/fever|plague|sick|illness|epidemic|infirmary|physician|healer|hunger|famine/i.test(t))return 'illness';
+    if(/harvest|blight|drought|grain|field|farm|enclosure/i.test(t))return 'harvest';
+    if(/\bwar\b|battle|campaign|crusade|\barmy\b|soldier|pirate|\blevy\b|siege|banners|rebellion/i.test(t))return 'war';
+    if(/coronat|crown|royal|throne|king |queen |court|title|duke|countess/i.test(t))return 'crown';
+    if(/trade|market|merchant|ship|voyage|cargo|spice|colon|caravan|portStorm|smuggl/i.test(t))return 'trade';
+    return 'general';
+  }
+  function v9Picture(k,fallback){return v9Art[k]?'<img class="v9-art" src="'+v9Art[k]+'" alt="'+h(v9Names[k])+' — illustrative scene" decoding="async">':sceneCanvas(fallback||H.eraOf(S).id);}
+  function v9LogRow(l){var k=v9Kind(l.t,l.k);return '<div class="v9-logrow"><span aria-hidden="true" class="v9-symbol">'+v9Icons[k]+'</span><span class="k-'+h(l.k)+'">'+h(l.t)+'</span></div>';}
+  function v9Sign(n){return (n>0?'+':n<0?'−':'')+num(Math.abs(n));}
+  function v9Stat(label,delta,value){return '<div class="v9-stat"><small>'+label+'</small><b class="'+(delta>0?'v9-positive':delta<0?'v9-negative':'')+'">'+v9Sign(delta)+'</b><small>'+h(value)+'</small></div>';}
+  function v9Start(){S.v9Pending={year:S.year,gen:S.gen,name:S.p.name,age:S.p.age,gold:S.gold,health:S.p.health,prestige:S.prestige,n:S.n,season:H.season(S).short,unused:S.acts};}
+  function v9Finish(){var a=S&&S.v9Pending;if(!a||S.phase==='event')return false;if(S.year===a.year&&S.phase==='year')return false;var died=S.phase==='death'||(S.phase==='end'&&S.p.age===a.age);var rows=S.log.slice(-Math.min(S.log.length,Math.max(0,S.n-a.n)||0));if(S.n===a.n)rows=[];
+    S.v9Last={year:a.year,next:S.year,gen:a.gen,name:a.name,age:a.age,nextAge:S.p.age,unused:a.unused,season:a.season,gold:S.gold,health:S.p.health,prestige:S.prestige,dg:S.gold-a.gold,dh:S.p.health-a.health,dp:S.prestige-a.prestige,rows:rows.slice(-40),died:died};delete S.v9Pending;S.v9Unread=!died&&S.phase==='year'&&!S.v9SkipReview;return true;}
+  function v9Summary(){var a=S.v9Last;if(!a)return '<h2 id="sheet-title">Annual review</h2><p>No completed year recorded in this edition yet.</p>'+closeBtn();
+    var main=a.rows.find(function(l){return v9Kind(l.t,l.k)==='death';})||a.rows.find(function(l){return v9Kind(l.t,l.k)!=='general';});var k=main?v9Kind(main.t,main.k):'general';
+    return '<p class="pre">House '+h(S.house)+' · Annual review</p><h2 id="sheet-title">The year in review</h2><div class="v9-yearbanner"><b>'+a.year+(a.next!==a.year?' <span class="v9-next">→ '+a.next+'</span>':'')+'</b><div class="v9-seasonline"><span>❧ Spring</span><span>☀ Summer</span><span>❧ Autumn</span><span>❄ Winter</span></div></div>'+v9Picture(k)+'<p class="v9-summary-note">'+h(a.name)+' · Generation '+a.gen+' · '+(a.died?'Final year':('Age '+a.age+' → '+a.nextAge))+' · '+a.unused+' unused actions</p><div class="v9-stats">'+v9Stat('Gold',a.dg,num(a.gold)+' remaining')+v9Stat('Prestige',a.dp,num(a.prestige)+' total')+v9Stat('Health',a.dh,Math.round(a.health)+' / 100')+'<div class="v9-stat"><small>Age</small><b>'+a.nextAge+'</b><small>'+ (a.died?'Final age':'Years old')+'</small></div></div><h3>Recorded events</h3><div class="v9-log">'+(a.rows.length?a.rows.map(v9LogRow).join(''):'<p class="small muted">No new chronicle entries this year.</p>')+'</div><p class="v9-summary-note">Actual changes after passing the year, including resolved events. Earlier actions are not counted in these deltas.</p><button class="primary" data-a="v9dismiss">Continue</button>';}
+  var v9Filter='all';
+  function v9Chronicle(){var source=S.log.slice().reverse();if(v9Filter==='major')source=source.filter(function(l){return ['milestone','death','era'].indexOf(l.k)>=0||['birth','marriage','crown'].indexOf(v9Kind(l.t,l.k))>=0;});if(v9Filter==='family')source=source.filter(function(l){return ['birth','marriage','death'].indexOf(v9Kind(l.t,l.k))>=0;});
+    var groups={};source.forEach(function(l){var g=l.g||0;(groups[g]||(groups[g]=[])).push(l);});var ids=Object.keys(groups).sort(function(a,b){return Number(b)-Number(a);});
+    var nav=[['all','All entries'],['major','Milestones'],['family','Family']].map(function(x){return '<button class="ghost" data-a="v9filter" data-v="'+x[0]+'" aria-pressed="'+(v9Filter===x[0])+'">'+x[1]+'</button>';}).join('');
+    return '<section class="v9-chron"><div class="v9-yearbanner"><span class="pre">The illuminated chronicle</span><b>House '+h(S.house)+'</b><p class="small">'+S.start+' – '+S.year+' · Generation '+S.gen+'</p></div><button class="ghost" data-a="book">Read the Book of the House ›</button>'+(S.v9Last?'<button class="ghost v9-summary-link" data-a="v9last">Latest annual review · '+S.v9Last.year+' ›</button>':'')+'<div class="v9-filter" role="group" aria-label="Chronicle filter">'+nav+'</div>'+ids.map(function(g,i){var ls=groups[g],a=S.ancestors.find(function(x){return x.gen===Number(g);}),name=Number(g)===S.gen?S.p.name:a?a.name:'',ys={};ls.forEach(function(l){(ys[l.y]||(ys[l.y]=[])).push(l);});var years=Object.keys(ys).sort(function(a,b){return Number(b)-Number(a);});var first=ls.find(function(l){return v9Kind(l.t,l.k)!=='general';});return '<details class="v9-chapter" '+(i===0?'open':'')+'><summary><span>'+(Number(g)?'Generation '+g:'Earlier records')+(name?' · '+h(name):'')+'<small>'+years[years.length-1]+' – '+years[0]+' · '+ls.length+' entries</small></span></summary><div class="v9-chapterbody">'+(first?v9Picture(v9Kind(first.t,first.k)):'')+years.map(function(y){return '<div class="v9-yeargroup"><h3>'+y+'</h3>'+ys[y].map(v9LogRow).join('')+'</div>';}).join('')+'</div></details>';}).join('')+(!ids.length?'<p class="muted small">No entries match this filter.</p>':'')+'<p class="v9-summary-note">Showing retained chronicle entries. The original game retains up to 600 recent entries; earlier major records remain in the Book of the House where available.</p></section>';}
+
+  function chronicleHTML() {
+    var out = '<main class="pad stack" style="padding-top:14px"><section><h2 class="sh">Chronicle</h2>', last = null;
+    S.log.slice().reverse().forEach(function (l) {
+      if (l.y !== last) { out += '<h3 class="year-h">' + l.y + '</h3>'; last = l.y; }
+      out += '<p class="entry k-' + h(l.k) + '">' + h(l.t) + '</p>';
+    });
+    out += '</section><button type="button" class="ghost" data-a="legacy">Legacy, achievements and family tree</button></main>';
+    return out;
+  }
+
+  function tabsHTML() {
+    var T = [['life', 'Life'], ['family', 'Family'], ['estate', 'Estate'], ['realm', 'Realm'], ['chron', 'Chronicle']];
+    return '<nav class="tabs" aria-label="Sections"><div class="tabs-in">' + T.map(function (t) {
+      var n=t[0]==='life'?v5Count('Life'):t[0]==='family'?v5Count('Family'):t[0]==='estate'?v5Count('Property'):t[0]==='realm'?v5Count('Standing')+v5Count('Crown'):0; return '<button type="button" data-a="tab" data-v="' + t[0] + '"' + (tab === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + (n?'<span class="v5-navcount" aria-label="'+n+' available decisions">'+n+'</span>':'') + '</button>'; }).join('') + '</div></nav>';
+  }
+
+  /* ---------- sheets ---------- */
+
+  function sheetHTML() {
+    var o = '', t = null;
+    /* forced sheets first */
+    if (S && S.phase === 'event' && S.event) return { forced: true, html: eventSheet() };
+    if (S && S.phase === 'death') return { forced: true, html: deathSheet() };
+    if (S && S.phase === 'end') return { forced: true, html: endSheet() };
+    if (S && S.notices.length) return { forced: false, notice: true, html: noticeSheet(S.notices[0]) };
+    if (S && S.phase === 'year' && H.talentPending(S)) return { forced: true, html: talentSheet() };
+    if (S && S.v9Unread && S.v9Last) return { forced: true, html: v9Summary() };
+    if (!sheet) return null;
+    t = sheet.type;
+    if (t === 'v9last') o = v9Summary();
+    else if (t === 'choice') o = choiceSheet();
+    else if (t === 'dynprofile') o = dynProfile();
+    else if (t === 'portraitgallery') o = v83Gallery();
+    else if (t === 'dynconfirm') o = dynConfirm();
+    else if (t === 'k7confirm') o = k7Confirm();
+    else if (t === 'rules') o = rulesSheet();
+    else if (t === 'ancestors') o = ancestorsSheet();
+    else if (t === 'will') o = willSheet();
+    else if (t === 'menu') o = menuSheet();
+    else if (t === 'newgame') o = newGameSheet();
+    else if (t === 'legacy') o = legacySheet();
+    else if (t === 'town') o = townSheet();
+    else if (t === 'prov') o = provSheet();
+    else if (t === 'goals') o = goalsSheet();
+    else if (t === 'armsheet') o = armsSheet();
+    else if (t === 'book') o = bookSheet();
+    else if (t === 'epilogue') o = epilogueSheet();
+    else if (t === 'save') o = saveSheet();
+    return { forced: false, html: o };
+  }
+
+  function closeBtn(label) { return '<button type="button" class="ghost" data-a="close">' + (label || 'Close') + '</button>'; }
+
+  function eventSheet() {
+    var e = S.event, k=v9Kind(e.title,'',e.id);
+    return '<p class="pre">' + S.year + ' · ' + h(H.eraOf(S).short) + '</p><h2 id="sheet-title">' + h(e.title) + '</h2>' + v9Picture(k,e.pic) +
+      (e.text ? '<div class="v9-story">' + h(e.text) + '</div>' : '') +
+      '<p class="v9-decision">Choose your response</p><div class="list v9-event-options">' + e.options.map(function (op, i) {
+        var on = op.on !== false;
+        return '<button type="button" class="row" data-a="event" data-v="' + i + '"' + (on ? '' : ' disabled') + '><span class="rt"><span class="rn">' + h(op.r) + '</span>' +
+          (op.d || !on ? '<span class="rd">' + h(on ? op.d : (op.why || 'Not available')) + '</span>' : '') + '</span><span class="go" aria-hidden="true">›</span></button>';
+      }).join('') + '</div>';
+  }
+
+  function choiceSheet() {
+    var a = H.listActions(S).filter(function (x) { return x.id === sheet.id; })[0];
+    if (!a || !a.choice) return '';
+    var choices=a.choice;
+    if(sheet.member){var m=dynFind(sheet.member);if(m)choices=choices.filter(function(o){if(a.id==='teach')return String(o.arg)===String(m.p.id);if(a.id==='destiny')return String(o.arg).split(':')[0]===String(m.p.id);if(a.id==='wed')return (S.offers||[]).some(function(x){return x.kid===m.p.id&&String(x.id)===String(o.arg);});return true;});}
+    var warn = '';
+    if (a.id === 'destiny' && H.eligibleKids(S).length + S.grand.length <= 1)
+      warn = '<p class="warn">Careful: this is your only possible heir. If you send them away and have no other child, the house ends when you die.</p>';
+    return '<h2 id="sheet-title">' + h(a.title || a.name) + '</h2><p class="note">' + h(a.intro || '') + '</p>' + warn +
+      '<div class="list">' + choices.map(function (o) {
+        return '<button type="button" class="row" data-a="pick" data-v="' + h(o.arg) + '"' + (o.on ? '' : ' disabled') + '><span class="rt"><span class="rn">' + h(o.name) + '</span>' +
+          '<span class="rd">' + h(o.on ? o.det : (o.why || o.det)) + '</span>' + (o.note ? '<span class="rd">' + h(o.note) + '</span>' : '') + '</span><span class="go" aria-hidden="true">›</span></button>';
+      }).join('') + '</div>' + closeBtn('Cancel');
+  }
+
+  function noticeSheet(n) {
+    if (n.type === 'era') {
+      return '<p class="pre">' + n.year + '</p><h2 id="sheet-title">' + h(n.title) + '</h2>' + sceneCanvas(n.era) + '<p>' + h(n.text) + '</p>' +
+        '<ul class="bul">' + (n.newTrades.length ? '<li>New trades open: ' + h(n.newTrades.join(', ')) + '.</li>' : '') +
+        '<li>Prices ' + (n.prices >= 0 ? 'rise' : 'fall') + ' by ' + Math.abs(n.prices) + '%, and wages shift with them.</li></ul>' +
+        '<button type="button" class="primary" data-a="notice">Continue</button>';
+    }
+    return '<h2 id="sheet-title">' + h(n.title) + '</h2>' + v9Picture(v9Kind(n.title+' '+n.text),n.pic) + '<div class="v9-story">' + h(n.text) + '</div><button type="button" class="primary" data-a="notice">Keep playing</button>';
+  }
+
+  function heirCard(e) {
+    var kindTxt = e.kind === 'kid' ? (e.sex === 'f' ? 'Your daughter' : 'Your son') : 'Grandchild, ' + h(e.parent) + '\'s ' + (e.sex === 'f' ? 'daughter' : 'son');
+    var pt = e.part, lines = [];
+    lines.push('Inherits <b>' + num(pt.gold) + ' gold</b> and the ' + h(H.houseOf(S).short));
+    lines.push('The lord\'s heriot takes ' + num(pt.heriot) + ' gold' + (pt.church ? ', the Church ' + num(pt.church) : '') + (pt.sibs > 0 ? ', siblings keep ' + num(pt.sibs) : ''));
+    if (pt.tutela) lines.push('Still ' + (pt.tutela === 1 ? 'a year' : pt.tutela + ' years') + ' short of adulthood: a guardian runs the house and costs ' + num(pt.tutor) + ' gold');
+    if (e.kind === 'kid' && e.spouse) lines.push('Brings spouse ' + h(e.spouse) + (e.kids ? ' and ' + e.kids + ' child' + (e.kids > 1 ? 'ren' : '') : ''));
+    if (e.studying) lines.push('Still at the Studium');
+    return '<div class="heir"><div class="person">' + portrait(e.person, { small: false, rank: S.rank }) + '<div class="pbody"><div><b>' + h(e.name) + '</b>, ' + e.age + '</div>' +
+      '<div class="small muted">' + kindTxt + '</div><div class="chips">' + traitChips(e.traits) + (e.apt ? '<span class="chip gold">Gift: ' + h(H.TRADES[e.apt].name) + '</span>' : '') + '</div>' +
+      '<div class="small muted">' + (e.knows.length ? 'Knows: ' + h(e.knows.join(', ')) : 'Knows no trade yet') + '</div></div></div>' +
+      '<ul class="small bul">' + lines.map(function (l) { return '<li>' + l + '</li>'; }).join('') + '</ul>' +
+      '<button type="button" class="primary" data-a="heir" data-v="' + e.id + '">Continue as ' + h(e.name) + '</button></div>';
+  }
+
+  function deathSheet() {
+    var anc = S.ancestors[S.ancestors.length - 1], heirs = H.listHeirs(S), era = H.eraOf(S);
+    return '<div class="succession-masthead"><div class="top-bar"><span>' + h(era.name) + '</span></div>' + v9Picture('death') +
+      '<div class="succession-paper">' + armsSVG(S.arms, S.rank) + '<div><p class="pre">' + anc.died + ' · Succession</p><h2 id="sheet-title">' + h(anc.name) + ' has died</h2>' +
+      '<p>Aged ' + anc.age + ', a ' + h(lc(H.TRADES[anc.trade].name)) + ' of ' + h(H.PLACES[anc.place].name) + '. They leave ' + num(anc.gold) + ' gold. Who takes over the house?</p>' +
+      '<p class="note">Will: ' + h(H.WILLS[S.will].name) + '.</p></div></div></div>' + '<div class="dyn-heirs">'+heirs.map(function(e){return dynHeir(e,true);}).join('')+'</div>';
+  }
+
+  function endSheet() {
+    return '<p class="pre">The end of the line</p><h2 id="sheet-title">House ' + h(S.house) + ' dies out</h2>' + legacyBody(true) +
+      '<button type="button" class="primary" data-a="newgame-start">Found a new house</button>';
+  }
+
+  function talentSheet() {
+    var q = H.talentPending(S);
+    return '<p class="pre">Level ' + q.lv + '</p><h2 id="sheet-title">A talent as a ' + h(lc(H.TRADES[q.trade].name)) + '</h2>' +
+      '<p>Years of practice have made you stand out. Choose what you are known for. The choice is yours alone and cannot be changed.</p>' +
+      '<div class="list">' + q.opts.map(function (o) {
+        return '<button type="button" class="row" data-a="talent" data-v="' + o.id + '"><span class="rt"><span class="rn">' + h(o.name) + '</span><span class="rd">' + h(o.text) + '</span></span><span class="go" aria-hidden="true">›</span></button>';
+      }).join('') + '</div>';
+  }
+
+  function legacyBody(final) {
+    var ach = H.achievements(S), done = ach.filter(function (a) { return a.done; }).length, place = H.myPlace(S), yrs = S.year - H.START_YEAR;
+    var out = '<div class="card"><dl class="kv"><dt>Years</dt><dd>' + yrs + ' (' + H.START_YEAR + '–' + S.year + ')</dd><dt>Generations</dt><dd>' + S.gen + '</dd>' +
+      '<dt>Prestige</dt><dd>' + num(S.prestige) + '</dd><dt>Standing</dt><dd>#' + place + ' of ' + (S.rivals.length + 1) + ' houses</dd>' +
+      (bestScore() ? '<dt>Best on this device</dt><dd>' + num(Math.max(bestScore(), S.prestige)) + '</dd>' : '') + '</dl>' +
+      '<p style="margin-top:8px"><b>' + h(H.verdict(S.prestige)) + '</b></p></div>' +
+      '<button type="button" class="ghost" data-a="book" style="margin-top:10px">Read the Book of the House</button>' +
+      '<button type="button" class="ghost" data-a="epilogue" style="margin-top:8px">Epilogue and share card</button>' +
+      (S.daily ? '<button type="button" class="ghost" data-a="dailycopy" style="margin-top:8px">Copy my daily result to share</button>' : '') +
+      '<p class="small muted" style="margin:8px 0 0">' + (S.daily ? 'Daily challenge ' + h(S.daily) + ' · ' : h(H.SCENARIOS[S.scenario || 'standard'].name) + ' · ') + h(H.ORIGINS[S.origin || 'serf'].name) + ' · ' + h(H.DIFF[S.diff || 'normal'].name) + ' difficulty. Achievements unlock founder perks for later houses on this device.</p>' +
+      '<h2 class="sh">Achievements (' + done + ' of ' + ach.length + ')</h2><ul class="ach">' + ach.map(function (a) {
+        return '<li class="' + (a.done ? 'done' : '') + '"><span class="mk" aria-hidden="true">' + (a.done ? '✓' : '·') + '</span><span><b>' + h(a.name) + '</b><span class="small muted"> ' + h(a.text) + '</span></span></li>'; }).join('') + '</ul>' +
+      '<h2 class="sh">The line of heirs</h2><ol class="tree">';
+    S.ancestors.forEach(function (a) {
+      out += '<li class="node">' + portrait({ name: a.name, gen: a.g, age: a.age, sex: a.sex, title: a.title }, { small: true, trade: a.trade, rank: a.rank }) +
+        '<div class="nb"><div><b>' + h(a.name) + '</b> <span class="muted small">gen ' + a.gen + '</span></div><div class="small muted">' + a.born + '–' + a.died + ' · ' + h(H.RANKS[a.rank].name) + ' ' + h(lc(H.TRADES[a.trade].name)) + ' · ' + h(H.PLACES[a.place].name) +
+        (a.council ? ' · ' + h(H.COUNCIL[a.council].name) : '') + '</div></div></li>';
+    });
+    if (!final) out += '<li class="node now">' + portrait(S.p, { small: true, trade: S.p.trade, rank: S.rank }) + '<div class="nb"><div><b>' + h(S.p.name) + '</b> <span class="muted small">gen ' + S.gen + ', now</span></div><div class="small muted">Born ' + (S.year - S.p.age) + ' · ' + h(H.RANKS[S.rank].name) + ' ' + h(lc(H.TRADES[S.p.trade].name)) + '</div></div></li>';
+    out += '</ol>';
+    return out;
+  }
+  function legacySheet() {
+    var m = sheet && sheet.msg ? '<p class="note k-good" role="status">' + h(sheet.msg) + '</p>' : '';
+    return '<h2 id="sheet-title">Legacy of House ' + h(S.house) + '</h2><div class="legacy-arms">' + armsSVG(S.arms, S.rank, true) + '</div>' + m + legacyBody(false) + closeBtn();
+  }
+
+  function saveSheet() {
+    var m = sheet.msg ? '<p class="note k-' + (sheet.bad ? 'bad' : 'good') + '" role="status">' + h(sheet.msg) + '</p>' : '';
+    return '<h2 id="sheet-title">Save and load</h2><p class="note">The game saves itself in this browser. To keep a copy, or to move to another device, copy the code or download the file.</p>' +
+      (S ? '<div class="field"><label for="sv-out">Your save code</label><textarea id="sv-out" class="ta" readonly rows="3">' + h(encodeSave()) + '</textarea></div>' +
+      '<div class="two"><button type="button" class="ghost" data-a="copysave">Copy code</button>' + (dl ? '<button type="button" class="ghost" data-a="dlsave">Download file</button>' : '<span></span>') + '</div><div class="sep"></div>' : '') +
+      '<div class="field"><label for="sv-in">Load a save</label><textarea id="sv-in" class="ta" rows="3" placeholder="Paste a save code here" spellcheck="false"></textarea></div>' +
+      '<div class="two"><label class="ghost filebtn" for="sv-file">Choose a file<input type="file" id="sv-file" accept=".json,.txt,text/plain,application/json" hidden></label><button type="button" class="primary small" data-a="importsave">Load</button></div>' + m +
+      '<p class="warn">Loading replaces the game you are playing now.</p>' + closeBtn();
+  }
+
+  function rulesSheet() {
+    return '<h2 id="sheet-title">How it works</h2><ul class="bul">' +
+      '<li>Each year you have two actions: work, learn, court, buy, travel. Then you pass the year. Events come along and ask you to decide.</li>' +
+      '<li>Gold keeps the household going. If it runs out you go hungry and lose health and prestige.</li>' +
+      '<li>Prestige is your score. It comes from rank, property, marriages, children, great deeds and the Church.</li>' +
+      '<li>When you die, pick an heir from your children or grandchildren. They keep the house, part of the gold, and what they learned from you. The lord takes a heriot first.</li>' +
+      '<li>Children inherit looks and traits from both parents. Teach them, send them to the abbey, army or Studium, or arrange their futures.</li>' +
+      '<li>Your will sets how the gold is split. Rank gates houses, trades, land and marriage. Three rival houses compete with you for standing.</li>' +
+      '<li>A noble can buy counties from the crown, earn titles from baron to duke, raise banners, keep a court and go to war with the neighbouring kingdoms. A duke with a strong army can claim the throne.</li>' +
+      '<li>Later ages open the sea and the banks: build ships and found colonies, borrow and deposit gold, sign treaties and alliances with other kingdoms, and put your grown children to work at court as general, diplomat or chaplain. Old chains of history reach you too, from crusades to the inquisitor.</li>' +
+      '<li>In towns you can join the guild of your trade, rise through its ranks, and stand for the town council. A village has no guild, only an elected reeve.</li>' +
+      '<li>At levels 3 and 5 in a trade you choose a talent that sets you apart.</li>' +
+      '<li>Each year has two seasons, one per action. Each generation sets three goals. Children receive proposals of marriage that you can accept or let lapse.</li>' +
+      '<li>Prices of goods rise and fall. Buy cheap goods, store them in a warehouse or carry them between towns, and sell when they are dear or wanted. Build a chapel, library, stable, granary or infirmary on your estate.</li>' +
+      '<li>You may scheme against rival houses, though careless plots make enemies. Choose your coat of arms, your starting age and your origin, or play the daily challenge with the same events as everyone else today.</li>' +
+      '<li>The Realm moves through seven ages from 1250 to 1800. Each changes prices, wages and the trades available.</li>' +
+      '<li>When a line ends, the legacy screen shows your achievements and the family tree. Use Menu, Save and load to keep a copy of your game.</li></ul>' + closeBtn();
+  }
+
+  function ancestorsSheet() {
+    return '<h2 id="sheet-title">The ancestors</h2><div class="list">' + S.ancestors.slice().reverse().map(function (a) {
+      return '<div class="card"><b>' + h(a.name) + '</b> <span class="muted small">gen ' + a.gen + '</span><div class="small muted">' + a.born + '–' + a.died + ' · aged ' + a.age + '<br>' +
+        h(H.RANKS[a.rank].name) + ', ' + h(lc(H.TRADES[a.trade].name)) + ' ' + a.lv + ', ' + h(H.HOUSES[a.house].short) + ' in ' + h(H.PLACES[a.place].name) + '</div></div>';
+    }).join('') + '</div>' + closeBtn();
+  }
+
+  function willSheet() {
+    return '<h2 id="sheet-title">Your will</h2><p class="note">It takes effect when you die.</p><div class="list">' + H.WILL_ORDER.map(function (w) {
+      return '<button type="button" class="row' + (S.will === w ? ' on-trade' : '') + '" data-a="setwill" data-v="' + w + '"><span class="rt"><span class="rn">' + h(H.WILLS[w].name) + (S.will === w ? ' ✓' : '') + '</span><span class="rd">' + h(H.WILLS[w].text) + '</span></span></button>';
+    }).join('') + '</div>' + closeBtn();
+  }
+
+  function bookText() { return H.bookTitle(S) + '\n\n' + H.book(S).join('\n\n'); }
+  function bookSheet() {
+    var m = sheet.msg ? '<p class="note k-good" role="status">' + h(sheet.msg) + '</p>' : '';
+    return '<h2 id="sheet-title">' + h(H.bookTitle(S)) + '</h2><div class="v9-book"><div class="v9-bookhead">The record of House '+h(S.house)+'</div>' + H.book(S).map(function (t) { return '<p>' + h(t) + '</p>'; }).join('') + '</div>' + m +
+      '<button type="button" class="ghost" data-a="bookcopy">Copy the book as text</button>' + closeBtn();
+  }
+  function copyPlain(t) {
+    var ok = function () { sheet = { type: 'legacy', msg: 'Copied. Paste it to a friend.' }; render(); };
+    var fb = function () {
+      var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-999px;top:0';
+      document.body.appendChild(ta); ta.select();
+      var good = false; try { good = document.execCommand('copy'); } catch (e) { good = false; }
+      document.body.removeChild(ta);
+      if (good) ok(); else { sheet = { type: 'legacy', msg: 'Could not copy: ' + t }; render(); }
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(ok, fb); return; } } catch (e) { /* fall through */ }
+    fb();
+  }
+
+  /* ---------- the epilogue and the share card ---------- */
+  var epiImg = null, epiBlob = null;
+  function wrapText(ctx, text, x, y, maxW, lh, maxLines) {
+    var words = String(text).split(' '), line = '', n = 0;
+    for (var i = 0; i < words.length; i++) {
+      var test = line ? line + ' ' + words[i] : words[i];
+      if (ctx.measureText(test).width > maxW && line) { if (maxLines && n + 1 >= maxLines) { ctx.fillText(line + '…', x, y); return y + lh; } ctx.fillText(line, x, y); y += lh; n++; line = words[i]; } else line = test;
+    }
+    if (line) { ctx.fillText(line, x, y); y += lh; }
+    return y;
+  }
+  function drawCard(img, cb) {
+    var E = H.epilogue(S), W = 1080, Ht = 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = Ht;
+    var c = cv.getContext('2d'), serif = 'Georgia, "Iowan Old Style", Palatino, "Times New Roman", serif', ink = '#2a2118', gold = '#a87a1f', red = '#8c2f26';
+    var g = c.createLinearGradient(0, 0, 0, Ht); g.addColorStop(0, '#efe5cb'); g.addColorStop(1, '#ddd0ae'); c.fillStyle = g; c.fillRect(0, 0, W, Ht);
+    c.strokeStyle = ink; c.lineWidth = 6; c.strokeRect(36, 36, W - 72, Ht - 72); c.lineWidth = 2; c.strokeRect(54, 54, W - 108, Ht - 108);
+    c.textAlign = 'center'; c.fillStyle = gold; c.font = 'bold 30px ' + serif; c.fillText('HEIRS OF ALDERMERE', W / 2, 120);
+    c.fillStyle = ink; c.font = 'bold 76px ' + serif; c.fillText('House ' + S.house, W / 2, 215);
+    c.fillStyle = red; c.font = 'italic 38px ' + serif; c.fillText(E.sub + ' · ' + S.gen + (S.gen === 1 ? ' generation' : ' generations'), W / 2, 272);
+    if (img) c.drawImage(img, W / 2 - 110, 305, 220, 319);
+    c.fillStyle = ink; c.font = 'italic 44px ' + serif; wrapText(c, E.verdict, W / 2, 690, 860, 54, 2);
+    var rows = E.stats.slice(0, 7), y0 = 785;
+    c.textAlign = 'left';
+    rows.forEach(function (r, i) {
+      var col = i % 2, row = Math.floor(i / 2), x = 130 + col * 450, y = y0 + row * 92;
+      c.fillStyle = '#66584a'; c.font = '26px ' + serif; c.fillText(r[0].toUpperCase(), x, y);
+      c.fillStyle = ink; c.font = 'bold 40px ' + serif; c.fillText(r[1], x, y + 46);
+    });
+    c.textAlign = 'center'; c.fillStyle = '#66584a'; c.font = 'italic 28px ' + serif;
+    c.fillText(S.p.name + ' holds the house now, as ' + (S.realm && S.realm.title ? lc(H.titleName(S)) : lc(H.RANKS[S.rank].name)) + '.', W / 2, 1185);
+    c.fillStyle = gold; c.font = 'bold 24px ' + serif; c.fillText('A MEDIEVAL LIFE IN MANY GENERATIONS', W / 2, 1245);
+    try { cv.toBlob(function (b) { epiBlob = b; cb(cv.toDataURL('image/png')); }, 'image/png'); } catch (e) { cb(null); }
+  }
+  function openEpilogue() {
+    sheet = { type: 'epilogue' }; epiImg = null; epiBlob = null; render();
+    var done = function (img) { drawCard(img, function (url) { epiImg = url; if (sheet && sheet.type === 'epilogue') render(); }); };
+    try {
+      var svg = armsSVG(S.arms, S.rank, true).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="319" '), im = new Image();
+      im.onload = function () { done(im); }; im.onerror = function () { done(null); };
+      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    } catch (e) { done(null); }
+  }
+  function epilogueSheet() {
+    var E = H.epilogue(S), m = sheet.msg ? '<p class="note k-good" role="status">' + h(sheet.msg) + '</p>' : '';
+    return '<h2 id="sheet-title">' + h(E.title) + '</h2>' +
+      (epiImg ? '<img class="epicard" src="' + epiImg + '" alt="Share card for House ' + h(S.house) + '">' : '<p class="small muted">Drawing the card…</p>') +
+      '<p class="small muted">Press and hold the card to save it, or use the buttons.</p>' + m +
+      '<div class="two"><button type="button" class="ghost" data-a="epishare">Share card</button><button type="button" class="ghost" data-a="epidl">Download card</button></div>' +
+      '<button type="button" class="ghost" data-a="epicopy" style="margin-top:8px">Copy the epilogue as text</button>' +
+      '<div class="book" style="margin-top:12px">' + E.paras.map(function (t) { return '<p>' + h(t) + '</p>'; }).join('') + '</div>' + closeBtn();
+  }
+  function epiMsg(t) { sheet = { type: 'epilogue', msg: t }; render(); }
+  function copyEpilogue() {
+    var t = H.epilogue(S).text, ok = function () { epiMsg('Copied. Paste it to a friend.'); };
+    var fb = function () {
+      var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-999px;top:0';
+      document.body.appendChild(ta); ta.select();
+      var good = false; try { good = document.execCommand('copy'); } catch (e) { good = false; }
+      document.body.removeChild(ta);
+      if (good) ok(); else epiMsg('Could not copy automatically. Select the text below by hand.');
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(ok, fb); return; } } catch (e) { /* fall through */ }
+    fb();
+  }
+  function shareCard() {
+    var E = H.epilogue(S), txt = 'House ' + S.house + ', ' + E.sub + ': ' + S.gen + ' generations, ' + S.prestige + ' prestige. ' + E.verdict + '.';
+    try {
+      if (epiBlob && navigator.canShare && window.File) {
+        var f = new File([epiBlob], 'house-' + S.house + '.png', { type: 'image/png' });
+        if (navigator.canShare({ files: [f] })) { navigator.share({ files: [f], title: E.title, text: txt }).then(function () {}, function () {}); return; }
+      }
+      if (navigator.share) { navigator.share({ title: E.title, text: txt }).then(function () {}, function () {}); return; }
+    } catch (e) { /* fall through */ }
+    epiMsg('Sharing is not available here. Press and hold the card to save it, or copy the text.');
+  }
+  function downloadCard() {
+    if (!epiBlob) { epiMsg('The card is not ready yet.'); return; }
+    try {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(epiBlob); a.download = 'house-' + S.house + '.png';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      epiMsg('Download started. If nothing happened, press and hold the card to save it.');
+    } catch (e) { epiMsg('Download is not available here. Press and hold the card to save it.'); }
+  }
+  function copyBook() {
+    var t = bookText(), ok = function () { sheet = { type: 'book', msg: 'Copied. Paste it into any note or document.' }; render(); };
+    var fb = function () {
+      var ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-999px;top:0';
+      document.body.appendChild(ta); ta.select();
+      var good = false; try { good = document.execCommand('copy'); } catch (e) { good = false; }
+      document.body.removeChild(ta);
+      if (good) ok(); else { sheet = { type: 'book', msg: 'Could not copy automatically. Select the text above by hand.' }; render(); }
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(ok, fb); return; } } catch (e) { /* fall through */ }
+    fb();
+  }
+  function goalsSheet() {
+    var gl = H.goalList(S);
+    return '<h2 id="sheet-title">Goals for ' + h(S.p.name) + '</h2><p class="note">Each generation sets three goals. Reaching one earns prestige at once.</p><ul class="goals">' + gl.map(function (g) {
+      return '<li class="' + (g.done ? 'done' : '') + '"><span class="mk" aria-hidden="true">' + (g.done ? '✓' : '·') + '</span><span>' + h(g.text) + '<span class="small muted"> +' + g.reward + ' prestige' + (g.done ? ', done' : '') + '</span></span></li>'; }).join('') + '</ul>' + closeBtn();
+  }
+  function armsSheet() {
+    return '<h2 id="sheet-title">Coat of arms of House ' + h(S.house) + '</h2><p class="note">It grows grander with your rank: a border for burghers, a helm for gentry, a crown for nobles.</p>' + armsPicker(S.arms) + closeBtn();
+  }
+  function dailyText() { return 'Heirs of the World, daily challenge ' + S.daily + ': House ' + S.house + ' reached ' + num(S.prestige) + ' prestige in ' + S.gen + ' generations (' + S.year + '). ' + H.verdict(S.prestige) + '.'; }
+  function menuSheet() {
+    return '<h2 id="sheet-title">Menu</h2><p class="v10-sheetnote">Manage your campaign, review your dynasty and adjust how the journey is presented.</p>' +
+      '<div class="v10-menu">' +
+      '<section class="v10-menu-section"><h3 class="v10-menu-heading">Campaign</h3><div class="v10-menu-list">' +
+      '<button type="button" class="row" data-a="goals"><span class="rt"><span class="rn">Goals</span><span class="rd">Three aims for this generation</span></span><span class="go">›</span></button>' +
+      '<button type="button" class="row" data-a="v9toggle"><span class="rt"><span class="rn">Annual reviews: '+(S.v9SkipReview?'off':'on')+'</span><span class="rd">Show the review after each year; latest remains in the chronicle</span></span><span class="go">›</span></button>' +
+      '<button type="button" class="row" data-a="hints"><span class="rt"><span class="rn">Hints: ' + (S.hints ? 'on' : 'off') + '</span><span class="rd">Short tips for what to do next</span></span><span class="go">›</span></button>' +
+      '<button type="button" class="row" data-a="rules"><span class="rt"><span class="rn">How it works</span><span class="rd">Core rules, economy and succession</span></span><span class="go">›</span></button>' +
+      '</div></section>' +
+      '<section class="v10-menu-section"><h3 class="v10-menu-heading">Dynasty</h3><div class="v10-menu-list">' +
+      '<button type="button" class="row" data-a="legacy"><span class="rt"><span class="rn">Legacy and family tree</span><span class="rd">Achievements and the line of heirs <span class="v10-badge">House</span></span></span><span class="go">›</span></button>' +
+      '<button type="button" class="row" data-a="portraitgallery"><span class="rt"><span class="rn">Portrait gallery</span><span class="rd">18 faces, regalia and accessories</span></span><span class="go">›</span></button>' +
+      '<button type="button" class="row" data-a="armsheet"><span class="rt"><span class="rn">Coat of arms</span><span class="rd">Change your colours and symbol</span></span><span class="go">›</span></button>' +
+      '<button type="button" class="row" data-a="book"><span class="rt"><span class="rn">Book of the House</span><span class="rd">The story of your family so far</span></span><span class="go">›</span></button>' +
+      '<button type="button" class="row" data-a="epilogue"><span class="rt"><span class="rn">Epilogue and share card</span><span class="rd">A card and a story of your house to share</span></span><span class="go">›</span></button>' +
+      '</div></section>' +
+      '<section class="v10-menu-section"><h3 class="v10-menu-heading">Save & reset</h3><div class="v10-menu-list">' +
+      '<button type="button" class="row" data-a="savesheet"><span class="rt"><span class="rn">Save and load</span><span class="rd">Export or import a save code</span></span><span class="go">›</span></button>' +
+      '<button type="button" class="row" data-a="newgame"><span class="rt"><span class="rn">Start a new house</span><span class="rd">Erases the current game</span></span><span class="go">›</span></button>' +
+      '</div></section>' +
+      '</div>' + closeBtn();
+  }
+
+  function newGameSheet() {
+    return '<h2 id="sheet-title">Start over?</h2><p>House ' + h(S.house) + ' and all its history will be erased. This cannot be undone.</p>' +
+      '<button type="button" class="primary" data-a="newgame-start">Erase and begin again</button>' + closeBtn('Keep playing');
+  }
+
+  /* ---------- drawing ---------- */
+
+  function render() {
+    H.geo.activate(S && S.geography);
+    var eraId = S ? H.eraOf(S).id : 'landed';
+    app.className = 'app';
+    if (!S) { app.innerHTML = startHTML(); }
+    else {
+      v5Actions = H.listActions(S);
+      var body = tab === 'life' ? lifeHTML() : v5Other();
+      var loc=H.geo.current(S), birth=H.geo.birthplace(S.geography);
+      var geoNote=loc&&birth?'<div class="pad small muted" style="padding-top:6px;padding-bottom:6px">'+h(H.geo.countryName(S.geography)+' · '+loc.name+' · Born in '+birth.name)+'<br>Real geography pilot · classic political simulation</div>':'';
+      app.innerHTML = topHTML() + geoNote + v5HUD() + body + v5Year() + tabsHTML();
+      app.setAttribute('data-tab',tab);
+    }
+    drawSheet();
+    if (Art) Art.paintAll(document);
+    document.documentElement.setAttribute('data-era', eraId);
+  }
+
+  function drawSheet() {
+    var sh = S ? sheetHTML() : (sheet && sheet.type === 'rules' ? { forced: false, html: rulesSheet() } : sheet && sheet.type === 'save' ? { forced: false, html: saveSheet() } : null);
+    if (!sh || !sh.html) {
+      if (!veil.hidden) { veil.hidden = true; document.documentElement.classList.remove('locked'); if (lastFocus && document.contains(lastFocus)) { try { lastFocus.focus(); } catch (e) { /* gone */ } } }
+      return;
+    }
+    var wasHidden = veil.hidden;
+    if (wasHidden) lastFocus = document.activeElement;
+    sheetEl.innerHTML = sh.html;
+    sheetEl.setAttribute('data-forced', sh.forced ? '1' : '');
+    veil.hidden = false;
+    document.documentElement.classList.add('locked');
+    if (wasHidden || sh.forced) sheetEl.scrollTop = 0;
+    if (Art) Art.paintAll(sheetEl);
+    if (wasHidden || sh.forced) sheetEl.focus();
+  }
+
+  function pass() {
+    if(!S||S.phase!=='year'||S.v9Unread)return;
+    mark = S.n; v9Start();
+    if (H.passYear(S)) { v9Finish(); save(); render(); window.scrollTo(0, 0); } else delete S.v9Pending;
+  }
+
+  /* ---------- taps ---------- */
+
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-a]');
+    if (!b || b.disabled) return;
+    var a = b.getAttribute('data-a'), v = b.getAttribute('data-v');
+    if (a === 'tab') { tab = v; render(); window.scrollTo(0, 0); return; }
+    if (a === 'year') { pass(); return; }
+    if(a==='v9toggle'){S.v9SkipReview=!S.v9SkipReview;S.v9Unread=false;save();sheet={type:'menu'};render();return;}
+    if(a==='v9dismiss'){S.v9Unread=false;sheet=null;save();render();return;}
+    if(a==='v9last'){sheet={type:'v9last'};render();return;}
+    if(a==='v9filter'){v9Filter=['all','major','family'].indexOf(v)>=0?v:'all';render();return;}
+    if (a === 'goals') { sheet = { type: 'goals' }; render(); return; }
+    if (a === 'armsheet') { sheet = { type: 'armsheet' }; render(); return; }
+    if (a === 'arm') { var kv = v.split(':'), tgt = S ? S.arms : sug.arms, y0 = window.scrollY; tgt[kv[0]] = kv[1]; if (S) save(); render(); window.scrollTo(0, y0); return; }
+    if (a === 'dailycopy') { copyPlain(dailyText()); return; }
+    if (a === 'tip') { H.seenTip(S, v); save(); render(); return; }
+    if (a === 'hints') { S.hints = !S.hints; save(); sheet = { type: 'menu' }; render(); return; }
+    if (a === 'dynprofile') { sheet={type:'dynprofile',id:v};render();return; }
+    if(a==='v83filter'){v83Filter=['all','m','f'].indexOf(v)>=0?v:'all';render();sheetEl.scrollTop=0;return;}
+    if(a==='v84age'){v84AgeFilter=['all','0','1','2','3','4','5'].indexOf(v)>=0?v:'all';render();sheetEl.scrollTop=0;return;}
+    if(a==='portraitgallery'){v83Filter='all';v84AgeFilter='all';sheet={type:'portraitgallery'};render();sheetEl.scrollTop=0;return;}
+    if (a === 'k7confirm') {var q=v.split('|');sheet={type:'k7confirm',id:q[0],arg:q[1]};render();return;}
+    if (a === 'dynmatch') {var q=v.split('|');sheet={type:'dynconfirm',id:q[0],arg:q[1]};render();return;}
+    if (a === 'dynfilter') {var q=v.split('|');sheet={type:'choice',id:q[0],member:q[1]};render();return;}
+    if (a === 'v5pane') { v5Pane[tab]=v; render(); return; }
+    if (a === 'v5lock') { v5Locked[v]=!v5Locked[v]; render(); return; }
+    if (a === 'grp') { grp = v; render(); return; }
+    if (a === 'locked') { showLocked = !showLocked; render(); return; }
+    if (a === 'trade') { if (H.setTrade(S, v)) { save(); render(); } return; }
+    if (a === 'act') {
+      var act = H.listActions(S).filter(function (x) { return x.id === v; })[0];
+      if (!act || !act.on) return;
+      if (act.choice) { sheet = { type: 'choice', id: v }; render(); return; }
+      mark = S.n;
+      if (H.act(S, v)) { save(); render(); }
+      return;
+    }
+    if (a === 'pick') {
+      var id = sheet && sheet.id;
+      mark = S.n;
+      if (H.act(S, id, v)) { sheet = null; save(); render(); }
+      return;
+    }
+    if (a === 'event') { mark = Math.min(mark, S.n); if (H.chooseEvent(S, Number(v))) { v9Finish(); save(); render(); window.scrollTo(0, 0); } return; }
+    if (a === 'heir') { mark = S.n; if (H.succeed(S, Number(v))) { sheet = null; tab = 'life'; save(); render(); window.scrollTo(0, 0); } return; }
+    if (a === 'notice') { S.notices.shift(); save(); render(); return; }
+    if (a === 'close') { sheet = null; render(); return; }
+    if (a === 'talent') { if (H.pickTalent(S, v)) { save(); render(); } return; }
+    if (a === 'town') { sheet = { type: 'town', id: v }; render(); return; }
+    if (a === 'prov') { sheet = { type: 'prov', id: v }; render(); return; }
+    if (a === 'townact') {
+      var ci = v.indexOf(':'), tp = [v.slice(0, ci), v.slice(ci + 1)]; mark = S.n;
+      if (H.act(S, tp[0], tp[1])) { sheet = null; tab = 'life'; save(); render(); window.scrollTo(0, 0); }
+      return;
+    }
+    if (a === 'book') { sheet = { type: 'book' }; render(); return; }
+    if (a === 'bookcopy') { copyBook(); return; }
+    if (a === 'epilogue') { openEpilogue(); return; }
+    if (a === 'epicopy') { copyEpilogue(); return; }
+    if (a === 'epishare') { shareCard(); return; }
+    if (a === 'epidl') { downloadCard(); return; }
+    if (a === 'legacy') { sheet = { type: 'legacy' }; render(); return; }
+    if (a === 'savesheet' || a === 'loadsheet') { sheet = { type: 'save' }; render(); return; }
+    if (a === 'copysave') { copyText(encodeSave()); return; }
+    if (a === 'dlsave') { downloadSave(); return; }
+    if (a === 'importsave') { importSave(); return; }
+    if (a === 'menu') { sheet = { type: 'menu' }; render(); return; }
+    if (a === 'rules') { sheet = { type: 'rules' }; render(); return; }
+    if (a === 'ancestors') { sheet = { type: 'ancestors' }; render(); return; }
+    if (a === 'will') { sheet = { type: 'will' }; render(); return; }
+    if (a === 'setwill') { H.setWill(S, v); save(); sheet = null; render(); return; }
+    if (a === 'newgame') { sheet = { type: 'newgame' }; render(); return; }
+    if (a === 'newgame-start') { wipe(); geoCountry='PT';geoBirth='pt-sacavem'; S = null; sheet = null; tab = 'life'; v5Pane={family:'household',estate:'residence',realm:'map',chron:'history'};v5Locked={}; sug = H.suggestion(); nameTouched = false; render(); window.scrollTo(0, 0); return; }
+    if (a === 'reroll') { sug = H.suggestion(sug.sex); sug.house = document.getElementById('in-house') ? document.getElementById('in-house').value : sug.house; nameTouched = false; render(); return; }
+  });
+
+  function say(msg, bad) { sheet = { type: 'save', msg: msg, bad: !!bad }; render(); }
+  function copyText(t) {
+    var done = function () { say('Copied. Paste it somewhere safe.'); };
+    var fallback = function () {
+      var ta = document.getElementById('sv-out');
+      try { ta.focus(); ta.select(); if (document.execCommand('copy')) { done(); return; } } catch (e) { /* fall through */ }
+      say('Could not copy automatically. Select the code above and copy it by hand.', true);
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(done, fallback); return; } } catch (e) { /* fall through */ }
+    fallback();
+  }
+  /* Inside the artifact viewer a file is offered through the downloads capability; as a plain page it is a normal download. */
+  var dl = null;
+  if (window.claude && window.claude.use) {
+    try { Promise.resolve(window.claude.use('downloads')).then(function (d) { dl = d || null; }, function () { dl = null; }); } catch (e) { dl = null; }
+  } else dl = 'plain';
+  function downloadSave() {
+    var name = 'heirs-of-aldermere-' + S.year + '.txt', data = encodeSave();
+    if (dl && dl !== 'plain') {
+      dl.save({ filename: name, data: data }).then(function () { say('Save file offered. Check your downloads.'); },
+        function (e) { say(e && e.code === 'declined' ? 'Download cancelled.' : 'Download is not available here. Use Copy code instead.', true); });
+      return;
+    }
+    try {
+      var blob = new Blob([data], { type: 'text/plain' }), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      say('Download started. If nothing happened, use Copy code instead.');
+    } catch (e) { say('Download is not available here. Use Copy code instead.', true); }
+  }
+  function importSave() {
+    var o = decodeSave((document.getElementById('sv-in') || {}).value);
+    if (!o) { say('That does not look like a valid save code.', true); return; }
+    S = o; v83PinRoster(!S.visualRoster); mark = S.n; tab = 'life'; sheet = null; save(); render(); window.scrollTo(0, 0);
+  }
+  document.addEventListener('change', function (ev) {
+    if (ev.target.id !== 'sv-file' || !ev.target.files || !ev.target.files[0]) return;
+    var fr = new FileReader();
+    fr.onload = function () { var t = document.getElementById('sv-in'); if (t) t.value = String(fr.result || ''); };
+    fr.readAsText(ev.target.files[0]);
+  });
+
+  document.addEventListener('submit', function (ev) {
+    if (ev.target.id !== 'f-start') return;
+    ev.preventDefault();
+    var name = document.getElementById('in-name').value.trim() || sug.name;
+    var house = document.getElementById('in-house').value.trim() || sug.house;
+    var sx = document.querySelector('input[name="sex"]:checked');
+    var og = document.querySelector('input[name="origin"]:checked'), df = document.querySelector('input[name="diff"]:checked');
+    var pk = [].slice.call(document.querySelectorAll('input[name="perk"]:checked')).map(function (x) { return x.value; });
+    var md = document.querySelector('input[name="mode"]:checked'), sc = document.querySelector('input[name="scn"]:checked'), daily = md && md.value === 'daily';
+    var opts = { name: name, house: house, sex: sx ? sx.value : sug.sex, arms: sug.arms, hints: true };
+    if (daily) { opts.daily = today(); opts.seed = H.hash('heirs-' + today()); H.setRng(H.seeded(opts.seed)); }
+    else { opts.origin = og ? og.value : 'serf'; opts.diff = df ? df.value : 'normal'; opts.scenario = sc ? sc.value : 'standard'; opts.perks = pk.slice(0, H.perkSlots(metaLoad().done.length)); }
+    if(!daily && geoCountry!=='legacy'){opts.geography=H.geo.create(geoCountry,geoBirth);if(!opts.geography){window.alert('Choose a matching birthplace first.');return;}}
+    S = H.newGame(opts);
+    mark = S.n - 1; tab = 'life';
+    save(); render(); window.scrollTo(0, 0);
+  });
+  document.addEventListener('input', function (ev) {
+    if(ev.target.id==='geo-query'){var ps=H.geo.search(geoCountry,ev.target.value), sel=document.getElementById('geo-birth');geoBirth=ps.some(function(p){return p.id===geoBirth;})&&ps.slice(0,150).some(function(p){return p.id===geoBirth;})?geoBirth:(ps[0]?ps[0].id:'');sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);return;}
+    if (ev.target.id === 'in-name') { nameTouched = true; sug.name = ev.target.value; }
+    if (ev.target.id === 'in-house') sug.house = ev.target.value;
+  });
+  document.addEventListener('change', function (ev) {
+    var n = ev.target.name;
+    if(n==='geo-country'){geoCountry=ev.target.value;var ps=H.geo.list(geoCountry);geoBirth=ps.length?ps[0].id:'';var sel=document.getElementById('geo-birth');document.getElementById('geo-query').value='';sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);return;}
+    if(n==='geo-birth'){geoBirth=ev.target.value;return;}
+    if (n === 'origin' || n === 'diff') { sug[n] = ev.target.value; return; }
+    if (n === 'scn') { sug.scenario = ev.target.value; return; }
+    if (n === 'mode') { sug.mode = ev.target.value; var fm = document.getElementById('f-start'); if (fm) fm.classList.toggle('daily', sug.mode === 'daily'); return; }
+    if (n === 'perk') {
+      var slots = H.perkSlots(metaLoad().done.length), on = [].slice.call(document.querySelectorAll('input[name="perk"]:checked'));
+      if (on.length > slots) ev.target.checked = false;
+      sug.perks = [].slice.call(document.querySelectorAll('input[name="perk"]:checked')).map(function (x) { return x.value; });
+      return;
+    }
+    if (n !== 'sex') return;
+    sug.sex = ev.target.value;
+    if (!nameTouched) { sug.name = H.suggestion(sug.sex).name; document.getElementById('in-name').value = sug.name; }
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    var tg = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-a');
+    if ((tg==='town'||tg==='prov') && ev.target.tagName.toLowerCase()==='g' && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); sheet = { type: tg, id: ev.target.getAttribute('data-v') }; render(); return; }
+    if (veil.hidden) return;
+    if (ev.key === 'Escape' && !sheetEl.getAttribute('data-forced')) {
+      var n = S && S.notices.length;
+      if (n) { S.notices.shift(); save(); } else sheet = null;
+      render(); return;
+    }
+    if (ev.key !== 'Tab') return;
+    var bs = sheetEl.querySelectorAll('button:not(:disabled)');
+    if (!bs.length) { ev.preventDefault(); return; }
+    var first = bs[0], last = bs[bs.length - 1];
+    if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    else if (!sheetEl.contains(document.activeElement)) { ev.preventDefault(); first.focus(); }
+  });
+  veil.addEventListener('click', function (ev) {
+    if (ev.target !== veil || sheetEl.getAttribute('data-forced')) return;
+    if (S && S.notices.length) return;
+    sheet = null; render();
+  });
+
+  /* ---------- start up ---------- */
+  function boot(data) {
+    S = data && data.S && H.valid(data.S) ? data.S : load();
+    if (S) { H.geo.activate(S.geography); v9Finish(); v83PinRoster(!S.visualRoster); mark = S.n; if (S.seed) H.setRng(H.seeded(S.seed + S.n * 7919)); }
+    render();
+  }
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(function () { return { S: S }; });
+  if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+})();
