@@ -269,6 +269,10 @@
     { id: 'gentry',  name: 'Gentry',   upkeep: 8,  pres: 1, text: 'A knight or squire. May hold manor estates and a great hall.' },
     { id: 'noble',   name: 'Noble',    upkeep: 20, pres: 2, text: 'A lord of the realm. May hold a fortified keep and marry into any house.' }
   ];
+  H.modernSociety=function(s){return !!(s&&s.geography&&s.year>=1800&&H.geo&&H.geo.normalize(s.geography));};
+  H.rankAt=function(s,i){var r=H.RANKS[i];if(!r||!H.modernSociety(s))return r;
+    var labels=['Dependent household','Citizen','Established citizen','Community leader','National elite'],descs=['Limited means and opportunities.','Free to work, relocate and own property.','Established reputation and commercial opportunities.','Influential household with expanded opportunities.','Nationally prominent household; political office remains separate.'];
+    return Object.assign({},r,{name:labels[i],text:descs[i]});};
   /* To reach rank i: */
   H.PROMOTE = [
     null,
@@ -504,7 +508,7 @@
   }
   function season(s) { return H.SEASONS[seasonIdx(s)]; }
   function dist(a, b) { var A = PLACES[a], B = PLACES[b]; return Math.round(Math.sqrt(Math.pow(A.x - B.x, 2) + Math.pow(A.y - B.y, 2))); }
-  function moveCost(s, to) { var v=H.vehicleOf(s);return esc(s, Math.round(H.MOVE_COST * (0.5 + dist(s.place, to) / 90)*(1-(v?v.discount:0)))); }
+  function moveCost(s, to) { var v=H.vehicleOf(s),d=H.geo&&H.geo.normalize(s.geography)?Math.min(8,H.geo.distance(s.geography,s.place,to)/(s.year>=1900?500:160)):dist(s.place,to)/90;return esc(s, Math.max(1,Math.round(H.MOVE_COST * (0.5 + d)*(1-(v?v.discount:0))))); }
   function housePrice(s, nh) { return esc(s, nh.price * (perk(s, 'keep') ? 0.9 : 1)); }
   function workMult(s, t) { return season(s).mult[t] || 1; }
   function income(s, t, person) {
@@ -577,7 +581,7 @@
   }
   function upkeep(s) {
     var h = houseOf(s);
-    var base = 6 + (s.spouse ? 2 : 0) + minorKids(s) * 3 + h.rent + h.upkeep + RANKS[s.rank].upkeep + (s.guild ? H.GUILD_RANKS[s.guild.lvl].dues : 0);
+    var base = 6 + (s.spouse ? 2 : 0) + minorKids(s) * 3 + h.rent + h.upkeep + (H.modernSociety(s)?Math.floor(RANKS[s.rank].upkeep*.6):RANKS[s.rank].upkeep) + (s.guild ? H.GUILD_RANKS[s.guild.lvl].dues : 0);
     var vehicle=H.vehicleOf(s);if(vehicle)base+=vehicle.maintenance;
     H.STAFF_ORDER.forEach(function (id) { if (s.staff && s.staff[id]) base += H.STAFF[id].wage; });
     H.BUILDING_ORDER.forEach(function (id) { if (s.builds && s.builds[id]) base += 2; });
@@ -617,13 +621,13 @@
   function promotion(s) {
     var next = s.rank + 1;
     if (next >= RANKS.length) return null;
-    var P = H.PROMOTE[next], cost = P.cost;
+    var P = H.PROMOTE[next], cost = P.cost,modern=H.modernSociety(s);
     if (s.p.trade === 'scribe' && (s.p.lv.scribe || 0) >= 1) cost = Math.round(cost * 0.85);
     var needs = [];
-    if (s.houseLvl < P.house) needs.push('a ' + lc(HOUSES[P.house].short) + ' or better');
+    if (s.houseLvl < P.house) needs.push('a ' + lc(H.houseAt(s,P.house).short) + ' or better');
     if (s.prestige < P.pres) needs.push(P.pres + ' prestige');
-    if (P.estate && !s.props.estate) needs.push('a manor estate');
-    return { next: next, cost: esc(s, cost), gain: P.gain, verb: P.verb, done: P.done, needs: needs };
+    if (P.estate && !(s.props.estate||modern&&H.PROPS.some(function(x){return x.from>=1800&&(s.props[x.id]||0)>0;}))) needs.push(modern?'an income-producing business or estate':'a manor estate');
+    return { next: next, cost: esc(s, cost), gain: P.gain, verb: modern?['','Establish independence','Build your reputation','Become a community leader','Join the national elite'][next]:P.verb, done: modern?['','established personal independence','built a public reputation','became a community leader','joined the national elite'][next]:P.done, needs: needs };
   }
 
   function makeSuitors(s) {
@@ -1409,6 +1413,7 @@
     if(H.politics)H.politics.advance(s);
     if(H.globalPower)H.globalPower.advance(s);
     if(H.technology)H.technology.advance(s);
+    if(H.modernSociety(s)&&s.rank===0){s.rank=1;log(s,'Your household is now recognized as free citizens.','milestone');}
     var i = eraIdx(s.year);
     if (i !== s.eraIdx) {
       var from = ERAS[s.eraIdx], to = ERAS[i];
@@ -5160,6 +5165,16 @@
       if(era>0){R(c,'#a75244',16,23,11,3);R(c,'#c7dce0',19,21,6,2);R(c,'#30353a',18,26,2,1);R(c,'#30353a',24,26,2,1);}
     };
   });
+  SKY.automation=['#7999b0','#d3e4e6'];SKY.spaceage=['#243953','#7892b5'];
+  ['automation','spaceage'].forEach(function(id,i){SCENE[id]=function(c){
+    hills(c,i?'#53677c':'#719b93',20,3,7);
+    for(var k=0;k<8;k++){var x=2+k*12,w=9,ht=7+(k*7%11)+i*2,y=24-ht;R(c,i?'#60738f':'#a3bcc0',x,y,w,ht);R(c,'#374f66',x+w-2,y,2,ht);
+    for(var yy=y+2;yy<23;yy+=3)for(var xx=x+1;xx<x+w-2;xx+=3)R(c,'#c7e9ed',xx,yy,1,1);
+    if(k%2===0){R(c,'#344e6a',x,y-1,w,1);R(c,'#86c7d4',x+2,y-2,w-4,1);}}
+    R(c,'#4e646e',0,24,96,4);for(var k=0;k<96;k+=12)R(c,'#bddecb',k,26,6,1);
+    R(c,'#bfd0dd',14,8,7,2);R(c,'#e5e3b2',15,10,5,1);R(c,'#bfd0dd',65,5,9,2);
+    if(i){R(c,'#dae4e9',82,2,2,12);R(c,'#b4dce6',81,6,4,6);R(c,'#eabf8d',82,14,2,3);}
+  };});
   function sceneProc(canvas, eraId) {
     var c = setup(canvas, 96, 28);
     var key = SCENE[eraId] ? eraId : (eraId==='automation'||eraId==='spaceage')?'global': (eraId === 'industrial' || eraId === 'modern' || eraId === 'postwar' || eraId === 'global') ? 'reason' : 'landed';
