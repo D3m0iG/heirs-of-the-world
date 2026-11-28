@@ -759,3 +759,26 @@ body{background:radial-gradient(circle at top,#1d3227 0,#0e1c16 60%,#09120f 100%
 .scn-grid label b{font-size:var(--fs-76);line-height:1.15;font-weight:600}
 .scn-grid label span{display:none}
 .scn-desc{margin:var(--sp-3) 0 0;min-height:3.2em}
+
+/* ===== Beta 0.4.3 — tablet and desktop: a wider single column with the decisions in view ===== */
+@media (min-width:768px){
+  .app{max-width:46rem}
+  .cta-in{max-width:calc(46rem - 30px)}
+  .tabs-in{max-width:46rem}
+  .v5-actiongrid,.k7-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* Wide but short windows (laptops): flatter tiles so the first row of decisions clears the fixed bars. */
+@media (min-width:768px) and (max-height:820px){
+  .v5-art{height:44px}
+  .v5-actiongrid button.row.v5-action{min-height:112px}
+}
+@media (min-width:768px){
+  .top>.scene{max-height:120px;object-fit:cover}
+}
+@media (min-width:768px) and (max-height:780px){
+  .v5-art{display:none}
+  .v5-actiongrid button.row.v5-action{min-height:0}
+}
+@media (min-width:768px){
+  .k7-art{max-height:240px;object-fit:cover}
+}
