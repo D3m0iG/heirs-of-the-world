@@ -15,3 +15,6 @@
 
 /* Transport art is panoramic: preserve both wheels and full vehicle silhouette. */
 .k7-card .hotw-painted.hotw-vehicle{width:100%;height:auto;aspect-ratio:3/1;object-fit:contain;background:#151e19}
+
+/* Settlement detail uses the original painted composition, without stretching. */
+.hotw-locality-detail{display:block;width:100%;height:auto;max-height:360px;object-fit:contain;border-radius:10px;background:#151e19;margin:8px 0}
