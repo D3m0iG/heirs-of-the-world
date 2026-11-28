@@ -14,6 +14,26 @@
   var nameTouched = false;
   var geoCountry = 'PT', geoBirth = 'pt-sacavem';
   function geoOptions(list){return list.slice(0,150).map(function(p){return '<option value="'+h(p.id)+'"'+(p.id===geoBirth?' selected':'')+'>'+h(p.name+' · '+p.region)+'</option>';}).join('');}
+  var startCareer='laborer';
+  function careerOptions(){
+    var p=H.geo.resolve(geoCountry,geoBirth),list=H.startCareers(sug.scenario,p?p.slot:(H.ORIGINS[sug.origin]||H.ORIGINS.serf).place);
+    if(list.indexOf(startCareer)<0)startCareer='laborer';
+    return list.map(function(id){var t=H.TRADES[id];return '<option value="'+h(id)+'"'+(id===startCareer?' selected':'')+'>'+h(t.name+' · available from '+t.from)+'</option>';}).join('');
+  }
+  function careerFields(){
+    var options=careerOptions();
+    return '<fieldset id="career-fields" class="field free-only"'+(!options?' hidden':'')+'><legend>Starting career</legend><label for="start-career">Your initial qualification</label><select name="career" id="start-career">'+options+'</select><p class="note">Start at skill level 1 in your chosen profession. Further education costs gold and actions.</p></fieldset>';
+  }
+  function originInfo(id){
+    var O=H.ORIGINS[id],modern=(H.SCENARIOS[sug.scenario]||H.SCENARIOS.standard).year>=1800;
+    var names={serf:['Working-class family','Modest savings and freedom to work.'],craftsman:['Skilled family','Additional savings and a family trade.'],gentleman:['Educated family','More savings and social standing.']};
+    return modern&&names[id]?names[id]:[O.name,O.text.replace(/Hollowford|Stonebridge/g,'your starting settlement')];
+  }
+  function refreshCareers(){
+    var el=document.getElementById('career-fields'),sel=document.getElementById('start-career');if(!el||!sel)return;
+    var options=careerOptions();el.hidden=!options;sel.innerHTML=options;sel.disabled=!options;
+    H.ORIGIN_ORDER.forEach(function(id){var label=document.querySelector('label[for="or-'+id+'"]');if(!label)return;var pair=originInfo(id);label.querySelector('b').textContent=pair[0];label.querySelector('span').textContent=pair[1];});
+  }
   function dynastyPreview(){
     var p=H.geo.resolve(geoCountry,geoBirth),sc=H.SCENARIOS[sug.scenario]||H.SCENARIOS.standard;
     return 'House '+(sug.house||'—')+' · '+(sug.mode==='daily'?'Daily challenge · 1250':(p?p.name+' · '+H.geo.countryName(H.geo.create(geoCountry,geoBirth)):geoCountry==='legacy'?'Aldermere':'Choose a birthplace')+' · '+sc.year);
@@ -288,15 +308,16 @@ function portrait(p,o){
           '<fieldset class="field free-only"><legend>Age to begin</legend><div class="opts">' + H.SCENARIO_ORDER.map(function (id) {
             var C = H.SCENARIOS[id];
             return '<input type="radio" name="scn" id="sc-' + id + '" value="' + id + '"' + (sug.scenario === id ? ' checked' : '') + '><label for="sc-' + id + '"><b>' + h(C.name) + '</b><span>' + h(C.text) + '</span></label>'; }).join('') + '</div></fieldset>' +
+          careerFields() +
           '<fieldset class="field"><legend>Your coat of arms</legend>' + armsPicker(sug.arms) + '</fieldset>' +
           '<fieldset class="field free-only"><legend>Social origin</legend><div class="opts">' + H.ORIGIN_ORDER.map(function (id) {
             var O = H.ORIGINS[id];
-            return '<input type="radio" name="origin" id="or-' + id + '" value="' + id + '"' + (sug.origin === id ? ' checked' : '') + '><label for="or-' + id + '"><b>' + h(O.name) + '</b><span>' + h(O.text.replace(/Hollowford|Stonebridge/g,'your starting settlement')) + '</span></label>'; }).join('') + '</div></fieldset>' +
+            return '<input type="radio" name="origin" id="or-' + id + '" value="' + id + '"' + (sug.origin === id ? ' checked' : '') + '><label for="or-' + id + '"><b>' + h(originInfo(id)[0]) + '</b><span>' + h(originInfo(id)[1]) + '</span></label>'; }).join('') + '</div></fieldset>' +
           '<fieldset class="field free-only"><legend>Difficulty</legend><div class="opts">' + H.DIFF_ORDER.map(function (id) {
             var D = H.DIFF[id];
             return '<input type="radio" name="diff" id="df-' + id + '" value="' + id + '"' + (sug.diff === id ? ' checked' : '') + '><label for="df-' + id + '"><b>' + h(D.name) + '</b><span>' + h(D.text) + '</span></label>'; }).join('') + '</div></fieldset>' +
           '<div class="free-only">' + perkFields() + '</div>' +
-          '<div class="card" style="border-color:#a68b55;padding:12px"><p class="tag">Your legacy starts here</p><p id="dynasty-preview" aria-live="polite" style="font-weight:600">'+h(dynastyPreview())+'</p><p class="small muted">Later eras use experimental economy and classic political systems.</p></div>' +
+          '<div class="card" style="border-color:#a68b55;padding:12px"><p class="tag">Your legacy starts here</p><p id="dynasty-preview" aria-live="polite" style="font-weight:600">'+h(dynastyPreview())+'</p><p class="small muted">Careers unlock by year. Modern political systems are still in development.</p></div>' +
           '<button class="primary" type="submit">Found your dynasty</button>' +
         '</form>' +
         '<div><button class="linkbtn" type="button" data-a="reroll">Pick other names</button> <button class="linkbtn" type="button" data-a="rules">How it works</button> <button class="linkbtn" type="button" data-a="loadsheet">Load a save code</button></div>' +
@@ -925,7 +946,7 @@ function portrait(p,o){
       '<li>Each year has two seasons, one per action. Each generation sets three goals. Children receive proposals of marriage that you can accept or let lapse.</li>' +
       '<li>Prices of goods rise and fall. Buy cheap goods, store them in a warehouse or carry them between towns, and sell when they are dear or wanted. Build a chapel, library, stable, granary or infirmary on your estate.</li>' +
       '<li>You may scheme against rival houses, though careless plots make enemies. Choose your coat of arms, your starting age and your origin, or play the daily challenge with the same events as everyone else today.</li>' +
-      '<li>The world moves through eleven ages from 1250 onwards. Prices and wages change; modern professions and politics are still in development.</li>' +
+      '<li>The world moves through eleven ages from 1250 onwards. Prices and wages change; modern careers unlock by year, while modern politics is still in development.</li>' +
       '<li>When a line ends, the legacy screen shows your achievements and the family tree. Use Menu, Save and load to keep a copy of your game.</li></ul>' + closeBtn();
   }
 
@@ -1268,23 +1289,24 @@ function portrait(p,o){
     var md = document.querySelector('input[name="mode"]:checked'), sc = document.querySelector('input[name="scn"]:checked'), daily = md && md.value === 'daily';
     var opts = { name: name, house: house, sex: sx ? sx.value : sug.sex, arms: sug.arms, hints: true };
     if (daily) { opts.daily = today(); opts.seed = H.hash('heirs-' + today()); H.setRng(H.seeded(opts.seed)); }
-    else { opts.origin = og ? og.value : 'serf'; opts.diff = df ? df.value : 'normal'; opts.scenario = sc ? sc.value : 'standard'; opts.perks = pk.slice(0, H.perkSlots(metaLoad().done.length)); }
+    else { opts.origin = og ? og.value : 'serf'; opts.diff = df ? df.value : 'normal'; opts.scenario = sc ? sc.value : 'standard'; opts.career = startCareer; opts.perks = pk.slice(0, H.perkSlots(metaLoad().done.length)); }
     if(!daily && geoCountry!=='legacy'){opts.geography=H.geo.create(geoCountry,geoBirth);if(!opts.geography){window.alert('Choose a matching birthplace first.');return;}}
     S = H.newGame(opts);
     mark = S.n - 1; tab = 'life';
     save(); render(); window.scrollTo(0, 0);
   });
   document.addEventListener('input', function (ev) {
-    if(ev.target.id==='geo-query'){var ps=H.geo.search(geoCountry,ev.target.value), sel=document.getElementById('geo-birth');geoBirth=ps.some(function(p){return p.id===geoBirth;})&&ps.slice(0,150).some(function(p){return p.id===geoBirth;})?geoBirth:(ps[0]?ps[0].id:'');sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);refreshDynastyPreview();return;}
+    if(ev.target.id==='geo-query'){var ps=H.geo.search(geoCountry,ev.target.value), sel=document.getElementById('geo-birth');geoBirth=ps.some(function(p){return p.id===geoBirth;})&&ps.slice(0,150).some(function(p){return p.id===geoBirth;})?geoBirth:(ps[0]?ps[0].id:'');sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);refreshCareers();refreshDynastyPreview();return;}
     if (ev.target.id === 'in-name') { nameTouched = true; sug.name = ev.target.value; }
     if (ev.target.id === 'in-house') {sug.house = ev.target.value;refreshDynastyPreview();}
   });
   document.addEventListener('change', function (ev) {
     var n = ev.target.name;
-    if(n==='geo-country'){geoCountry=ev.target.value;var ps=H.geo.list(geoCountry);geoBirth=ps.length?ps[0].id:'';var sel=document.getElementById('geo-birth');document.getElementById('geo-query').value='';sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);refreshDynastyPreview();return;}
-    if(n==='geo-birth'){geoBirth=ev.target.value;refreshDynastyPreview();return;}
-    if (n === 'origin' || n === 'diff') { sug[n] = ev.target.value; return; }
-    if (n === 'scn') { sug.scenario = ev.target.value; refreshDynastyPreview(); return; }
+    if(n==='geo-country'){geoCountry=ev.target.value;var ps=H.geo.list(geoCountry);geoBirth=ps.length?ps[0].id:'';var sel=document.getElementById('geo-birth');document.getElementById('geo-query').value='';sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);refreshCareers();refreshDynastyPreview();return;}
+    if(n==='geo-birth'){geoBirth=ev.target.value;refreshCareers();refreshDynastyPreview();return;}
+    if (n === 'career') {startCareer=ev.target.value;return;}
+    if (n === 'origin' || n === 'diff') { sug[n] = ev.target.value; refreshCareers(); return; }
+    if (n === 'scn') { sug.scenario = ev.target.value; refreshCareers(); refreshDynastyPreview(); return; }
     if (n === 'mode') { sug.mode = ev.target.value; var fm = document.getElementById('f-start'); if (fm) fm.classList.toggle('daily', sug.mode === 'daily'); refreshDynastyPreview(); return; }
     if (n === 'perk') {
       var slots = H.perkSlots(metaLoad().done.length), on = [].slice.call(document.querySelectorAll('input[name="perk"]:checked'));
