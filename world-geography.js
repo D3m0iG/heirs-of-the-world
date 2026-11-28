@@ -65,7 +65,20 @@
     var xs=ps.map(function(p){return p.lon*cos;}),ys=ps.map(function(p){return p.lat;});
     var loX=Math.min.apply(null,xs),hiX=Math.max.apply(null,xs),loY=Math.min.apply(null,ys),hiY=Math.max.apply(null,ys);
     var scale=Math.min(250/Math.max(.001,hiX-loX),165/Math.max(.001,hiY-loY));
-    return ps.map(function(p,i){return Object.assign({},p,{x:160+(xs[i]-(loX+hiX)/2)*scale,y:108- (ys[i]-(loY+hiY)/2)*scale});});
+    var out=ps.map(function(p,i){return Object.assign({},p,{x:160+(xs[i]-(loX+hiX)/2)*scale,y:108- (ys[i]-(loY+hiY)/2)*scale,nudged:false});});
+    /* 0.6: places closer than MIN_GAP on the map (a suburb and its city: Sacavém and Lisboa are 5 px apart) are drawn apart so each can be tapped.
+       Display only: distances, travel and every rule use the real coordinates. Deterministic: same input, same drawing. */
+    var MIN_GAP=16;
+    for(var it=0;it<60;it++){var moved=false;
+      for(var a=0;a<out.length;a++)for(var b=a+1;b<out.length;b++){
+        var dx=out[b].x-out[a].x,dy=out[b].y-out[a].y,d=Math.sqrt(dx*dx+dy*dy);
+        if(d>=MIN_GAP-.01)continue;
+        if(d<.001){var ang=(a*2+b)*1.3;dx=Math.cos(ang);dy=Math.sin(ang);d=1;}
+        var push=(MIN_GAP-d)/2+.05,ux=dx/d,uy=dy/d;
+        out[a].x-=ux*push;out[a].y-=uy*push;out[b].x+=ux*push;out[b].y+=uy*push;out[a].nudged=out[b].nudged=true;moved=true;}
+      out.forEach(function(q){q.x=Math.max(12,Math.min(308,q.x));q.y=Math.max(16,Math.min(204,q.y));});
+      if(!moved)break;}
+    return out;
   }
   var active=null;
   function activate(g){
@@ -93,5 +106,45 @@
     O.place=birthplace(g).slot;
     try{var s=priorNew(o);s.geography=g;return s;}finally{O.place=old;}
   };
-  H.geo={places:places,distance:distance,plot:plot,list:list,search:search,resolve:resolve,create:create,birthplace:birthplace,normalize:normalize,activate:activate,countryName:countryName,current:current,options:options};
+  /* ---- Beta 0.6 groundwork: stable locality identity, catalogue validation, explicit save upgrade. No gameplay rule uses these yet. ----
+     A locality id never changes meaning: it is never reused, and its country, slot class and coordinates are never edited
+     (corrections to a name or region are allowed; a merge would add replacedBy). docs/DESIGN-0.6-LIVING-WORLD.md explains the rules. */
+  function kindOf(slot){return ['village','town','port','capital'][slots.indexOf(slot)]||'town';}
+  function sourceOf(id){return String(id).indexOf('gn-')===0?'geonames':'curated';}
+  function locality(id){
+    var codes=Object.keys(profiles);
+    for(var i=0;i<codes.length;i++){var p=resolve(codes[i],id);if(p)return Object.assign({},p,{country:codes[i],countryName:profiles[codes[i]].name,kind:kindOf(p.slot),source:sourceOf(p.id),precision:'approximate modern reference position, not a historical or census record'});}
+    return null;
+  }
+  function validate(){
+    var problems=[],seen={};
+    Object.keys(profiles).forEach(function(c){
+      var base=baseList(c);
+      if(base.length!==4)problems.push(c+': needs exactly 4 base places, has '+base.length);
+      if(new Set(base.map(function(p){return p.slot;})).size!==base.length)problems.push(c+': base places share a slot');
+      var names={};
+      list(c).forEach(function(p){
+        var where=c+'/'+p.id;
+        if(!/^(?:[a-z]{2,3}-[a-z0-9]+(?:-[a-z0-9]+)*|gn-[0-9]+)$/.test(p.id))problems.push(where+': id format');
+        if(p.id.indexOf('gn-')!==0&&p.id.indexOf(c.toLowerCase()+'-')!==0)problems.push(where+': curated id must start with "'+c.toLowerCase()+'-"');
+        if(seen[p.id])problems.push(where+': id already used by '+seen[p.id]);seen[p.id]=c;
+        if(!p.name||typeof p.name!=='string')problems.push(where+': name');
+        if(typeof p.region!=='string'||!p.region)problems.push(where+': region missing');
+        if(!(Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180))problems.push(where+': coordinates');
+        if(slots.indexOf(p.slot)<0)problems.push(where+': slot class');
+        var key=fold(p.name)+'|'+fold(p.region);if(names[key])problems.push(where+': same name and region as '+names[key]);names[key]=p.id;
+      });
+      if(list(c).length<8)problems.push(c+': fewer than 8 places');
+    });
+    return problems;
+  }
+  /* Turns any saved geography into the explicit version 2 shape. Version 1 stored only the birthplace and derived the four places from the
+     catalogue; version 2 stores them. The four places and their order are exactly what version 1 would have shown. Idempotent; null if invalid. */
+  function upgrade(g){
+    g=normalize(g);if(!g)return null;
+    if(g.version===2)return g;
+    var ps=baseList(g.country).map(snapshot);
+    return {version:2,country:g.country,birthplace:g.birthplace,places:ps};
+  }
+  H.geo={places:places,distance:distance,plot:plot,list:list,search:search,resolve:resolve,create:create,birthplace:birthplace,normalize:normalize,activate:activate,countryName:countryName,current:current,options:options,locality:locality,validate:validate,upgrade:upgrade,km:km,fold:fold};
 })(typeof window!=='undefined'?window:globalThis);

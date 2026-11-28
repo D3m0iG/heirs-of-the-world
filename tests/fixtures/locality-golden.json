@@ -1,0 +1,799 @@
+{
+ "note": "Frozen on Beta 0.6 groundwork. Locality ids, their slot class and coordinates, and the four legacy base places per country (in slot order) must never change: old saves point at them. New places may be ADDED.",
+ "countries": {
+  "PT": {
+   "name": "Portugal",
+   "base": [
+    "pt-sacavem",
+    "pt-sintra",
+    "pt-porto",
+    "pt-lisboa"
+   ],
+   "places": {
+    "pt-sacavem": [
+     "hollowford",
+     38.79,
+     -9.11
+    ],
+    "pt-sintra": [
+     "stonebridge",
+     38.8,
+     -9.39
+    ],
+    "pt-porto": [
+     "merrowport",
+     41.15,
+     -8.61
+    ],
+    "pt-lisboa": [
+     "highcrest",
+     38.72,
+     -9.14
+    ],
+    "pt-braga": [
+     "stonebridge",
+     41.55,
+     -8.43
+    ],
+    "pt-coimbra": [
+     "stonebridge",
+     40.21,
+     -8.43
+    ],
+    "pt-evora": [
+     "stonebridge",
+     38.57,
+     -7.91
+    ],
+    "pt-faro": [
+     "merrowport",
+     37.02,
+     -7.93
+    ],
+    "pt-guimaraes": [
+     "stonebridge",
+     41.44,
+     -8.3
+    ],
+    "pt-loures": [
+     "hollowford",
+     38.83,
+     -9.17
+    ],
+    "pt-cascais": [
+     "merrowport",
+     38.7,
+     -9.42
+    ],
+    "pt-setubal": [
+     "merrowport",
+     38.52,
+     -8.89
+    ],
+    "pt-obidos": [
+     "stonebridge",
+     39.36,
+     -9.16
+    ],
+    "pt-viseu": [
+     "stonebridge",
+     40.66,
+     -7.91
+    ],
+    "pt-aveiro": [
+     "merrowport",
+     40.64,
+     -8.65
+    ],
+    "pt-santarem": [
+     "stonebridge",
+     39.24,
+     -8.69
+    ]
+   }
+  },
+  "ENG": {
+   "name": "England",
+   "base": [
+    "eng-castle-combe",
+    "eng-canterbury",
+    "eng-bristol",
+    "eng-london"
+   ],
+   "places": {
+    "eng-castle-combe": [
+     "hollowford",
+     51.49,
+     -2.23
+    ],
+    "eng-canterbury": [
+     "stonebridge",
+     51.28,
+     1.08
+    ],
+    "eng-bristol": [
+     "merrowport",
+     51.45,
+     -2.59
+    ],
+    "eng-london": [
+     "highcrest",
+     51.51,
+     -0.13
+    ],
+    "eng-manchester": [
+     "stonebridge",
+     53.48,
+     -2.24
+    ],
+    "eng-liverpool": [
+     "merrowport",
+     53.41,
+     -2.98
+    ],
+    "eng-york": [
+     "stonebridge",
+     53.96,
+     -1.08
+    ],
+    "eng-oxford": [
+     "stonebridge",
+     51.75,
+     -1.26
+    ],
+    "eng-cambridge": [
+     "stonebridge",
+     52.2,
+     0.12
+    ],
+    "eng-birmingham": [
+     "stonebridge",
+     52.48,
+     -1.89
+    ],
+    "eng-leeds": [
+     "stonebridge",
+     53.8,
+     -1.55
+    ],
+    "eng-dover": [
+     "merrowport",
+     51.13,
+     1.31
+    ],
+    "eng-southampton": [
+     "merrowport",
+     50.91,
+     -1.4
+    ],
+    "eng-norwich": [
+     "stonebridge",
+     52.63,
+     1.3
+    ],
+    "eng-bath": [
+     "stonebridge",
+     51.38,
+     -2.36
+    ],
+    "eng-bibury": [
+     "hollowford",
+     51.76,
+     -1.83
+    ]
+   }
+  },
+  "FR": {
+   "name": "France",
+   "base": [
+    "fr-eguisheim",
+    "fr-lyon",
+    "fr-bordeaux",
+    "fr-paris"
+   ],
+   "places": {
+    "fr-eguisheim": [
+     "hollowford",
+     48.04,
+     7.31
+    ],
+    "fr-lyon": [
+     "stonebridge",
+     45.76,
+     4.84
+    ],
+    "fr-bordeaux": [
+     "merrowport",
+     44.84,
+     -0.58
+    ],
+    "fr-paris": [
+     "highcrest",
+     48.86,
+     2.35
+    ],
+    "fr-rouen": [
+     "stonebridge",
+     49.44,
+     1.1
+    ],
+    "fr-marseille": [
+     "merrowport",
+     43.3,
+     5.37
+    ],
+    "fr-toulouse": [
+     "stonebridge",
+     43.6,
+     1.44
+    ],
+    "fr-carcassonne": [
+     "stonebridge",
+     43.21,
+     2.35
+    ]
+   }
+  },
+  "ES": {
+   "name": "Spain",
+   "base": [
+    "es-albarracin",
+    "es-toledo",
+    "es-barcelona",
+    "es-madrid"
+   ],
+   "places": {
+    "es-albarracin": [
+     "hollowford",
+     40.41,
+     -1.44
+    ],
+    "es-toledo": [
+     "stonebridge",
+     39.86,
+     -4.03
+    ],
+    "es-barcelona": [
+     "merrowport",
+     41.39,
+     2.17
+    ],
+    "es-madrid": [
+     "highcrest",
+     40.42,
+     -3.7
+    ],
+    "es-sevilla": [
+     "stonebridge",
+     37.39,
+     -5.99
+    ],
+    "es-valencia": [
+     "merrowport",
+     39.47,
+     -0.38
+    ],
+    "es-burgos": [
+     "stonebridge",
+     42.34,
+     -3.7
+    ],
+    "es-granada": [
+     "stonebridge",
+     37.18,
+     -3.6
+    ]
+   }
+  },
+  "DE": {
+   "name": "Germany",
+   "base": [
+    "de-rothenburg",
+    "de-cologne",
+    "de-hamburg",
+    "de-berlin"
+   ],
+   "places": {
+    "de-rothenburg": [
+     "hollowford",
+     49.38,
+     10.18
+    ],
+    "de-cologne": [
+     "stonebridge",
+     50.94,
+     6.96
+    ],
+    "de-hamburg": [
+     "merrowport",
+     53.55,
+     9.99
+    ],
+    "de-berlin": [
+     "highcrest",
+     52.52,
+     13.41
+    ],
+    "de-munich": [
+     "stonebridge",
+     48.14,
+     11.58
+    ],
+    "de-frankfurt": [
+     "stonebridge",
+     50.11,
+     8.68
+    ],
+    "de-lubeck": [
+     "merrowport",
+     53.87,
+     10.69
+    ],
+    "de-dresden": [
+     "stonebridge",
+     51.05,
+     13.74
+    ]
+   }
+  },
+  "IT": {
+   "name": "Italy",
+   "base": [
+    "it-san-gimignano",
+    "it-florence",
+    "it-venice",
+    "it-rome"
+   ],
+   "places": {
+    "it-san-gimignano": [
+     "hollowford",
+     43.47,
+     11.04
+    ],
+    "it-florence": [
+     "stonebridge",
+     43.77,
+     11.25
+    ],
+    "it-venice": [
+     "merrowport",
+     45.44,
+     12.33
+    ],
+    "it-rome": [
+     "highcrest",
+     41.9,
+     12.5
+    ],
+    "it-milan": [
+     "stonebridge",
+     45.46,
+     9.19
+    ],
+    "it-genoa": [
+     "merrowport",
+     44.41,
+     8.93
+    ],
+    "it-naples": [
+     "merrowport",
+     40.85,
+     14.27
+    ],
+    "it-siena": [
+     "stonebridge",
+     43.32,
+     11.33
+    ]
+   }
+  },
+  "NL": {
+   "name": "Netherlands",
+   "base": [
+    "nl-hendrik-ido-ambacht",
+    "nl-dordrecht",
+    "nl-rotterdam",
+    "nl-amsterdam"
+   ],
+   "places": {
+    "nl-hendrik-ido-ambacht": [
+     "hollowford",
+     51.84,
+     4.64
+    ],
+    "nl-dordrecht": [
+     "stonebridge",
+     51.81,
+     4.67
+    ],
+    "nl-rotterdam": [
+     "merrowport",
+     51.92,
+     4.48
+    ],
+    "nl-amsterdam": [
+     "highcrest",
+     52.37,
+     4.9
+    ],
+    "nl-utrecht": [
+     "stonebridge",
+     52.09,
+     5.12
+    ],
+    "nl-leiden": [
+     "stonebridge",
+     52.16,
+     4.49
+    ],
+    "nl-delft": [
+     "stonebridge",
+     52.01,
+     4.36
+    ],
+    "nl-maastricht": [
+     "stonebridge",
+     50.85,
+     5.69
+    ]
+   }
+  },
+  "BE": {
+   "name": "Belgium",
+   "base": [
+    "be-damme",
+    "be-liege",
+    "be-antwerp",
+    "be-brussels"
+   ],
+   "places": {
+    "be-damme": [
+     "hollowford",
+     51.25,
+     3.28
+    ],
+    "be-liege": [
+     "stonebridge",
+     50.63,
+     5.57
+    ],
+    "be-antwerp": [
+     "merrowport",
+     51.22,
+     4.4
+    ],
+    "be-brussels": [
+     "highcrest",
+     50.85,
+     4.35
+    ],
+    "be-bruges": [
+     "stonebridge",
+     51.21,
+     3.22
+    ],
+    "be-ghent": [
+     "stonebridge",
+     51.05,
+     3.72
+    ],
+    "be-namur": [
+     "stonebridge",
+     50.47,
+     4.87
+    ],
+    "be-leuven": [
+     "stonebridge",
+     50.88,
+     4.7
+    ]
+   }
+  },
+  "US": {
+   "name": "United States",
+   "base": [
+    "us-concord",
+    "us-chicago",
+    "us-new-york",
+    "us-washington"
+   ],
+   "places": {
+    "us-concord": [
+     "hollowford",
+     42.46,
+     -71.35
+    ],
+    "us-chicago": [
+     "stonebridge",
+     41.88,
+     -87.63
+    ],
+    "us-new-york": [
+     "merrowport",
+     40.71,
+     -74
+    ],
+    "us-washington": [
+     "highcrest",
+     38.91,
+     -77.04
+    ],
+    "us-boston": [
+     "merrowport",
+     42.36,
+     -71.06
+    ],
+    "us-philadelphia": [
+     "stonebridge",
+     39.95,
+     -75.16
+    ],
+    "us-san-francisco": [
+     "merrowport",
+     37.77,
+     -122.42
+    ],
+    "us-new-orleans": [
+     "merrowport",
+     29.95,
+     -90.07
+    ]
+   }
+  },
+  "BR": {
+   "name": "Brazil",
+   "base": [
+    "br-paraty",
+    "br-sao-paulo",
+    "br-rio",
+    "br-brasilia"
+   ],
+   "places": {
+    "br-paraty": [
+     "hollowford",
+     -23.22,
+     -44.71
+    ],
+    "br-sao-paulo": [
+     "stonebridge",
+     -23.55,
+     -46.63
+    ],
+    "br-rio": [
+     "merrowport",
+     -22.91,
+     -43.17
+    ],
+    "br-brasilia": [
+     "highcrest",
+     -15.79,
+     -47.88
+    ],
+    "br-salvador": [
+     "merrowport",
+     -12.97,
+     -38.5
+    ],
+    "br-recife": [
+     "merrowport",
+     -8.05,
+     -34.9
+    ],
+    "br-manaus": [
+     "stonebridge",
+     -3.12,
+     -60.02
+    ],
+    "br-belo-horizonte": [
+     "stonebridge",
+     -19.92,
+     -43.94
+    ]
+   }
+  },
+  "EG": {
+   "name": "Egypt",
+   "base": [
+    "eg-siwa",
+    "eg-luxor",
+    "eg-alexandria",
+    "eg-cairo"
+   ],
+   "places": {
+    "eg-siwa": [
+     "hollowford",
+     29.2,
+     25.52
+    ],
+    "eg-luxor": [
+     "stonebridge",
+     25.69,
+     32.64
+    ],
+    "eg-alexandria": [
+     "merrowport",
+     31.2,
+     29.92
+    ],
+    "eg-cairo": [
+     "highcrest",
+     30.04,
+     31.24
+    ],
+    "eg-aswan": [
+     "stonebridge",
+     24.09,
+     32.9
+    ],
+    "eg-giza": [
+     "stonebridge",
+     30.01,
+     31.21
+    ],
+    "eg-suez": [
+     "merrowport",
+     29.97,
+     32.55
+    ],
+    "eg-damietta": [
+     "merrowport",
+     31.42,
+     31.81
+    ]
+   }
+  },
+  "IN": {
+   "name": "India",
+   "base": [
+    "in-hampi",
+    "in-jaipur",
+    "in-mumbai",
+    "in-delhi"
+   ],
+   "places": {
+    "in-hampi": [
+     "hollowford",
+     15.34,
+     76.46
+    ],
+    "in-jaipur": [
+     "stonebridge",
+     26.91,
+     75.79
+    ],
+    "in-mumbai": [
+     "merrowport",
+     19.08,
+     72.88
+    ],
+    "in-delhi": [
+     "highcrest",
+     28.61,
+     77.21
+    ],
+    "in-kolkata": [
+     "merrowport",
+     22.57,
+     88.36
+    ],
+    "in-chennai": [
+     "merrowport",
+     13.08,
+     80.27
+    ],
+    "in-bengaluru": [
+     "stonebridge",
+     12.97,
+     77.59
+    ],
+    "in-varanasi": [
+     "stonebridge",
+     25.32,
+     82.97
+    ]
+   }
+  },
+  "JP": {
+   "name": "Japan",
+   "base": [
+    "jp-shirakawa",
+    "jp-kyoto",
+    "jp-osaka",
+    "jp-tokyo"
+   ],
+   "places": {
+    "jp-shirakawa": [
+     "hollowford",
+     36.26,
+     136.9
+    ],
+    "jp-kyoto": [
+     "stonebridge",
+     35.01,
+     135.77
+    ],
+    "jp-osaka": [
+     "merrowport",
+     34.69,
+     135.5
+    ],
+    "jp-tokyo": [
+     "highcrest",
+     35.68,
+     139.69
+    ],
+    "jp-yokohama": [
+     "merrowport",
+     35.44,
+     139.64
+    ],
+    "jp-nagoya": [
+     "stonebridge",
+     35.18,
+     136.91
+    ],
+    "jp-sapporo": [
+     "stonebridge",
+     43.06,
+     141.35
+    ],
+    "jp-nagasaki": [
+     "merrowport",
+     32.75,
+     129.88
+    ]
+   }
+  },
+  "AU": {
+   "name": "Australia",
+   "base": [
+    "au-braidwood",
+    "au-melbourne",
+    "au-sydney",
+    "au-canberra"
+   ],
+   "places": {
+    "au-braidwood": [
+     "hollowford",
+     -35.44,
+     149.8
+    ],
+    "au-melbourne": [
+     "stonebridge",
+     -37.81,
+     144.96
+    ],
+    "au-sydney": [
+     "merrowport",
+     -33.87,
+     151.21
+    ],
+    "au-canberra": [
+     "highcrest",
+     -35.28,
+     149.13
+    ],
+    "au-perth": [
+     "merrowport",
+     -31.95,
+     115.86
+    ],
+    "au-adelaide": [
+     "stonebridge",
+     -34.93,
+     138.6
+    ],
+    "au-brisbane": [
+     "merrowport",
+     -27.47,
+     153.03
+    ],
+    "au-hobart": [
+     "merrowport",
+     -42.88,
+     147.33
+    ]
+   }
+  }
+ }
+}

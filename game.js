@@ -784,7 +784,8 @@ function modernPortraitEra(p){
     var me=ps.find(function(p){return p.slot===S.place;});
     ps.forEach(function(p){if(me&&p.slot!==me.slot)out+='<path d="M'+me.x+' '+me.y+'L'+p.x+' '+p.y+'" stroke="#c6a76c" stroke-dasharray="3 4" fill="none" opacity=".85"/>';});
     /* 0.4.3: label placement tries several positions around each marker and avoids other labels and markers. */
-    var placed=[],marks=ps.map(function(p){return {l:p.x-5,r:p.x+5,t:p.y-5,b:p.y+5};});
+    var anyNudged=ps.some(function(p){return p.nudged;});
+    var placed=anyNudged?[{l:4,r:176,t:205,b:218}]:[],marks=ps.map(function(p){return {l:p.x-5,r:p.x+5,t:p.y-5,b:p.y+5};});
     function lhit(a,b){return a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;}
     function lplace(p){var w=p.name.length*5+6,c=[[0,15],[0,-9],[w/2+9,3],[-w/2-9,3],[0,28],[0,-22],[w/2+9,17],[-w/2-9,17],[w/2+9,-11],[-w/2-9,-11],[0,41],[0,-35]],best=null;
       for(var i=0;i<c.length;i++){var lx=Math.max(w/2+2,Math.min(318-w/2,p.x+c[i][0])),ly=Math.max(12,Math.min(214,p.y+c[i][1])),box={l:lx-w/2,r:lx+w/2,t:ly-9,b:ly+3},n=0;
@@ -793,6 +794,7 @@ function modernPortraitEra(p){
       placed.push(best.box);return best;}
     ps.slice().sort(function(a,b){return (me&&b.slot===me.slot)-(me&&a.slot===me.slot)||a.y-b.y;}).forEach(function(p){var pl=lplace(p),lx=pl.x,ly=pl.y,far=Math.abs(lx-p.x)+Math.abs(ly-4-p.y)>20;
       out+='<g data-a="town" data-v="'+h(p.slot)+'" role="button" tabindex="0" aria-label="'+h(p.name)+'"><circle cx="'+p.x+'" cy="'+p.y+'" r="14" fill="transparent"/>'+(far?'<path d="M'+p.x+' '+p.y+'L'+lx+' '+(ly-4)+'" stroke="#8c9a83" stroke-width=".6"/>':'')+'<circle cx="'+p.x+'" cy="'+p.y+'" r="'+(p.slot===S.place?6:4)+'" fill="'+(p.slot===S.place?'#f0c66b':'#d8dcc2')+'" stroke="#17281d" stroke-width="1.5"/><text x="'+lx+'" y="'+ly+'" fill="#fff1d2" font-size="9" text-anchor="middle" paint-order="stroke" stroke="#293e32" stroke-width="2.4">'+h(p.name)+'</text></g>';});
+    if(anyNudged)out+='<text x="6" y="214" font-size="7" fill="#b8c4b0">Very close places are drawn slightly apart.</text>';
     out+='<g transform="translate(297 19)" fill="#e1cfa0"><text x="0" y="-3" text-anchor="middle" font-size="9">N</text><path d="M0 0L-4 12L0 9L4 12Z"/></g></svg>';
     return out;
   }

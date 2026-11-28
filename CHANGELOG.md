@@ -1,6 +1,16 @@
 # Changelog
 
-## Beta 0.5.0 — 2026-11-28 (branch `beta-0.5`, in progress)
+## Beta 0.6.0 — 2026-11-28 (branch `beta-0.6`) — Living World groundwork
+
+- **Groundwork only.** No new places, rules, events or balance values, and no save-format change (`H.VERSION` stays 6). Gameplay expansion needs the owner's decisions D6–D13 in `docs/DESIGN-0.6-LIVING-WORLD.md`.
+- Settlement map: markers closer than 16 px are pushed apart for display (real coordinates and distances unchanged) with a one-line caption. Before, Giza/Cairo were 2 px apart and Sacavém/Lisboa 5 px (23 of 128 geographies below 12 px); now all 128 are at least 15.5 px apart. Pixel comparison of 452 era screenshots: 414 identical, the 38 that differ are only the Realm and Realm-map screens.
+- New read-only API `H.geo.locality`, `H.geo.validate`, `H.geo.upgrade` (v1 → v2), plus `km` and `fold` exposed for tests.
+- New tests: `locality-registry` (4,516 assertions, includes a frozen golden file of every place id, slot and coordinate — additive-only) and `living-accounting` (21,910 checks: population conserved per country and per place, migration sums to zero, simulated places equal the catalogue).
+- New tool `tools/perf/living-scale.cjs`. Measured: 16 places 0.64 ms per year / 10 KB, 1,600 places 5.9 ms / 364 KB, 16,000 places 66 ms / 3.5 MB. CPU is not the limit; save size is (`localStorage` ≈ 5 MB).
+- `docs/DESIGN-0.6-LIVING-WORLD.md`: design, data provenance (GeoNames CC BY 4.0 attribution needed before any import), decisions with options and recommendations.
+- Version 0.6.0 in `index.html` and `sw.js` (`hotw-beta-0.6.0-painted`, 359 precache entries).
+
+## Beta 0.5.0 — 2026-11-28 (branch `beta-0.5`)
 
 - Balance and stability measured, **no balance value changed**. `docs/BALANCE-REPORT-0.5.md`: 576 seeded multi-generation campaigns (16 start dates × 3 origins × 6 seeds × 2 bot policies, up to 150 years, no injected wealth; the two runs made for the report were identical in 576 of 576), event frequency, real wage by era, demography, national treasuries, five proposals with before/after figures (P1 founder dies in year 0, P2 dynasties ending with a spouse but no living child, P3 national treasuries piling up, P4 simulated populations and regimes versus history, P5 events the bots never reach). Decisions are the owner's.
 - New regression tests (all dependency-free, all in `node tests/run-all.cjs`): `determinism` (same seed gives the same game in six eras), `invariants` (126,000 checks over 32 campaigns: no NaN, ranges, research order, budget identity, population, valid after a save round trip), `economy-tables` (every open trade pays in every date × origin, tiers climb, property payback), `movement` (every offered destination from every date), `world-politics` (regimes, elections, history order, transitions over 100–150 year campaigns, budgets, conquest, demography) and `space-program` (controlled fixture: seven missions, research order, lunar base, Mars colony, governor). Mutation-checked: a deliberately wrong bound makes `invariants` fail.
