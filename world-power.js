@@ -17,7 +17,7 @@ function ensure(s){
  });
  return g;
 }
-function authority(s){var p=P.ensure(s,false);return !!(p&&(p.office==='leader'&&P.isElective(P.home(s))&&p.termEnd>s.year||s.realm.king&&P.allowsFeudal(s)));}
+function authority(s){var p=P.ensure(s,false);return !!(p&&(!H.conquest||H.conquest.independent(s,p.home))&&(p.office==='leader'&&P.isElective(P.home(s))&&p.termEnd>s.year||s.realm.king&&P.allowsFeudal(s)));}
 function budget(s){var g=ensure(s);return g?g.budgets[g.home]:null;}
 function funds(s){var b=budget(s);return b?b.treasury:0;}
 function pay(s,n){var b=budget(s);if(!b||!Number.isFinite(n)||n<0||b.treasury<n)return false;b.treasury-=n;return true;}
@@ -56,7 +56,7 @@ function advance(s){var g=ensure(s);if(!g)return;reconcile(s);for(var y=g.lastYe
  }
  }g.lastYear=s.year;reconcile(s);}
 function hasTreaty(s,foe){var g=s.globalPower,k=H.KINGDOMS[foe];return !!(g&&k&&g.relations[k.short]&&g.relations[k.short].treaty);}
-function inviteReady(s,n){var g=ensure(s),r=g.relations[n],c=s.politics.countries[n];return !!(r&&c&&r.alliance&&r.trade&&r.treaty&&r.trust>=75&&!(H.beta&&H.beta.homeConflict(s)&&[H.beta.homeConflict(s).a,H.beta.homeConflict(s).b].includes(n))&&c.support>=40&&P.instability(c)<=65);}
+function inviteReady(s,n){var g=ensure(s),r=g.relations[n],c=s.politics.countries[n];return !!(r&&c&&(!H.conquest||H.conquest.independent(s,n))&&r.alliance&&r.trade&&r.treaty&&r.trust>=75&&!(H.beta&&H.beta.homeConflict(s)&&[H.beta.homeConflict(s).a,H.beta.homeConflict(s).b].includes(n))&&c.support>=40&&P.instability(c)<=65);}
 function memberContinents(f){return new Set(f.members.map(continent)).size;}
 function status(s){var g=ensure(s);return g&&g.federation?{members:g.federation.members.length,total:Object.keys(s.politics.countries).length,continents:memberContinents(g.federation),world:g.federation.stage==='world',unified:g.federation.members.length===Object.keys(s.politics.countries).length}:null;}
 function choices(s,A){var g=ensure(s);if(!g)return;reconcile(s);
