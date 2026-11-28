@@ -1,0 +1,7 @@
+# Alpha 0.4 — Property and transport
+- Six existing residence tiers retain their numeric IDs and balance; names and procedural illustrations follow the current era (1800/1900/1950/2000). This is an era presentation abstraction, not a physical rebuild transaction.
+- Nine new income properties (factory, rail depot, commercial block, hotel, office block, logistics center, technology company, skyscraper, robotics lab) have year gates, prices, rank requirements, limits, rent and prestige.
+- Seven vehicle types (horse, carriage, bicycle, motorcar, family car, electric car, speculative autonomous vehicle), one per dynasty. Purchase, sale, 50% current-price trade-in, annual maintenance, relocation discount, inheritance through unchanged state; no change to travel times or routing. The old travel economy remains an abstraction.
+- Estate -> Transport, Buildings and Finances display purchases, owned assets, recurring costs and illustrations. Four new procedural skyline scenes. Existing character clothing, politics and historic map remain legacy. No third-party assets added.
+- Existing saves have unchanged storage key and optional vehicle field; additional income property counts are plain JSON. 445 engine assertions passed across 11 start years for gated property and vehicle purchases, income, maintenance, travel discounts, sale, save round-trips, residence upgrades, legacy save without vehicle and future unlocks. Six JS syntax checks passed. Browser/device visuals and Pages deployment not verified.
+- Next: real territories and map, then political systems.
