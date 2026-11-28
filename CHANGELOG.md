@@ -1,5 +1,12 @@
 # Changelog
 
+## Beta 0.4.3 — em curso (ramo `beta-0.4.3`, não publicado)
+
+- Fixed the "An orphan at the gate" softlock: the event is no longer drawn when the player cannot afford either option, `advance()` now skips any event whose options are all disabled, and `H.unstick()` releases saves that were already stuck (called on render). No save-format change; existing saves stay compatible.
+- Fixed two outdated tests: `tests/geography.test.js` (minimum places per country is now 8) and `tests/painterly-buildings.cjs` (version and offline cache name are now read from `index.html` instead of hardcoded).
+- Added `tests/orphan-event.test.js` (9 assertions, confirmed to fail on the previous code and pass on the fix).
+- Validation: all 6 tests in `tests/` pass; 120-game bot campaign and a 15,120-build event scan show no stuck event; headless Chrome confirmed a stuck save loads and continues. Version string and cache name unchanged until release.
+
 ## Beta 0.4.2n — 2026-11-28
 
 - Nine original painted WebP illustrations: solar-system overview, space agency and all seven mission concepts. Added to the Space panel and established lunar/Mars base cards. Mission states remain clearly labeled; future illustrations are conceptual.

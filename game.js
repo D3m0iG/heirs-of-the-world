@@ -1252,6 +1252,7 @@ function modernPortraitEra(p){
 
   function render() {
     H.geo.activate(S && S.geography);
+    if (S && H.unstick && H.unstick(S)) save();
     if(S){H.politics.ensure(S,false);H.globalPower.ensure(S);H.globalPower.reconcile(S);H.technology.ensure(S);H.beta.ensure(S);H.conquest.ensure(S);H.living.ensure(S);}
     var eraId = S ? H.eraOf(S).id : 'landed';
     app.className = 'app'+(S&&H.modernSociety(S)?' hotw-modern hotw-era-'+eraId:'');

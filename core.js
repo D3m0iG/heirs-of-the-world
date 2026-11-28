@@ -1490,10 +1490,21 @@
       e.id = id;
       s.last[id] = s.year;
       if (e.options.length === 1) { d.resolve(s, 0, e.data || {}); continue; }
+      if (e.options.length && e.options.every(function (o) { return o.on === false; })) continue; /* nothing can be chosen: skip instead of softlocking */
       s.event = e; s.phase = 'event';
       return;
     }
     endYear(s);
+  }
+
+  /* Rescue for a save stuck on an event whose options are all disabled (pre-0.4.3 orphan softlock). */
+  function unstick(s) {
+    if (!s || s.phase !== 'event' || !s.event || !s.event.options || !s.event.options.length) return false;
+    if (!s.event.options.every(function (o) { return o.on === false; })) return false;
+    var e = s.event;
+    s.event = null; s.phase = 'year';
+    if (!e.act) advance(s);
+    return true;
   }
 
   function chooseEvent(s, i) {
@@ -1731,7 +1742,7 @@
   H.standings = standings; H.myPlace = myPlace;
   H.newGame = newGame; H.valid = valid;
   H.listActions = listActions; H.act = act; H.setTrade = setTrade; H.setWill = setWill;
-  H.passYear = passYear; H.chooseEvent = chooseEvent; H.listHeirs = listHeirs; H.succeed = succeed; H.advance = advance;
+  H.passYear = passYear; H.unstick = unstick; H.chooseEvent = chooseEvent; H.listHeirs = listHeirs; H.succeed = succeed; H.advance = advance;
   H.eligibleKids = eligibleKids; H.partition = partition;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -2241,7 +2252,7 @@
 
   /* --- The Foundling --- */
   E('ch.orphan.1', {
-    weight: function (s) { return chainActive(s, 'orphan') ? 0 : (era(s) === 'grey' ? 6 : 2); },
+    weight: function (s) { return chainActive(s, 'orphan') || !afford(s, esc(s, 10)) ? 0 : (era(s) === 'grey' ? 6 : 2); },
     make: function (s) {
       var c = esc(s, 10);
       return mk('An orphan at the gate', 'A child orphaned by fever stands at your gate with a bundle and a sealed ring on a string.', { c: c }, [
