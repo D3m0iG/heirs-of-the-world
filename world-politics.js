@@ -24,11 +24,11 @@ function instability(c){return clamp((100-c.economy)*.25+(100-c.support)*.35+c.c
 function isElective(c){return !!(c&&regimes[c.regime]&&regimes[c.regime].elective);}
 function home(s){var p=s.politics;return p&&p.countries[p.home];}
 function officeName(s,id){if(id==='leader'){var c=home(s);return c&&c.regime==='constitutional'?'Prime Minister':'President';}return offices[id]?offices[id].name:'Private citizen';}
-function clearOffice(s,why){var p=s.politics;if(p.office||p.candidate){p.office=null;p.candidate=null;p.termEnd=null;log(s,why,'n');}}
+function clearOffice(s,why){var p=s.politics;if(p.office||p.candidate){p.office=null;p.candidate=null;p.termEnd=null;p.campaign=0;log(s,why,'n');}}
 function releaseCrown(s,retainCrown){
  var rl=s.realm;if(!rl)return;
  var king=!!rl.king&&retainCrown;
- rl.title=king?4:0;rl.king=king;rl.army=0;rl.war=null;rl.gov={};rl.vas={};rl.owner={};rl.since={};rl.annexed=[];
+ s.council=0;rl.title=king?4:0;rl.king=king;rl.army=0;rl.war=null;rl.gov={};rl.vas={};rl.owner={};rl.since={};rl.annexed=[];
  Object.keys(rl.court||{}).forEach(function(k){rl.court[k]=null;});
  if(s.dip){s.dip.vassal={};s.dip.spy={};}
 }
@@ -44,7 +44,7 @@ function change(p,c,next,year,s){
      if(!isElective(c))clearOffice(s,'Your elected office ended with the change of regime.');
      else if(!isElective({regime:old})||old!==next)clearOffice(s,'The new constitution requires new elections.');
      if(next!=='absolute'&&next!=='fragmented'){releaseCrown(s,next==='constitutional');}
-     if(old==='constitutional'&&next==='absolute')clearOffice(s,'Elected government was dissolved.');
+     if(old==='constitutional'&&next==='absolute'){clearOffice(s,'Elected government was dissolved.');if(s.realm.king){s.realm.owner.highmarch='me';s.realm.since.highmarch=year;}}
      H.notice(s,{type:'story',title:'Political change in '+c.name,text:msg+'. The dynasty continues. Private property, careers and family wealth are retained.'});
    }
  }
@@ -67,7 +67,7 @@ function election(p,c,y,s){
  c.party=chosen;c.nextElection=y+4;
  var message=parties[chosen]+' wins the national election.';
  if(s&&c.name===p.home){
-   var candidate=p.candidate,prior=p.office,expiring=p.termEnd!==null&&p.termEnd<=y;
+   var candidate=p.candidate,expiring=p.termEnd!==null&&p.termEnd<=y;
    if(candidate){
      var score=clamp(p.popularity+p.campaign+Math.min(15,Math.floor(s.prestige/100))-(instability(c)>65?8:0));
      var win=roll(p.seed,c.name,y,'player election '+candidate)<Math.min(.94,Math.max(.05,score/100));
