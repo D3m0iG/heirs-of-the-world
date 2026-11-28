@@ -1,6 +1,15 @@
 # Changelog
 
-## Beta 0.4.4 — 2026-11-28 (branch `beta-0.4.4`, in progress)
+## Beta 0.5.0 — 2026-11-28 (branch `beta-0.5`, in progress)
+
+- Balance and stability measured, **no balance value changed**. `docs/BALANCE-REPORT-0.5.md`: 576 seeded multi-generation campaigns (16 start dates × 3 origins × 6 seeds × 2 bot policies, up to 150 years, no injected wealth; the two runs made for the report were identical in 576 of 576), event frequency, real wage by era, demography, national treasuries, five proposals with before/after figures (P1 founder dies in year 0, P2 dynasties ending with a spouse but no living child, P3 national treasuries piling up, P4 simulated populations and regimes versus history, P5 events the bots never reach). Decisions are the owner's.
+- New regression tests (all dependency-free, all in `node tests/run-all.cjs`): `determinism` (same seed gives the same game in six eras), `invariants` (126,000 checks over 32 campaigns: no NaN, ranges, research order, budget identity, population, valid after a save round trip), `economy-tables` (every open trade pays in every date × origin, tiers climb, property payback), `movement` (every offered destination from every date), `world-politics` (regimes, elections, history order, transitions over 100–150 year campaigns, budgets, conquest, demography) and `space-program` (controlled fixture: seven missions, research order, lunar base, Mars colony, governor). Mutation-checked: a deliberately wrong bound makes `invariants` fail.
+- New tools: `tools/balance/{cohorts,policy,report,events}.cjs`, `tools/qa/journey.cjs` (browser: three dates, 25 years by clicking only, every tab and sub-section, save code loaded in a fresh profile, reload; no console errors or dialogs).
+- Fixed: the epilogue share card said "HEIRS OF ALDERMERE" / "A MEDIEVAL LIFE IN MANY GENERATIONS" for every era; it now names this game. Every page load requested a missing `/favicon.ico` (404 in the console); the page now declares its icon (also in the offline precache).
+- `docs/QA-MATRIX-0.5.md`: what is checked by what, and what is not tested at all (real devices, Safari, Firefox, screen readers, real old saves, event paths no bot reaches).
+- Version 0.5.0 in `index.html` and `sw.js` (`hotw-beta-0.5.0-painted`).
+
+## Beta 0.4.4 — 2026-11-28 (branch `beta-0.4.4`)
 
 - Optimisation: the 323 painted pictures (10.35 MB) are no longer base64 text inside 29 JavaScript files (15.4 MB, 11.2 MB gzipped). They are now ordinary image files in `assets/img/<content-hash>.webp|png`, and the JavaScript that names them is 17.6 KB in total. The bytes of every picture are unchanged (no re-encoding): `tools/migrate/art-snapshot.cjs` fingerprints all 208 portrait/scene entries and all 115 painted-pack entries (including garment anchors) before and after, and they are identical. 452 screenshots (16 starting dates + 3 saves, every main screen) are pixel-identical before and after.
 - Measured on the same machine (simulated throttling, see `tools/perf/measure.cjs`): first visit to first screen 56.8 s → 2.1 s on a 1.6 Mbps / 4× slower CPU profile, 0.80 s → 0.26 s unthrottled; data downloaded before the game is usable 10.68 MB → 0.25 MB; JavaScript heap 36–39 MB → 3 MB. Pictures now load when they are shown. A returning, installed player was already instant (service worker) and still is.

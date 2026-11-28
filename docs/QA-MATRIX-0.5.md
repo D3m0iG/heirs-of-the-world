@@ -1,0 +1,31 @@
+# QA matrix — Beta 0.5
+
+What is checked, by what, and what is **not** checked. "Automated" means it runs without a person: `node tests/run-all.cjs` (engine, no browser) or a tool in `tools/qa/` (needs Playwright and Chrome). A pass is not a release claim.
+
+| Area | Automated check | Status |
+|---|---|---|
+| All 16 start dates create a valid game | `new-game-matrix` (224 games: 16 dates × origins × countries), `economy-tables`, `invariants` | Covered |
+| All 3 origins | `new-game-matrix`, `economy-tables`, balance cohorts (3 origins) | Covered |
+| Early, middle, future eras (to 2160) | `invariants` (70 years from each date), `world-politics` (to 2150), `space-program` (to 2160), cohorts (150 years) | Covered |
+| Professions open in each era pay and cost lessons | `economy-tables` (every open trade, every date × origin) | Covered |
+| Income, rents, upkeep, property payback | `economy-tables` (payback 6–25 years, tiers climb), cohorts "builder" | Covered (bounds; meaning in the balance report) |
+| Rank progression, promotion, council, guild | `invariants` (ranges), cohorts "builder" (rank at the end), `engine-campaign` | Partly: no test forces every promotion path |
+| Marriage, children, ageing, succession, inheritance | `engine-campaign` (48 campaigns × 80 years), `invariants`, cohorts (43 extinctions analysed) | Covered for the bots' paths |
+| Failure states (no heir, no gold) | cohorts: extinction causes; gold never negative in 576 campaigns | Covered; designs questions in the balance report |
+| Local movement | `movement` (every offered destination from every date, cost, place, validity, refusal when poor) | Covered |
+| Events never lock the game | `event-softlock` (7,560 builds), `orphan-event` (regression), `engine-campaign` | Covered |
+| Save, load, import, export | `save-compat` (v2–v5 upgrade, export code, corrupt input), journeys (code → fresh profile → same game; reload keeps game), `tools/qa/import.cjs`, `tools/qa/save-warning.cjs` | Covered with generated fixtures; no real old exports |
+| Same seed, same game | `determinism` (6 eras, run twice in separate engines; different seeds differ; a loaded save replays) | Covered |
+| State is sane every year | `invariants` (126,000 checks: no NaN, ranges, research order, budgets balance, population, valid after JSON round trip) | Covered |
+| Country politics: regimes valid, elections in range, history ordered, transitions happen | `world-politics` (6 campaigns of 100–150 years) | Covered (rules, not realism) |
+| Public budgets, federations, conquest, demography | `invariants` + `world-politics` (budget identity, no self-control, positive population) | Partly: no targeted conquest/federation scenarios |
+| Research prerequisites, all seven space missions, colony supply and growth, governor | `space-program` (controlled fixture: authority and funds forced on; 3 seeds × 160 years) | Covered under the fixture; normal affordability is **not** tested |
+| 2100+ continuation | cohorts, `world-politics`, `space-program` reach 2150–2160 | Covered |
+| Offline and update | `tools/qa/offline.cjs` (precache of all files, offline play, update offered not forced, save unchanged, real upgrade from 0.4.3) | Covered in headless Chrome |
+| Pictures identical after the 0.4.4 migration | `tools/migrate/art-snapshot.cjs` + 452 pixel-identical screenshots (`tools/qa/era-shots.cjs`) | Covered (one-off, before/after) |
+| Performance | `tools/perf/measure.cjs` (simulated throttling) | Measured, not a gate |
+| UI journeys | `tools/qa/journey.cjs` (3 dates, 25 years by clicking only, every tab and sub-section, no console errors, no dialogs) | Covered |
+| Layout at 7 widths, contrast, map labels, Realm, dialogs, tablets | `tools/qa/*` from 0.4.3 | Covered in headless Chrome only |
+
+## Not tested at all
+Real phones and tablets, Safari, Firefox, screen readers, high zoom, slow real networks, real old save files from players, whether any event is unreachable for a real player (47 of 161 events were not met by the bots), whether the game is fun or fair for a person.

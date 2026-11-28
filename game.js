@@ -1210,7 +1210,7 @@ function modernPortraitEra(p){
     var c = cv.getContext('2d'), serif = 'Georgia, "Iowan Old Style", Palatino, "Times New Roman", serif', ink = '#2a2118', gold = '#a87a1f', red = '#8c2f26';
     var g = c.createLinearGradient(0, 0, 0, Ht); g.addColorStop(0, '#efe5cb'); g.addColorStop(1, '#ddd0ae'); c.fillStyle = g; c.fillRect(0, 0, W, Ht);
     c.strokeStyle = ink; c.lineWidth = 6; c.strokeRect(36, 36, W - 72, Ht - 72); c.lineWidth = 2; c.strokeRect(54, 54, W - 108, Ht - 108);
-    c.textAlign = 'center'; c.fillStyle = gold; c.font = 'bold 30px ' + serif; c.fillText('HEIRS OF ALDERMERE', W / 2, 120);
+    c.textAlign = 'center'; c.fillStyle = gold; c.font = 'bold 30px ' + serif; c.fillText('HEIRS OF THE WORLD', W / 2, 120);
     c.fillStyle = ink; c.font = 'bold 76px ' + serif; c.fillText('House ' + S.house, W / 2, 215);
     c.fillStyle = red; c.font = 'italic 38px ' + serif; c.fillText(E.sub + ' · ' + S.gen + (S.gen === 1 ? ' generation' : ' generations'), W / 2, 272);
     if (img) c.drawImage(img, W / 2 - 110, 305, 220, 319);
@@ -1224,7 +1224,7 @@ function modernPortraitEra(p){
     });
     c.textAlign = 'center'; c.fillStyle = '#66584a'; c.font = 'italic 28px ' + serif;
     c.fillText(S.p.name + ' holds the house now, as ' + (S.realm && S.realm.title ? lc(H.titleName(S)) : lc(H.RANKS[S.rank].name)) + '.', W / 2, 1185);
-    c.fillStyle = gold; c.font = 'bold 24px ' + serif; c.fillText('A MEDIEVAL LIFE IN MANY GENERATIONS', W / 2, 1245);
+    c.fillStyle = gold; c.font = 'bold 24px ' + serif; c.fillText('A DYNASTY ACROSS THE GENERATIONS', W / 2, 1245);
     try { cv.toBlob(function (b) { epiBlob = b; cb(cv.toDataURL('image/png')); }, 'image/png'); } catch (e) { cb(null); }
   }
   function openEpilogue() {

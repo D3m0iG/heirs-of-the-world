@@ -8,6 +8,7 @@ function expected(){
   const html=fs.readFileSync(path.join(REPO,'index.html'),'utf8');
   const list=['index.html'];
   for(const m of html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g))list.push(m[1]);
+  for(const m of html.matchAll(/<link[^>]+rel="(?:icon|apple-touch-icon)"[^>]+href="([^"]+)"/g))list.push(m[1]);
   for(const m of html.matchAll(/<script src="([^"]+)"/g))list.push(m[1]);
   list.push('manifest.webmanifest','icon-192.png','icon-512.png');
   const img=path.join(REPO,'assets','img');
