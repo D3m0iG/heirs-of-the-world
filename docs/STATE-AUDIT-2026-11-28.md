@@ -23,7 +23,7 @@ Baseline: Beta 0.4.2j, commit abe70982cbc97e7003dee42f241657ef43af75ad. Static r
 
 ## Approved direction / proposed sequencing
 - [x] 0.4.2a–j: painterly restoration, era banners, homes, vehicles, professional wardrobe.
-- [ ] 0.4.2k: painted commercial/industrial buildings, period-appropriate coverage and integration.
+- [x] 0.4.2k: nine painted modern investment properties integrated (founding-era art; later-era variants remain an optional expansion).
 - [ ] 0.4.2l: locality art, settlement-size and era evolution.
 - [ ] 0.4.2m: event illustrations.
 - [ ] 0.4.2n: space art.
