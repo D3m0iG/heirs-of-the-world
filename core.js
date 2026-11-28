@@ -578,7 +578,7 @@
     H.BUILDING_ORDER.forEach(function (id) { if (s.builds && s.builds[id]) base += 2; });
     return Math.max(1, Math.round(esc(s, base) * diff(s).upkeep));
   }
-  function civicIncome(s) { return s.council ? esc(s, H.COUNCIL[s.council].stipend) : 0; }
+  function civicIncome(s) { return (s.council ? esc(s, H.COUNCIL[s.council].stipend) : 0)+(H.politics?H.politics.salary(s):0); }
   function yearPreview(s) {
     var rent = rentIncome(s), shop = workshopNet(s), ally = allyIncome(s), civic = civicIncome(s), cost = upkeep(s), realm = (H.realmNet ? H.realmNet(s) : 0) + (H.extraNet ? H.extraNet(s) : 0);
     return { rent: rent, shop: shop, ally: ally, civic: civic, realm: realm, cost: cost, net: rent + shop + ally + civic + realm - cost };
@@ -1400,6 +1400,7 @@
   /* ---------- the year ---------- */
 
   function milestones(s) {
+    if(H.politics)H.politics.advance(s);
     var i = eraIdx(s.year);
     if (i !== s.eraIdx) {
       var from = ERAS[s.eraIdx], to = ERAS[i];
@@ -3438,11 +3439,13 @@
   function garrison(s) { return mine(s).filter(function (id) { return !H.PROV[id].home; }).length * sc(s, 8); }
   function courtCost(s) { var n = 0; H.COURT_ORDER.forEach(function (r) { if (has(s, r)) n += sc(s, H.COURT[r].wage); }); return n + sc(s, title(s).up) + garrison(s); }
   function realmIncome(s) {
+    if(H.politics&&!H.politics.allowsFeudal(s))return 0;
     var l = mine(s).map(function (id) { return provTax(s, id); }).sort(function (a, b) { return b - a; }), cap = adminCap(s), t = 0;
     l.forEach(function (v, i) { t += i < cap ? v : Math.round(v * 0.5); });
     return t + vassalDues(s);
   }
   function realmNet(s) {
+    if(H.politics&&!H.politics.allowsFeudal(s))return 0;
     var rl = R(s);
     if (!rl.title && !mine(s).length && !rl.army) return 0;
     return realmIncome(s) - armyUpkeep(s) - courtCost(s);
@@ -3469,6 +3472,7 @@
 
   /* ---------- the year ---------- */
   function yearTick(s) {
+    if(H.politics&&!H.politics.allowsFeudal(s))return;
     var rl = R(s);
     if (!rl.title && !mine(s).length && !rl.army) return;
     var pr = title(s).yearly + Math.floor(realmFiefs(s) / 2) + (has(s, 'bishop') ? 1 : 0);
@@ -3532,6 +3536,7 @@
   }
   function becomeKing(s) {
     var rl = R(s), g;
+    if(H.politics&&!H.politics.allowsFeudal(s))return;
     rl.king = true; rl.title = 4; rl.owner.highmarch = 'me'; rl.since.highmarch = s.year - 20;
     H.PROV_ORDER.forEach(function (id) { if (H.PROV[id].home && ownerOf(s, id) === 'crown') rl.vas[id] = 55; });
     g = addPres(s, H.TITLES[4].gain);
@@ -3588,6 +3593,7 @@
 
   /* ---------- actions ---------- */
   function addActions(s, A) {
+    if(H.politics&&!H.politics.allowsFeudal(s))return;
     var rl = R(s), T = title(s), era = H.eraOf(s);
     if (s.rank < 3 && !rl.title && !mine(s).length) return;
     var locked = s.rank < 4 && !rl.title && !mine(s).length;
@@ -3910,7 +3916,7 @@
   /* ---------- API ---------- */
   H.newRealm = newRealm; H.fixRealm = fixRealm; H.realm = R;
   H.realmFiefs = realmFiefs; H.realmNet = realmNet; H.ownerOf = ownerOf; H.provsMine = mine; H.titleName = titleName;
-  H.realmWarText = warText; H.realmIncome = realmIncome; H.realmUpkeep = function (s) { return armyUpkeep(s) + courtCost(s); }; H.maxBanners = maxBanners;
+  H.realmWarText = warText; H.realmIncome = realmIncome; H.realmUpkeep = function (s) { return H.politics&&!H.politics.allowsFeudal(s)?0:armyUpkeep(s) + courtCost(s); }; H.maxBanners = maxBanners;
   H.provTax = provTax; H.vassalProvs = vassalProvs; H.realmOwned = realmOwned; H.govKid = govKid; H.realmActive = function (s) { var rl = R(s); return !!(rl.title || mine(s).length || rl.army || s.rank >= 3); };
   H.realmRatio = function (s, foe, prov) { return ratio(s, foe, prov, false); }; H.realmCourt = court; H.realmCap = capFor;
   H.eventCount = Object.keys(EV).length;
