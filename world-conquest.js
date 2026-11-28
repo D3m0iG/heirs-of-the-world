@@ -21,14 +21,14 @@ function acquire(s,a,n){var q=ensure(s),g=s.globalPower;if(!eligible(s,a,n))retu
  // Release subordinate domains rather than transferring them transitively.
  Object.keys(q.domains).filter(function(k){return q.domains[k].controller===n;}).forEach(function(k){release(s,k,'former controller lost sovereignty');});
  q.domains[n]={controller:a,since:s.year,autonomy:50,resistance:65,investment:0};
- if(g.federation){var f=g.federation;f.members=f.members.filter(function(k){return k!==n;});if(n===g.home){g.federation=null;}}
+ if(g.federation){var f=g.federation;f.members=f.members.filter(function(k){return k!==n;});if(n===g.home){g.federation=null;record(s,'The home-led federation dissolved when its founding state lost sovereignty.');}}
  if(n===g.home){var p=s.politics;p.office=null;p.candidate=null;p.termEnd=null;p.campaign=0;s.realm.king=false;s.realm.title=0;s.realm.owner={};s.realm.since={};s.realm.army=0;s.realm.war=null;s.realm.gov={};s.realm.vas={};s.realm.annexed=[];s.council=0;}
  record(s,n+' entered the administration of '+a+' after a territorial settlement. Private family assets remain separate.');
  return true;}
 function release(s,n,reason){var q=ensure(s),d=q.domains[n];if(!d)return false;delete q.domains[n];var k=[n,d.controller].sort().join('|');s.betaWorld.ceasefires[k]=s.year+8;record(s,n+' regained sovereignty ('+reason+').');return true;}
 function settle(s,w){var a=winner(w);if(!a)return false;var n=a===w.a?w.b:w.a;if(!eligible(s,a,n))return false;
  // AI territorial outcomes are deliberately uncommon and bounded.
- if(a===s.globalPower.home||n===s.globalPower.home)return false;
+ if(a===s.globalPower.home)return false;
  return acquire(s,a,n);}
 function annual(s){var q=ensure(s);if(!q||q.lastYear>=s.year)return;q.lastYear=s.year;if(s.year<1900)return;
  var g=s.globalPower;Object.keys(q.domains).forEach(function(n){var d=q.domains[n],c=s.politics.countries[n],b=g.budgets[d.controller],local=g.budgets[n];
