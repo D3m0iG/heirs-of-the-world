@@ -578,7 +578,7 @@
     H.BUILDING_ORDER.forEach(function (id) { if (s.builds && s.builds[id]) base += 2; });
     return Math.max(1, Math.round(esc(s, base) * diff(s).upkeep));
   }
-  function civicIncome(s) { return (s.council ? esc(s, H.COUNCIL[s.council].stipend) : 0)+(H.politics?H.politics.salary(s):0); }
+  function civicIncome(s) { return (s.council&&(!H.politics||H.politics.allowsFeudal(s)) ? esc(s, H.COUNCIL[s.council].stipend) : 0)+(H.politics?H.politics.salary(s):0); }
   function yearPreview(s) {
     var rent = rentIncome(s), shop = workshopNet(s), ally = allyIncome(s), civic = civicIncome(s), cost = upkeep(s), realm = (H.realmNet ? H.realmNet(s) : 0) + (H.extraNet ? H.extraNet(s) : 0);
     return { rent: rent, shop: shop, ally: ally, civic: civic, realm: realm, cost: cost, net: rent + shop + ally + civic + realm - cost };
@@ -797,6 +797,7 @@
   function councilCost(s, nxt) { return esc(s, s.place === 'hollowford' ? 20 : H.COUNCIL[nxt].cost); }
   function councilName(s) { return s.council ? (s.place === 'hollowford' && s.council === 1 ? 'Reeve' : H.COUNCIL[s.council].name) : ''; }
   function councilOffer(s) {
+    if(H.politics&&!H.politics.allowsFeudal(s))return null;
     var nxt = s.council + 1, vil = s.place === 'hollowford';
     if (nxt > 2 || (vil && nxt > 1)) return null;
     var C = H.COUNCIL[nxt], c = councilCost(s, nxt);
@@ -4169,6 +4170,7 @@
     });
   }
   function roleActions(s, A) {
+    if(H.politics&&!H.politics.allowsFeudal(s))return;
     if (s.rank < 3) return;
     var rows = [];
     H.ROLE_ORDER.forEach(function (role) {
@@ -4275,6 +4277,7 @@
   H.dipState = function (s) { return { treaty: treatiesOn(s), ally: allies(s), vassal: vassals(s), spy: FOREIGN.filter(function (k) { return spyOn(s, k); }) }; };
 
   function dipActions(s, A) {
+    if(H.politics&&!H.politics.allowsFeudal(s))return;
     if (!dipOpen(s)) return;
     var rl = R(s), d = D(s), rows = [], atWar = function (k) { return rl.war && rl.war.foe === k; }, wedKid = adultKids(s).filter(function (k) { return !k.role && !k.spouse && !k.destiny && govIds(s).indexOf(k.id) < 0; })[0];
     FOREIGN.forEach(function (k) {
