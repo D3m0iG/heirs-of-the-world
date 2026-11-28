@@ -689,3 +689,48 @@ body{background:radial-gradient(circle at top,#1d3227 0,#0e1c16 60%,#09120f 100%
 
 /* Beta 0.4.3 — visible warning when saving fails */
 .save-warn{margin:0 0 var(--sp-3);padding:9px var(--sp-5);border:1px solid var(--c-warn-line);border-radius:var(--radius-md);background:var(--c-warn-bg);color:var(--c-warn-text);font:600 .8125rem/1.35 var(--sans)}
+
+/* ===== Beta 0.4.3 — Life screen: compact header, one-line place note, first action above the fixed bars ===== */
+.geo-line{padding-top:var(--sp-1);padding-bottom:var(--sp-1);font-size:var(--fs-72);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-bar{padding-top:var(--sp-1);padding-bottom:var(--sp-1)}
+.top-bar button{min-height:34px;padding-top:3px;padding-bottom:3px}
+.top-main,.top-main.slim{padding-top:var(--sp-2);padding-bottom:var(--sp-2)}
+.top-main .armsbtn{min-height:0;min-width:38px}
+.top-main .armsbtn .arms{width:34px;height:41px}
+.v5-hud{padding-top:0}
+.v5-stat{padding-top:var(--sp-1);padding-bottom:5px}
+.v5-life.stack.tight{gap:var(--sp-3)}
+/* The profile link sits under the portrait instead of taking a full row of its own. */
+.v5-hero{position:relative}
+.v5-hero .person{min-height:130px;align-items:flex-start}
+.v5-hero .v8-portrait-wrap{margin-bottom:36px}
+.v5-hero .v8-profile-link{position:absolute;left:11px;bottom:9px;width:78px;min-height:32px;padding:2px var(--sp-2);font-size:var(--fs-72);justify-content:center;gap:var(--sp-2)}
+.v5-hero .v8-profile-link span{font-size:var(--fs-100);line-height:1}
+/* Only the latest news line shows; the rest opens on tap. */
+.recent-more>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:var(--sp-3)}
+.recent-more>summary::-webkit-details-marker{display:none}
+.recent-more>summary p{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;margin:0}
+.recent-more[open]>summary p{display:block;-webkit-line-clamp:unset}
+.recent-count{flex:none;font-size:var(--fs-68);opacity:.75;white-space:nowrap}
+/* Screens that are not very tall: the trade picker moves under the decisions, and below 820px the decorative banner gives way. */
+@media (max-height:920px){
+  .v5-life>.sec:not(.v5-actionpanel){order:3}
+}
+@media (max-height:820px){
+  .top>.scene{display:none}
+  .v5-life.stack.tight{gap:var(--sp-2)}
+}
+@media (min-height:821px) and (max-height:899px){
+  .top>.scene{max-height:88px;object-fit:cover}
+}
+/* Short phones: the fixed bars slim down; art strip, count line and secondary controls give way to the decisions. */
+@media (max-height:700px){
+  .cta{padding-top:var(--sp-2);padding-bottom:var(--sp-1)}
+  .cta .primary{min-height:46px;padding-top:5px;padding-bottom:5px}
+  .v5-art{display:none}
+  .v5-actionpanel .v5-subline{display:none}
+  .top-main .yr,.top-main.slim .yr{font-size:1.6rem}
+  .v5-hero .v5-kicker{display:none}
+  .v5-stat .v5-symbol{display:none}
+  .v5-life>.hint,.v5-life>.recent,.v5-life>.v9-summary-link{order:3}
+}

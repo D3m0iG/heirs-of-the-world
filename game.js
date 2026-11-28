@@ -381,8 +381,10 @@ function modernPortraitEra(p){
   function recentHTML() {
     var cnt = Math.min(S.n - mark, 4);
     if (cnt <= 0) return '';
-    var rows = S.log.slice(-cnt).map(function (l) { return '<p class="k-' + h(l.k) + '">' + h(l.t) + '</p>'; }).join('');
-    return '<div class="recent" aria-live="polite">' + rows + '</div>';
+    var items = S.log.slice(-cnt).map(function (l) { return '<p class="k-' + h(l.k) + '">' + h(l.t) + '</p>'; });
+    /* 0.4.3: with several new entries only the latest shows; tapping it opens the rest (keeps the decisions near the top). */
+    if (items.length < 2) return '<div class="recent" aria-live="polite">' + items.join('') + '</div>';
+    return '<div class="recent" aria-live="polite"><details class="recent-more"><summary>' + items[items.length - 1] + '<span class="recent-count" aria-hidden="true">+' + (items.length - 1) + ' earlier</span></summary>' + items.slice(0, -1).reverse().join('') + '</details></div>';
   }
 
   function tradePicker() {
@@ -435,7 +437,7 @@ function modernPortraitEra(p){
       '<div class="pbody"><span class="v5-kicker">CURRENT HEIR · GEN '+S.gen+'</span><div class="pname">'+h(p.name)+', '+p.age+'</div>'+ 
       '<div class="small muted">'+h(rk.name)+' · '+h(H.placeOf(S).name)+'</div><div class="v5-trade">'+h(H.TRADES[p.trade].name)+' · '+h(H.gradeName(p.lv[p.trade]||0))+'</div>'+ 
       '<div class="hp-row">'+healthBar(p.health)+'<span class="small">'+p.health+'</span></div>'+ 
-      '<div class="chips">'+traitChips(p.traits)+(p.apt?'<span class="chip gold">Gift: '+h(H.TRADES[p.apt].name)+'</span>':'')+officeChips()+'</div></div></div><button class="v8-profile-link" data-a="dynprofile" data-v="self" type="button">Character profile <span>›</span></button></section>'+ 
+      '<div class="chips">'+traitChips(p.traits)+(p.apt?'<span class="chip gold">Gift: '+h(H.TRADES[p.apt].name)+'</span>':'')+officeChips()+'</div></div></div><button class="v8-profile-link" data-a="dynprofile" data-v="self" type="button">Profile <span>›</span></button></section>'+ 
       (S.realm&&S.realm.war?'<div class="warbar" role="note"><b>At war.</b> '+h(H.realmWarText(S))+'</div>':'')+recentHTML()+(S.v9Last?'<button class="ghost v9-summary-link" data-a="v9last">Annual review · '+S.v9Last.year+' ›</button>':'')+tradePicker()+v5ActionPanel('Life')+hintHTML()+'</main>';
   }
   function v5Subnav(items,active) {
@@ -1075,6 +1077,7 @@ function modernPortraitEra(p){
   function rulesSheet() {
     return '<h2 id="sheet-title">How it works</h2><ul class="bul">' +
       '<li>Each year you have two actions: work, learn, court, buy, travel. Then you pass the year. Events come along and ask you to decide.</li>' +
+      '<li>Places are real-world territories, but the governments are simulated: each country can change its regime on its own, in an alternate history.</li>' +
       '<li>Gold keeps the household going. If it runs out you go hungry and lose health and prestige.</li>' +
       '<li>Prestige is your score. It comes from rank, property, marriages, children, great deeds and the Church.</li>' +
       '<li>When you die, pick an heir from your children or grandchildren. They keep the house, part of the gold, and what they learned from you. The lord takes a heriot first.</li>' +
@@ -1269,7 +1272,7 @@ function modernPortraitEra(p){
       v5Actions = H.listActions(S);
       var body = tab === 'life' ? lifeHTML() : v5Other();
       var loc=H.geo.current(S), birth=H.geo.birthplace(S.geography);
-      var geoNote=loc&&birth?'<div class="pad small muted" style="padding-top:6px;padding-bottom:6px">'+h(H.geo.countryName(S.geography)+' · '+loc.name+' · Born in '+birth.name)+'<br>Real-world territories · dynamic alternate-history governments</div>':'';
+      var geoNote=loc&&birth?'<div class="pad small muted geo-line" title="Real-world territories · dynamic alternate-history governments">'+h(H.geo.countryName(S.geography)+' · '+loc.name+' · Born in '+birth.name)+'</div>':'';
       app.innerHTML = (saveFailed ? '<p class="save-warn" role="alert">Could not save on this device (storage may be full or blocked). Your progress is kept only while this page stays open. Use Menu → Save and load to export a save code.</p>' : '') + topHTML() + geoNote + v5HUD() + body + v5Year() + tabsHTML();
       app.setAttribute('data-tab',tab);
     }
