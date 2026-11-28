@@ -31,7 +31,8 @@
 
   H.hooks = { actions: [], year: [], succeed: [], ach: [] };
   H.VERSION = 6;
-  H.START_YEAR = 1250;
+  H.START_YEAR = 1000;
+  H.LEGACY_START_YEAR = 1250;
   H.END_YEAR = 2100; // dynasty milestone, not a hard end
   H.ACTS_PER_YEAR = 2;
   H.ADULT_AGE = 16;
@@ -40,7 +41,7 @@
 
   /* ---------- eras ---------- */
   H.ERAS = [
-    { id: 'landed', name: 'The Landed Age', short: 'Landed', from: 1250, prices: 1.0,
+    { id: 'landed', name: 'The Landed Age', short: 'Landed', from: 1000, prices: 1.0,
       mult: { farmer: 1.0, smith: 1.0, merchant: 0.8, innkeeper: 1.0, soldier: 1.0, cleric: 1.0, scribe: 0.9, physician: 1.0 },
       text: 'The old wars are over and the realm has settled. Land is power, and those who work it pay dues to those who hold it.' },
     { id: 'fairs', name: 'The Age of Fairs', short: 'Fairs', from: 1300, prices: 1.15,
@@ -97,8 +98,8 @@
   H.PLACE_ORDER = ['hollowford', 'stonebridge', 'merrowport', 'highcrest'];
   H.MOVE_COST = 35;
   H.GOODS = {
-    grain: { name: 'grain', from: 1250 }, wool: { name: 'wool', from: 1250 }, iron: { name: 'iron', from: 1250 },
-    cloth: { name: 'cloth', from: 1250 }, wine: { name: 'wine', from: 1250 }, spice: { name: 'spice', from: 1415 }
+    grain: { name: 'grain', from: 1000 }, wool: { name: 'wool', from: 1000 }, iron: { name: 'iron', from: 1000 },
+    cloth: { name: 'cloth', from: 1000 }, wine: { name: 'wine', from: 1000 }, spice: { name: 'spice', from: 1415 }
   };
   H.SEASONS = [
     { id: 'summer', name: 'Spring and summer', short: 'Summer', mult: { farmer: 1.3, mason: 1.15, navigator: 1.2, soldier: 1.0 }, lesson: 1 },
@@ -125,19 +126,24 @@
   H.STAFF_ORDER = ['steward', 'nanny'];
   /* Founder perks: one for each achievement earned in any earlier run. */
   H.SCENARIOS = {
-    standard: { year: 1250, name: 'The Landed Age, 1250', text: 'The earliest start: build a dynasty across the centuries.' },
+    foundation: { year: 1000, name: 'The Age of Foundations, 1000', text: 'Begin amid emerging kingdoms and rival noble houses. Build your own legacy in an alternate history.' },
+    highmedieval: { year: 1150, name: 'The Age of Kingdoms, 1150', text: 'A world of growing towns, royal courts and territorial ambition.' },
+    standard: { year: 1250, name: 'The Landed Age, 1250', text: 'Build a dynasty from medieval fields and established kingdoms.' },
     plague:   { year: 1348, name: 'The Grey Death, 1348', text: 'The plague is at the harbour gates. Survive it, then rebuild a house in a changed world.' },
     sail:     { year: 1415, name: 'The Age of Sail, 1415', text: 'Ships leave Merrowport for far coasts. Trade, navigators and colonies reward the bold.' },
     crowns:   { year: 1580, name: 'The Age of Crowns, 1580', text: 'Begin among courts and wars, with the oldest houses already well established.' },
-    empire:   { year: 1500, name: 'The Age of Empire, 1500', text: 'An age of expanding trade and exploration.' },
+    empire:   { year: 1500, name: 'The Age of Discovery, 1500', text: 'Ocean voyages, maritime trade and overseas expansion open new paths to wealth.' },
     reason:   { year: 1700, name: 'The Age of Reason, 1700', text: 'Learning, medicine and commerce grow in importance.' },
     industrial: { year: 1800, name: 'The Industrial Age, 1800', text: 'An industrial-era start (experimental simulation).' },
     midindustrial: { year: 1850, name: 'Industrial Expansion, 1850', text: 'Begin midway through the Industrial Age (experimental).' },
     modern:   { year: 1900, name: 'The Modern Age, 1900', text: 'Begin in the twentieth century (experimental).' },
+    greatwar: { year: 1914, name: 'The Age of Global Conflict, 1914', text: 'Begin in an age of international tension and industrial change. Historical wars are not yet simulated.' },
+    reconstruction: { year: 1945, name: 'The Age of Reconstruction, 1945', text: 'Rebuild a family fortune at the dawn of a new international order.' },
     postwar:  { year: 1950, name: 'The Post-war Age, 1950', text: 'Begin in the mid-twentieth century (experimental).' },
+    digital: { year: 1980, name: 'The Digital Revolution, 1980', text: 'Personal computing and emerging technology businesses offer new career and investment opportunities.' },
     global:   { year: 2000, name: 'The Global Age, 2000', text: 'Begin in the new millennium (experimental).' }
   };
-  H.SCENARIO_ORDER = ['standard', 'plague', 'sail', 'empire', 'crowns', 'reason', 'industrial', 'midindustrial', 'modern', 'postwar', 'global'];
+  H.SCENARIO_ORDER = ['foundation', 'highmedieval', 'standard', 'plague', 'sail', 'empire', 'crowns', 'reason', 'industrial', 'midindustrial', 'modern', 'greatwar', 'reconstruction', 'postwar', 'digital', 'global'];
   H.ARMS_COLORS = {
     red: { name: 'Red', hex: '#8c2f26' }, blue: { name: 'Blue', hex: '#2f5d9c' }, green: { name: 'Green', hex: '#3f6b34' },
     black: { name: 'Black', hex: '#2b2b30' }, purple: { name: 'Purple', hex: '#5b3f8c' }, gold: { name: 'Gold', hex: '#c9962b' }, white: { name: 'Silver', hex: '#e8e4d8' }
@@ -173,21 +179,21 @@
 
   /* ---------- trades ---------- */
   H.TRADES = {
-    farmer:    { name: 'Farmer',    base: 9,  vari: 0.15, wear: 1, entry: 0,   lesson: 4,  from: 1250, minRank: 0, note: 'Anyone can work a field. Poor pay, but steady.' },
-    smith:     { name: 'Smith',     base: 13, vari: 0.15, wear: 2, entry: 40,  lesson: 9,  from: 1250, minRank: 0, note: 'Safe, well paid, hard on the body.' },
-    merchant:  { name: 'Merchant',  base: 12, vari: 0.5,  wear: 1, entry: 50,  lesson: 10, from: 1250, minRank: 0, note: 'Uncertain pay. The richer you are, the more you earn.' },
-    innkeeper: { name: 'Innkeeper', base: 12, vari: 0.3,  wear: 1, entry: 60,  lesson: 10, from: 1250, minRank: 0, note: 'Good money and good gossip. Taverns attract trouble.' },
-    soldier:   { name: 'Soldier',   base: 13, vari: 0.3,  wear: 2, entry: 30,  lesson: 7,  from: 1250, minRank: 0, risk: 0.05, riskHit: 15, note: 'Paid in coin and scars. Never conscripted for free.' },
-    cleric:    { name: 'Cleric',    base: 8,  vari: 0.1,  wear: 0, entry: 20,  lesson: 5,  from: 1250, minRank: 0, pres: 1, note: 'Poor pay, but every year of service earns standing.' },
-    scribe:    { name: 'Scribe',    base: 14, vari: 0.2,  wear: 0, entry: 80,  lesson: 12, from: 1250, minRank: 1, note: 'Clerks read and write. Cheaper petitions to the crown.' },
-    physician: { name: 'Physician', base: 17, vari: 0.2,  wear: 1, entry: 130, lesson: 16, from: 1250, minRank: 1, note: 'Treats your own family for free. Needed most in plague years.' },
+    farmer:    { name: 'Farmer',    base: 9,  vari: 0.15, wear: 1, entry: 0,   lesson: 4,  from: 1000, minRank: 0, note: 'Anyone can work a field. Poor pay, but steady.' },
+    smith:     { name: 'Smith',     base: 13, vari: 0.15, wear: 2, entry: 40,  lesson: 9,  from: 1000, minRank: 0, note: 'Safe, well paid, hard on the body.' },
+    merchant:  { name: 'Merchant',  base: 12, vari: 0.5,  wear: 1, entry: 50,  lesson: 10, from: 1000, minRank: 0, note: 'Uncertain pay. The richer you are, the more you earn.' },
+    innkeeper: { name: 'Innkeeper', base: 12, vari: 0.3,  wear: 1, entry: 60,  lesson: 10, from: 1000, minRank: 0, note: 'Good money and good gossip. Taverns attract trouble.' },
+    soldier:   { name: 'Soldier',   base: 13, vari: 0.3,  wear: 2, entry: 30,  lesson: 7,  from: 1000, minRank: 0, risk: 0.05, riskHit: 15, note: 'Paid in coin and scars. Never conscripted for free.' },
+    cleric:    { name: 'Cleric',    base: 8,  vari: 0.1,  wear: 0, entry: 20,  lesson: 5,  from: 1000, minRank: 0, pres: 1, note: 'Poor pay, but every year of service earns standing.' },
+    scribe:    { name: 'Scribe',    base: 14, vari: 0.2,  wear: 0, entry: 80,  lesson: 12, from: 1000, minRank: 1, note: 'Clerks read and write. Cheaper petitions to the crown.' },
+    physician: { name: 'Physician', base: 17, vari: 0.2,  wear: 1, entry: 130, lesson: 16, from: 1000, minRank: 1, note: 'Treats your own family for free. Needed most in plague years.' },
     mason:     { name: 'Mason',     base: 15, vari: 0.2,  wear: 2, entry: 45,  lesson: 10, from: 1300, minRank: 0, note: 'Churches and city walls pay well for good stone.' },
     navigator: { name: 'Navigator', base: 22, vari: 0.5,  wear: 3, entry: 90,  lesson: 16, from: 1415, minRank: 1, risk: 0.08, riskHit: 18, note: 'The richest trade and the most dangerous.' }
   };
   H.TRADE_ORDER = ['farmer', 'smith', 'merchant', 'innkeeper', 'soldier', 'cleric', 'scribe', 'physician', 'mason', 'navigator'];
 
   /* World careers: numeric values are game balance, not real salaries. */
-  var careerRows=[["banker","Banker",1700,23,105,14,0,0.35,1,1,"Manage loans and capital; earnings vary with business conditions.",[0.65,1.15,1.2,1.35]],["researcher","Researcher",1700,21,100,15,0,0.18,1,1,"Research and scholarship reward sustained education.",[0.8,1,1.05,1.4]],["laborer","Factory worker",1800,13,22,6,2,0.12,0,0,"Accessible industrial employment with modest pay.",[1,1.25,1.2,1.05]],["industrialist","Industrialist",1800,28,150,20,1,0.4,1,1,"Manage industrial production and accept variable profits.",[0.8,1.25,1.35,1.2]],["engineer","Engineer",1800,25,120,18,1,0.15,1,1,"Design machinery and infrastructure.",[0.9,1.2,1.15,1.25]],["train_driver","Train driver",1850,21,75,12,2,0.15,1,0,"Operate rail services; the work is physically demanding.",[0.85,1.15,1.1,1.2]],["journalist","Journalist",1850,20,65,11,0,0.3,1,1,"Report on trade, society and politics.",[0.8,1.05,1.1,1.3]],["entrepreneur","Entrepreneur",1850,27,120,18,1,0.45,1,1,"Build commercial ventures; returns are uncertain.",[0.9,1.2,1.25,1.3]],["mechanic","Mechanic",1900,23,65,12,1,0.14,0,0,"Maintain and repair machinery and motor vehicles.",[1.05,1.2,1.2,1.15]],["electrician","Electrician",1900,24,80,13,1,0.15,0,0,"Install and maintain electrical systems.",[1,1.15,1.15,1.25]],["pilot","Pilot",1903,30,160,20,1,0.25,1,0,"Train to fly aircraft; this profession unlocks after 1900.",[0.8,1.05,1.2,1.35]],["aircraft_mechanic","Aircraft mechanic",1950,28,100,16,1,0.15,1,0,"Inspect and maintain aircraft and their systems.",[0.85,1.05,1.2,1.25]],["aerospace_engineer","Aerospace engineer",1950,34,170,23,1,0.16,1,1,"Design and develop aircraft and aerospace systems.",[0.8,1.1,1.2,1.35]],["scientist","Scientist",1950,30,135,19,0,0.18,1,1,"Investigate new materials, medicine and technology.",[0.85,1.05,1.1,1.35]],["lawyer","Lawyer",1950,29,130,18,0,0.22,1,1,"Provide legal advice and representation.",[0.8,1.1,1.15,1.35]],["programmer","Software developer",2000,34,110,16,0,0.18,1,0,"Build software and digital services.",[1.05,1.15,1.2,1.3]],["investor","Investor",2000,32,170,22,0,0.5,1,0,"Invest capital; earnings fluctuate substantially.",[0.9,1.05,1.2,1.35]],["tech_entrepreneur","Tech entrepreneur",2000,38,190,24,1,0.45,1,1,"Develop technology businesses with uncertain returns.",[0.9,1.15,1.2,1.35]],["robotics_engineer","Robotics engineer",2050,41,180,25,1,0.15,1,1,"Speculative future career designing automated systems.",[1,1.15,1.2,1.35]],["ai_specialist","AI specialist",2050,43,185,26,0,0.2,1,1,"Speculative future career building intelligent systems.",[1.05,1.15,1.2,1.35]],["astronaut","Astronaut",2050,45,230,30,2,0.25,1,1,"Speculative future career in space operations; travel systems pending.",[0.8,1.05,1.2,1.4]]];
+  var careerRows=[["banker","Banker",1700,23,105,14,0,0.35,1,1,"Manage loans and capital; earnings vary with business conditions.",[0.65,1.15,1.2,1.35]],["researcher","Researcher",1700,21,100,15,0,0.18,1,1,"Research and scholarship reward sustained education.",[0.8,1,1.05,1.4]],["laborer","Factory worker",1800,13,22,6,2,0.12,0,0,"Accessible industrial employment with modest pay.",[1,1.25,1.2,1.05]],["industrialist","Industrialist",1800,28,150,20,1,0.4,1,1,"Manage industrial production and accept variable profits.",[0.8,1.25,1.35,1.2]],["engineer","Engineer",1800,25,120,18,1,0.15,1,1,"Design machinery and infrastructure.",[0.9,1.2,1.15,1.25]],["train_driver","Train driver",1850,21,75,12,2,0.15,1,0,"Operate rail services; the work is physically demanding.",[0.85,1.15,1.1,1.2]],["journalist","Journalist",1850,20,65,11,0,0.3,1,1,"Report on trade, society and politics.",[0.8,1.05,1.1,1.3]],["entrepreneur","Entrepreneur",1850,27,120,18,1,0.45,1,1,"Build commercial ventures; returns are uncertain.",[0.9,1.2,1.25,1.3]],["mechanic","Mechanic",1900,23,65,12,1,0.14,0,0,"Maintain and repair machinery and motor vehicles.",[1.05,1.2,1.2,1.15]],["electrician","Electrician",1900,24,80,13,1,0.15,0,0,"Install and maintain electrical systems.",[1,1.15,1.15,1.25]],["pilot","Pilot",1903,30,160,20,1,0.25,1,0,"Train to fly aircraft; this profession unlocks after 1900.",[0.8,1.05,1.2,1.35]],["aircraft_mechanic","Aircraft mechanic",1950,28,100,16,1,0.15,1,0,"Inspect and maintain aircraft and their systems.",[0.85,1.05,1.2,1.25]],["aerospace_engineer","Aerospace engineer",1950,34,170,23,1,0.16,1,1,"Design and develop aircraft and aerospace systems.",[0.8,1.1,1.2,1.35]],["scientist","Scientist",1950,30,135,19,0,0.18,1,1,"Investigate new materials, medicine and technology.",[0.85,1.05,1.1,1.35]],["lawyer","Lawyer",1950,29,130,18,0,0.22,1,1,"Provide legal advice and representation.",[0.8,1.1,1.15,1.35]],["programmer","Software developer",1980,34,110,16,0,0.18,1,0,"Build software and digital services.",[1.05,1.15,1.2,1.3]],["investor","Investor",2000,32,170,22,0,0.5,1,0,"Invest capital; earnings fluctuate substantially.",[0.9,1.05,1.2,1.35]],["tech_entrepreneur","Tech entrepreneur",2000,38,190,24,1,0.45,1,1,"Develop technology businesses with uncertain returns.",[0.9,1.15,1.2,1.35]],["robotics_engineer","Robotics engineer",2050,41,180,25,1,0.15,1,1,"Speculative future career designing automated systems.",[1,1.15,1.2,1.35]],["ai_specialist","AI specialist",2050,43,185,26,0,0.2,1,1,"Speculative future career building intelligent systems.",[1.05,1.15,1.2,1.35]],["astronaut","Astronaut",2050,45,230,30,2,0.25,1,1,"Speculative future career in space operations; travel systems pending.",[0.8,1.05,1.2,1.4]]];
   careerRows.forEach(function(a){
     var id=a[0]; H.TRADES[id]={name:a[1],from:a[2],base:a[3],entry:a[4],lesson:a[5],wear:a[6],vari:a[7],minRank:a[8],pres:a[9],note:a[10],modern:true};
     H.TRADE_ORDER.push(id);
@@ -232,14 +238,14 @@
     ['hotel','Hotel','hotels',1900,1450,135,2,24,2],
     ['office_block','Office building','office buildings',1950,1700,160,3,30,2],
     ['logistics_center','Logistics center','logistics centers',1950,1250,115,3,22,1],
-    ['tech_company','Technology company','technology companies',2000,2100,210,3,40,2],
+    ['tech_company','Technology company','technology companies',1980,2100,210,3,40,2],
     ['skyscraper','Skyscraper','skyscrapers',2000,4000,380,2,60,3],
     ['robotics_lab','Robotics laboratory','robotics laboratories',2050,4800,445,2,75,3]
   ];
   investments.forEach(function(a){H.PROPS.push({id:a[0],name:a[1],plural:a[2],from:a[3],price:a[4],rent:a[5],max:a[6],pres:a[7],rank:a[8]});});
   H.propertyAvailable=function(s,p){return !p.from||s.year>=p.from;};
   H.VEHICLES=[
-    {id:'horse',name:'Riding horse',from:1250,price:45,maintenance:3,discount:.12},
+    {id:'horse',name:'Riding horse',from:1000,price:45,maintenance:3,discount:.12},
     {id:'carriage',name:'Carriage',from:1500,price:100,maintenance:5,discount:.20},
     {id:'bicycle',name:'Bicycle',from:1850,price:55,maintenance:1,discount:.15},
     {id:'motorcar',name:'Early motorcar',from:1900,price:210,maintenance:9,discount:.30},
@@ -722,7 +728,8 @@
       var ps = H.PERK_START && H.PERK_START[id]; if (ps) { s.gold += ps.gold || 0; s.prestige += ps.pres || 0; }
     });
     makeRivals(s);
-    if (SC.year > H.START_YEAR) { var y0 = s.year; for (var yy = H.START_YEAR; yy < y0; yy++) { s.year = yy; rivalsTick(s, 1); } s.year = y0; s.rivals.forEach(function (rv) { rv.prestige = Math.round(rv.prestige * 0.7); }); }
+    var rivalStart=SC.year>=H.LEGACY_START_YEAR?H.LEGACY_START_YEAR:H.START_YEAR;
+    if (SC.year > rivalStart) { var y0 = s.year; for (var yy = rivalStart; yy < y0; yy++) { s.year = yy; rivalsTick(s, 1); } s.year = y0; s.rivals.forEach(function (rv) { rv.prestige = Math.round(rv.prestige * 0.7); }); }
     marketInit(s);
     if (perk(s, 'mayor')) s.rivals.forEach(function (rv) { rv.rel = 1; });
     if (perk(s, 'patron') && s.rivals.length) s.rivals[0].rel = 1;
@@ -749,7 +756,7 @@
     if (!o.origin) o.origin = 'serf';
     if (!H.DIFF[o.diff]) o.diff = 'normal';
     if (!o.cargoTrips) o.cargoTrips = 0;
-    if (!o.start) o.start = H.START_YEAR;
+    if (!o.start) o.start = (H.SCENARIOS[o.scenario]||H.SCENARIOS.standard).year;
     if (!o.scenario) o.scenario = 'standard';
     if (!o.arms) o.arms = randomArms();
     if (!o.offers) o.offers = [];
@@ -1410,7 +1417,7 @@
       s.prestige += bonus;
       log(s, 'House ' + s.house + ' reached ' + H.END_YEAR + ': +' + bonus + ' prestige.', 'milestone');
       notice(s, { type: 'win', title: 'You reached ' + H.END_YEAR,
-        text: 'House ' + s.house + ' has lasted ' + (H.END_YEAR - (s.start || H.START_YEAR)) + ' years and ' + plural(s.gen, 'generation') + '.' + (pl === 1 ? ' It stands first among the houses of the region.' : ' It stands ' + ['', 'first', 'second', 'third', 'fourth'][pl] + ' among the houses of the region.') + ' This is a dynasty milestone, not the end: keep playing and build your legacy.' });
+        text: 'House ' + s.house + ' has lasted ' + (H.END_YEAR - (s.start || H.LEGACY_START_YEAR)) + ' years and ' + plural(s.gen, 'generation') + '.' + (pl === 1 ? ' It stands first among the houses of the region.' : ' It stands ' + ['', 'first', 'second', 'third', 'fourth'][pl] + ' among the houses of the region.') + ' This is a dynasty milestone, not the end: keep playing and build your legacy.' });
     }
   }
 
@@ -1625,7 +1632,7 @@
     var best = s.best || { council: 0, guild: 0 };
     var test = {
       gen3: s.gen >= 3, gen8: s.gen >= 8, noble: maxRank >= 4, keep: maxHouse >= 5, master: maxLv >= 5, rich: maxGold >= 1000,
-      relics: missingRelics(s).length === 0, first: myPlace(s) === 1 && s.year > (s.start || H.START_YEAR) + 40, plague: !!s.plagueCame && s.year > 1352,
+      relics: missingRelics(s).length === 0, first: myPlace(s) === 1 && s.year > (s.start || H.LEGACY_START_YEAR) + 40, plague: !!s.plagueCame && s.year > 1352,
       mayor: best.council >= 2, gmaster: best.guild >= 3, long: longest >= 75, end: !!s.won, landed: (s.props.estate || 0) > 0
     };
     H.hooks.ach.forEach(function (f) { f(s, test); });
@@ -1636,12 +1643,12 @@
   /* ---------- hints ---------- */
   var TIPS = [
     { id: 'acts', t: 'Each year you have actions, one for each season. Pick them, then press Pass the year. Unused actions are lost.', when: function () { return true; } },
-    { id: 'season', t: 'Summer favours farmers, masons and sailors. Winter favours innkeepers, scribes and smiths, and lessons are cheaper in winter.', when: function (s) { return s.year > H.START_YEAR; } },
-    { id: 'trade', t: 'Farming pays little. Under Life, Learn a trade, then choose it as your work with the picker below.', when: function (s) { return s.year > H.START_YEAR + 1 && s.p.trade === 'farmer' && s.gold >= 30; } },
+    { id: 'season', t: 'Summer favours farmers, masons and sailors. Winter favours innkeepers, scribes and smiths, and lessons are cheaper in winter.', when: function (s) { return s.year > (s.start || H.LEGACY_START_YEAR); } },
+    { id: 'trade', t: 'Farming pays little. Under Life, Learn a trade, then choose it as your work with the picker below.', when: function (s) { return s.year > (s.start || H.LEGACY_START_YEAR) + 1 && s.p.trade === 'farmer' && s.gold >= 30; } },
     { id: 'free', t: 'Under Standing you can buy your freedom. Freemen may move, buy land and learn clerical trades.', when: function (s) { var pr = promotion(s); return s.rank === 0 && pr && !pr.needs.length && s.gold >= pr.cost; } },
     { id: 'marry', t: 'Under Family, Seek a match. A spouse brings a dowry, and only your children can inherit the house.', when: function (s) { return !s.spouse && s.p.age >= 19; } },
     { id: 'child', t: 'You are married. Try for a child under Family: when you die, one child takes over the house.', when: function (s) { return s.spouse && !s.kids.length; } },
-    { id: 'map', t: 'Open the Realm tab for the kingdom map. Free people can move to other towns or haul cargo between them for profit.', when: function (s) { return s.rank >= 1 && s.year > H.START_YEAR + 4; } },
+    { id: 'map', t: 'Open the Realm tab for the kingdom map. Free people can move to other towns or haul cargo between them for profit.', when: function (s) { return s.rank >= 1 && s.year > (s.start || H.LEGACY_START_YEAR) + 4; } },
     { id: 'will', t: 'Open the Menu to choose a will. It decides how your gold is shared among your children.', when: function (s) { return s.p.age >= 40; } },
     { id: 'goals', t: 'Tap Goals above for three aims this generation. Reaching one earns prestige at once.', when: function (s) { return s.year > s.start + 1 && (s.goals || []).length > 0; } },
     { id: 'offers', t: 'A proposal for one of your children has arrived. Choose Answer a proposal under Family before it lapses.', when: function (s) { return (s.offers || []).length > 0; } },
@@ -1665,7 +1672,7 @@
     hist.forEach(function (h) { (gens[h.g] = gens[h.g] || []).push(h); });
     var first = s.ancestors[0] || { name: s.p.name, born: s.year - s.p.age, trade: s.p.trade };
     var org = { serf: 'a serf bound to the lord\'s land', craftsman: 'a freeman craftsman', gentleman: 'a gentleman\'s younger child without land' }[s.origin] || 'a commoner';
-    out.push('House ' + s.house + ' was founded in ' + (s.start || H.START_YEAR) + ' in ' + PLACES[s.ancestors.length ? s.ancestors[0].place : s.place].name + ' by ' + first.name + ', ' + org + '. This book records ' + plural(s.gen, 'generation') + ' of the family up to the year ' + s.year + '.');
+    out.push('House ' + s.house + ' was founded in ' + (s.start || H.LEGACY_START_YEAR) + ' in ' + PLACES[s.ancestors.length ? s.ancestors[0].place : s.place].name + ' by ' + first.name + ', ' + org + '. This book records ' + plural(s.gen, 'generation') + ' of the family up to the year ' + s.year + '.');
     function pick5(list) {
       var keep = list.filter(function (h) { return h.k !== 'era'; });
       if (keep.length <= 5) return keep;
@@ -3925,7 +3932,7 @@
 
   /* ---------- patronage of the arts ---------- */
   H.PATRONS = {
-    poet:    { name: 'Fund a court poet',            cost: 50,  gain: 5,  from: 1250, text: 'Verses in your honour are sung in every hall in the county.' },
+    poet:    { name: 'Fund a court poet',            cost: 50,  gain: 5,  from: 1000, text: 'Verses in your honour are sung in every hall in the county.' },
     scholar: { name: 'Endow a scholar',              cost: 110, gain: 10, from: 1300, text: 'A poor scholar is kept at the Studium in your family\'s name.' },
     window:  { name: 'Pay for a cathedral window',   cost: 240, gain: 21, from: 1300, text: 'Coloured glass with your arms in the corner, for as long as the church stands.' },
     painter: { name: 'Commission a family portrait', cost: 180, gain: 15, from: 1415, text: 'A painter from the sea cities captures the whole household.' },
@@ -4767,7 +4774,7 @@
      The epilogue
      ============================================================ */
   H.epilogue = function (s) {
-    var years = s.year - (s.start || H.START_YEAR), p = H.book(s), rl = R(s), best = rl.title;
+    var years = s.year - (s.start || H.LEGACY_START_YEAR), p = H.book(s), rl = R(s), best = rl.title;
     s.ancestors.forEach(function (a) { best = Math.max(best, a.title || 0); });
     var bestName = best ? H.TITLES[best].m : (s.rank >= 4 ? 'Noble' : H.RANKS[s.rank].name);
     var cols = colCount(s), dip = s.dip ? { a: allies(s).length, v: vassals(s).length } : { a: 0, v: 0 };
@@ -4781,8 +4788,8 @@
       ['Provinces', String(H.realmFiefs(s))], ['Colonies', String(cols)], ['Battles won', String(rl.won)], ['Verdict', verdict]];
     var paras = p.concat(extra);
     var title = 'The Book of House ' + s.house;
-    var text = title + '\n' + (s.start || H.START_YEAR) + '–' + s.year + ' · ' + plural(s.gen, 'generation') + ' · ' + s.prestige + ' prestige · ' + verdict + '\n\n' + paras.join('\n\n') + '\n\nHeirs of Aldermere';
-    return { title: title, sub: (s.start || H.START_YEAR) + '–' + s.year, stats: stats, paras: paras, text: text, verdict: verdict, best: bestName };
+    var text = title + '\n' + (s.start || H.LEGACY_START_YEAR) + '–' + s.year + ' · ' + plural(s.gen, 'generation') + ' · ' + s.prestige + ' prestige · ' + verdict + '\n\n' + paras.join('\n\n') + '\n\nHeirs of Aldermere';
+    return { title: title, sub: (s.start || H.LEGACY_START_YEAR) + '–' + s.year, stats: stats, paras: paras, text: text, verdict: verdict, best: bestName };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 
