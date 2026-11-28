@@ -106,12 +106,12 @@ function advance(s){var p=ensure(s,false);if(!p)return;
  var c=home(s);if(s.realm.king&&c.regime==='fragmented')change(p,c,'absolute',s.year,s);
  for(var y=p.lastYear+1;y<=s.year;y++)simulate(p,y,s);
 }
-function allowsFeudal(s){var p=ensure(s,false);if(!p)return true;var c=home(s);return c.regime==='absolute'||c.regime==='fragmented';}
+function allowsFeudal(s){if(H.conquest&&s.globalPower&&!H.conquest.independent(s,s.globalPower.home))return false;var p=ensure(s,false);if(!p)return true;var c=home(s);return c.regime==='absolute'||c.regime==='fragmented';}
 function canStand(s,id){var p=ensure(s,false),o=offices[id],i=order.indexOf(id),prev=order.indexOf(p.office);
  return !!(o&&p.party&&isElective(home(s))&&!s.realm.king&&s.p.age>=o.age&&p.popularity>=o.support&&s.prestige>=o.prestige&&(i===0||i<=prev+1)&&id!=='minister'&&(id!=='leader'||prev>=3)&&(!p.candidate));}
 function choices(s,A){
  var p=ensure(s,false);if(!p)return;var c=home(s),elective=isElective(c),cost=H.esc(s,12);
- if(elective&&!s.realm.king){
+ if(elective&&!s.realm.king&&(!H.conquest||H.conquest.independent(s,p.home))){
    var opts=Object.keys(parties).filter(function(k){return k!==p.party;}).map(function(k){return {arg:k,name:parties[k],det:'Membership · '+cost+' gold',on:!p.office&&!p.candidate&&s.p.age>=18&&s.gold>=cost,why:'Requires age 18, no active mandate or candidacy and enough gold'};});
    A('polparty','Politics',p.party?'Change political party':'Join a political party','Three fictional political movements',opts.some(function(x){return x.on;}),'No available party',{choice:opts,title:'Political parties'});
    A('polcampaign','Politics','Campaign in public','+'+8+' popularity · '+cost+' gold',!!p.party&&s.gold>=cost&&p.popularity<100,'Join a party, or save more gold');
