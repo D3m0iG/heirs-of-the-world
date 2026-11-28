@@ -35,6 +35,7 @@ function record(s,msg){var g=ensure(s);g.history.push({year:s.year,text:msg});if
 function closeYear(s){var g=ensure(s);if(!g||g.lastClosed>=s.year)return;
  Object.keys(g.budgets).forEach(function(n){var b=g.budgets[n],c=s.politics.countries[n],l=ledger(s,n);b.treasury+=l.net;
    if(b.treasury<0){b.debt+=-b.treasury;b.treasury=0;}
+   if(b.debt>Math.max(1000,l.revenue*20)){b.debt=Math.max(1000,l.revenue*15);c.support=clamp(c.support-8);c.economy=clamp(c.economy-5);}
    if(b.debt&&b.treasury>500&&l.net>0){var repay=Math.min(b.debt,Math.floor(l.net*.4),b.treasury-500);b.debt-=repay;b.treasury-=repay;}
    b.last=Object.assign({year:s.year},l);
    c.support=clamp(c.support+(b.tax>30?-3:b.tax<15?2:0)+(b.spending==='expanded'?2:b.spending==='austerity'?-2:0)-(b.debt>l.revenue*5?3:0));
@@ -54,6 +55,7 @@ function advance(s){var g=ensure(s);if(!g)return;reconcile(s);for(var y=g.lastYe
    }
  }
  }g.lastYear=s.year;reconcile(s);}
+function hasTreaty(s,foe){var g=s.globalPower,k=H.KINGDOMS[foe];return !!(g&&k&&g.relations[k.short]&&g.relations[k.short].treaty);}
 function inviteReady(s,n){var g=ensure(s),r=g.relations[n],c=s.politics.countries[n];return !!(r&&c&&r.alliance&&r.trade&&r.treaty&&r.trust>=75&&c.support>=40&&P.instability(c)<=65);}
 function memberContinents(f){return new Set(f.members.map(continent)).size;}
 function status(s){var g=ensure(s);return g&&g.federation?{members:g.federation.members.length,total:Object.keys(s.politics.countries).length,continents:memberContinents(g.federation),world:g.federation.stage==='world',unified:g.federation.members.length===Object.keys(s.politics.countries).length}:null;}
@@ -64,10 +66,10 @@ function choices(s,A){var g=ensure(s);if(!g)return;reconcile(s);
  var spend=['austerity','balanced','expanded'].filter(function(k){return k!==b.spending;}).map(function(k){return {arg:k,name:k.charAt(0).toUpperCase()+k.slice(1),det:k==='expanded'?'Higher services and public support':k==='austerity'?'Lower expenditure; weaker public support':'Moderate public expenditure',on:true};});
  A('state_spend','Politics','Set spending budget','Current: '+b.spending,true,'',{choice:spend,title:'Public spending'});
  if(s.year<1500)return;
- var dip=[];Object.keys(g.relations).sort().forEach(function(n){var r=g.relations[n];
+ var dip=[];Object.keys(g.relations).sort().forEach(function(n){var r=g.relations[n],w=s.realm.war,atWar=!!(w&&H.KINGDOMS[w.foe]&&H.KINGDOMS[w.foe].short===n);
   dip.push({arg:'visit:'+n,name:'Diplomatic mission · '+n,det:cost+' public funds · +15 relations',on:can&&r.trust<100,why:r.trust>=100?'Maximum relations':'Insufficient public funds'});
   if(!r.trade)dip.push({arg:'trade:'+n,name:'Trade agreement · '+n,det:cost+' public funds · requires 45 relations · annual revenue',on:can&&r.trust>=45,why:'Requires 45 relations and public funds'});
-  if(!r.treaty)dip.push({arg:'treaty:'+n,name:'Peace treaty · '+n,det:cost+' public funds · requires 55 relations',on:can&&r.trust>=55,why:'Requires 55 relations and public funds'});
+  if(!r.treaty)dip.push({arg:'treaty:'+n,name:'Peace treaty · '+n,det:cost+' public funds · requires 55 relations',on:can&&r.trust>=55&&!atWar,why:atWar?'End the active war first':'Requires 55 relations and public funds'});
   if(!r.alliance)dip.push({arg:'alliance:'+n,name:'Alliance · '+n,det:cost+' public funds · treaty, trade and 70 relations',on:can&&r.trade&&r.treaty&&r.trust>=70,why:'Requires treaty, trade, 70 relations and public funds'});
  });
  A('intl_diplomacy','Politics','International diplomacy','Negotiate with sovereign states',dip.some(function(x){return x.on;}),'No agreement available',{choice:dip,title:'Diplomatic decisions',intro:'Agreements improve relations and trade increases public income. Military effects are not simulated yet.'});
@@ -91,5 +93,5 @@ H.DO.fed_run=function(s){var g=ensure(s);g.federation.candidate=true;record(s,'R
 H.hooks.actions.push(choices);H.hooks.year.push(closeYear);
 H.hooks.succeed.push(function(s){var g=ensure(s);if(!g)return;if(g.federation){g.federation.candidate=false;if(g.federation.player){g.federation.player=false;g.federation.termEnd=null;record(s,'The federal office is not hereditary.');}}advance(s);});
 var priorNew=H.newGame;H.newGame=function(o){var s=priorNew(o);ensure(s);return s;};
-H.globalPower={ensure:ensure,advance:advance,authority:authority,budget:budget,funds:funds,pay:pay,policyCost:policyCost,ledger:ledger,continent:continent,status:status,inviteReady:inviteReady,reconcile:reconcile};
+H.globalPower={hasTreaty:hasTreaty,ensure:ensure,advance:advance,authority:authority,budget:budget,funds:funds,pay:pay,policyCost:policyCost,ledger:ledger,continent:continent,status:status,inviteReady:inviteReady,reconcile:reconcile};
 })(typeof window!=='undefined'?window:globalThis);
