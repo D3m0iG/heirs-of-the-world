@@ -1,6 +1,6 @@
 # Changelog
 
-## Beta 0.4.3 — em curso (ramo `beta-0.4.3`, não publicado)
+## Beta 0.4.3 — 2026-11-28 (branch `beta-0.4.3`, not published)
 
 - Fixed the "An orphan at the gate" softlock: the event is no longer drawn when the player cannot afford either option, `advance()` now skips any event whose options are all disabled, and `H.unstick()` releases saves that were already stuck (called on render). No save-format change; existing saves stay compatible.
 - Fixed two outdated tests: `tests/geography.test.js` (minimum places per country is now 8) and `tests/painterly-buildings.cjs` (version and offline cache name are now read from `index.html` instead of hardcoded).
@@ -17,11 +17,16 @@
 - Added dependency-free tests: `event-softlock`, `engine-campaign` (48 bot campaigns), `new-game-matrix` (224 games), `save-compat` (v2–v5 upgrade, export code, corrupt input), plus `tests/run-all.cjs`; and browser QA tools in `tools/qa/` (fixtures, screens at 7 widths, button contrast, map labels, save warning).
 - Validation: all 6 inherited/new unit tests in `tests/` pass; 120-game bot campaign and a 15,120-build event scan show no stuck event; headless Chrome confirmed a stuck save loads and continues. Version string and cache name unchanged until release.
 
+- Release closing: version 0.4.3 in `index.html` (title, shown in the menu) and `sw.js` (offline cache `hotw-beta-0.4.3-painted`, a new name so installed copies update); `tests/version-consistency.test.cjs` keeps the version equal in the title, cache name, newest changelog entry and README; `tests/painterly-space.cjs` no longer hardcodes the version.
+- Validation (run on the final files, headless Chrome 1280/800 etc., not on real devices): 12 test files pass (`node tests/run-all.cjs`: 48 bot campaigns of 80 years, 7560 event builds, 224 new games, 46 save-compatibility assertions, 71 space, 53 buildings, 85 events, 388 localities); browser checks pass at 320, 360, 390, 412, 480, 768 and 1280 px (308 screen/width measurements, 0 horizontal overflow, 0 page errors; rendered button contrast ≥ 6.57:1; 128 maps with 0 label overlaps; first action visible on 21 of 21 phone/tablet combinations; first row of decisions visible on 15 of 15 tablet/laptop/desktop combinations). Save format unchanged (`H.VERSION` 6, key `heirs-of-the-world-v1`, export prefix `HOTW1:`).
+- Not verified: real phones and tablets, Safari and Firefox, screen readers, a real offline update from 0.4.2n, saves from real older exports (only generated fixtures), live deployment. Owner acceptance on a real phone is required before publishing.
+- Next: 0.4.4 optimisation and stability.
+
 ## Beta 0.4.2n — 2026-11-28
 
 - Nine original painted WebP illustrations: solar-system overview, space agency and all seven mission concepts. Added to the Space panel and established lunar/Mars base cards. Mission states remain clearly labeled; future illustrations are conceptual.
 - Replaced the simplified SVG overview. Added responsive mission cards, lazy image decoding/loading, and versioned offline cache registration. No changes to mission rules, costs, authority, unlock dates, core, or saves.
-- Validation: 66 JavaScript/static assertions on the committed files (including exact asset transfer equality and unchanged core/technology blob SHAs), plus 24 isolated Space panel assertions on the published main branch using stubbed engine state (no agency, active/completed missions, bases, actions and render-state preservation). Reproducible registry/static test script: `node tests/painterly-space.cjs` (not executed in Node here). Full gameplay regression, real browser/mobile rendering, PWA runtime and live deployment remain unverified.
+- Validation: 71 JavaScript/static assertions (corrected in 0.4.3: the script was written with 66 in this note but performs 71 when run) on the committed files (including exact asset transfer equality and unchanged core/technology blob SHAs), plus 24 isolated Space panel assertions on the published main branch using stubbed engine state (no agency, active/completed missions, bases, actions and render-state preservation). Reproducible registry/static test script: `node tests/painterly-space.cjs` (not executed in Node here). Full gameplay regression, real browser/mobile rendering, PWA runtime and live deployment remain unverified.
 - Next: 0.4.3 interface and navigation polish.
 
 ## Beta 0.4.2m — 2026-11-28
