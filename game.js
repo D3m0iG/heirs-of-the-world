@@ -20,6 +20,15 @@
     if(list.indexOf(startCareer)<0)startCareer='laborer';
     return list.map(function(id){var t=H.TRADES[id];return '<option value="'+h(id)+'"'+(id===startCareer?' selected':'')+'>'+h(t.name+' · available from '+t.from)+'</option>';}).join('');
   }
+  function scnParts(C) { var m = /^(.*?),?\s*(\d{4})$/.exec(C.name); return m ? [m[1], m[2]] : [C.name, String(C.year || '')]; }
+  function scnDesc() { var C = H.SCENARIOS[sug.scenario] || H.SCENARIOS.standard; return C.name + ': ' + C.text; }
+  /* 0.4.3: errors on the New game screen appear in the page (role=alert) instead of window.alert */
+  function startError(msg, focusId) {
+    var el = document.getElementById('start-error'); if (!el) return;
+    el.textContent = msg || ''; el.hidden = !msg;
+    ['geo-birth', 'geo-query'].forEach(function (id) { var f = document.getElementById(id); if (!f) return; if (msg && id === focusId) f.setAttribute('aria-invalid', 'true'); else f.removeAttribute('aria-invalid'); });
+    if (msg && focusId) { var t = document.getElementById(focusId); if (t) { t.focus(); if (t.scrollIntoView) t.scrollIntoView({ block: 'center' }); } }
+  }
   function careerFields(){
     var options=careerOptions();
     return '<fieldset id="career-fields" class="field free-only"'+(!options?' hidden':'')+'><legend>Starting career</legend><label for="start-career">Your initial qualification</label><select name="career" id="start-career">'+options+'</select><p class="note">Start at skill level 1 in your chosen profession. Further education costs gold and actions.</p></fieldset>';
@@ -343,9 +352,9 @@ function modernPortraitEra(p){
           '<fieldset class="field"><legend>Game</legend><div class="opts">' +
             '<input type="radio" name="mode" id="md-free" value="free"' + (sug.mode === 'free' ? ' checked' : '') + '><label for="md-free"><b>Your own game</b><span>Choose the age, your origin and the difficulty.</span></label>' +
             '<input type="radio" name="mode" id="md-daily" value="daily"' + (sug.mode === 'daily' ? ' checked' : '') + '><label for="md-daily"><b>Daily challenge</b><span>Same random events for everyone today (' + today() + '). Serf, standard rules. ' + (dailyLoad().best ? 'Your best today: ' + num(dailyLoad().best) + '.' : 'Compare your prestige with friends.') + '</span></label></div></fieldset>' +
-          '<fieldset class="field free-only"><legend>Choose your starting date</legend><div class="opts">' + H.SCENARIO_ORDER.map(function (id) {
-            var C = H.SCENARIOS[id];
-            return '<input type="radio" name="scn" id="sc-' + id + '" value="' + id + '"' + (sug.scenario === id ? ' checked' : '') + '><label for="sc-' + id + '"><b>' + h(C.name) + '</b><span>' + h(C.text) + '</span></label>'; }).join('') + '</div></fieldset>' +
+          '<fieldset class="field free-only"><legend>Choose your starting date</legend><div class="opts scn-grid">' + H.SCENARIO_ORDER.map(function (id) {
+            var C = H.SCENARIOS[id], parts = scnParts(C);
+            return '<input type="radio" name="scn" id="sc-' + id + '" value="' + id + '"' + (sug.scenario === id ? ' checked' : '') + '><label for="sc-' + id + '"><i>' + h(parts[1]) + '</i><b>' + h(parts[0]) + '</b><span>' + h(C.text) + '</span></label>'; }).join('') + '</div><p class="note scn-desc" id="scn-desc" aria-live="polite">' + h(scnDesc()) + '</p></fieldset>' +
           careerFields() +
           '<fieldset class="field"><legend>Your coat of arms</legend>' + armsPicker(sug.arms) + '</fieldset>' +
           '<fieldset class="field free-only"><legend>Social origin</legend><div class="opts">' + H.ORIGIN_ORDER.map(function (id) {
@@ -356,6 +365,7 @@ function modernPortraitEra(p){
             return '<input type="radio" name="diff" id="df-' + id + '" value="' + id + '"' + (sug.diff === id ? ' checked' : '') + '><label for="df-' + id + '"><b>' + h(D.name) + '</b><span>' + h(D.text) + '</span></label>'; }).join('') + '</div></fieldset>' +
           '<div class="free-only">' + perkFields() + '</div>' +
           '<div class="card" style="border-color:#a68b55;padding:12px"><p class="tag">Your legacy starts here</p><p id="dynasty-preview" aria-live="polite" style="font-weight:600">'+h(dynastyPreview())+'</p><p class="small muted">Careers unlock by year. Modern political systems are still in development.</p></div>' +
+          '<p class="form-error" id="start-error" role="alert" hidden></p>' +
           '<button class="primary" type="submit">Found your dynasty</button>' +
         '</form>' +
         '<div><button class="linkbtn" type="button" data-a="reroll">Pick other names</button> <button class="linkbtn" type="button" data-a="rules">How it works</button> <button class="linkbtn" type="button" data-a="loadsheet">Load a save code</button></div>' +
@@ -1476,23 +1486,26 @@ function modernPortraitEra(p){
     var opts = { name: name, house: house, sex: sx ? sx.value : sug.sex, arms: sug.arms, hints: true };
     if (daily) { opts.daily = today(); opts.seed = H.hash('heirs-' + today()); H.setRng(H.seeded(opts.seed)); }
     else { opts.origin = og ? og.value : 'serf'; opts.diff = df ? df.value : 'normal'; opts.scenario = sc ? sc.value : 'standard'; opts.career = startCareer; opts.perks = pk.slice(0, H.perkSlots(metaLoad().done.length)); }
-    if(!daily && geoCountry!=='legacy'){opts.geography=H.geo.create(geoCountry,geoBirth);if(!opts.geography){window.alert('Choose a matching birthplace first.');return;}}
+    if(!daily && geoCountry!=='legacy'){opts.geography=H.geo.create(geoCountry,geoBirth);if(!opts.geography){var q=document.getElementById('geo-query');startError(q&&q.value.trim()?'No birthplace matches your search. Clear the search, or pick another country.':'Choose a birthplace for your dynasty first.',q&&q.value.trim()?'geo-query':'geo-birth');return;}}
+    startError('');
     S = H.newGame(opts);
     mark = S.n - 1; tab = 'life';
     save(); render(); window.scrollTo(0, 0);
   });
   document.addEventListener('input', function (ev) {
+    if(ev.target.id==='geo-query'||ev.target.id==='geo-birth')startError('');
     if(ev.target.id==='geo-query'){var ps=H.geo.search(geoCountry,ev.target.value), sel=document.getElementById('geo-birth');geoBirth=ps.some(function(p){return p.id===geoBirth;})&&ps.slice(0,150).some(function(p){return p.id===geoBirth;})?geoBirth:(ps[0]?ps[0].id:'');sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);refreshCareers();refreshDynastyPreview();return;}
     if (ev.target.id === 'in-name') { nameTouched = true; sug.name = ev.target.value; }
     if (ev.target.id === 'in-house') {sug.house = ev.target.value;refreshDynastyPreview();}
   });
   document.addEventListener('change', function (ev) {
     var n = ev.target.name;
+    if(n==='geo-country'||n==='geo-birth')startError('');
     if(n==='geo-country'){geoCountry=ev.target.value;var ps=H.geo.list(geoCountry);geoBirth=ps.length?ps[0].id:'';var sel=document.getElementById('geo-birth');document.getElementById('geo-query').value='';sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);refreshCareers();refreshDynastyPreview();return;}
     if(n==='geo-birth'){geoBirth=ev.target.value;refreshCareers();refreshDynastyPreview();return;}
     if (n === 'career') {startCareer=ev.target.value;return;}
     if (n === 'origin' || n === 'diff') { sug[n] = ev.target.value; refreshCareers(); return; }
-    if (n === 'scn') { sug.scenario = ev.target.value; refreshCareers(); refreshDynastyPreview(); return; }
+    if (n === 'scn') { sug.scenario = ev.target.value; refreshCareers(); refreshDynastyPreview(); var sd = document.getElementById('scn-desc'); if (sd) sd.textContent = scnDesc(); return; }
     if (n === 'mode') { sug.mode = ev.target.value; var fm = document.getElementById('f-start'); if (fm) fm.classList.toggle('daily', sug.mode === 'daily'); refreshDynastyPreview(); return; }
     if (n === 'perk') {
       var slots = H.perkSlots(metaLoad().done.length), on = [].slice.call(document.querySelectorAll('input[name="perk"]:checked'));
