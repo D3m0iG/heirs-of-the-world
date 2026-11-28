@@ -35,5 +35,13 @@ function card(kind,era,population){
  if(old&&root.HOA11){var original=root.HOA11.art(kind);if(original)return original;}
  return '';
 }
-root.HOTWVisual={scene:scene,card:card,settlement:settlement,settlementFamily:settlementFamily,settlementTier:settlementTier,event:function(id){return img(custom.events[id],'v9-art');},custom:custom};
+/* Exact event IDs take precedence; shared art never changes event mechanics. */
+function event(id,era){
+ var old=historic.includes(era),family=old?'historic':'modern';
+ var categories={weddingFeast:'wedding',rivalWedding:'wedding',nTwins:'twins',fever:'illness',sickChild:'illness',flood:'flood',festival:'festival'};
+ var category=categories[id];
+ var src=custom.events[id]||(category&&custom.events[family+':'+category]);
+ return img(src,'v9-art hotw-event');
+}
+root.HOTWVisual={scene:scene,card:card,settlement:settlement,settlementFamily:settlementFamily,settlementTier:settlementTier,event:event,custom:custom};
 })(typeof window!=='undefined'?window:globalThis);
