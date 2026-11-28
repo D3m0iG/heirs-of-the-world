@@ -14,9 +14,9 @@ function metrics(c){var workers=Math.round(c.population*.48);c.unemployment=work
 function national(q,y,s){
  var ns=Object.keys(q.countries).sort();
  ns.forEach(function(n){var c=q.countries[n],eco=s?s.politics.countries[n].economy:55,health=c.health,war=s&&s.betaWorld&&s.betaWorld.conflicts.some(function(w){return w.a===n||w.b===n;});
- var birth=y<1750?.033:y<1900?.031:y<1950?.028:y<2000?.022:.015;
- var death=y<1750?.029:y<1900?.023:y<1950?.017:y<2000?.011:.009;
- birth+= (r(q,n+' birth',y)-.5)*.003;death+=(r(q,n+' death',y)-.5)*.003+(50-health)*.00007+(war?.005:0);
+ var birth=y<1750?.031:y<1900?.029:y<1950?.027:y<2000?.024:y<2100?.015:.011;
+ var death=y<1500?.030:y<1750?.029:y<1900?.025:y<1950?.020:y<2000?.013:y<2100?.009:.010;
+ birth+= (r(q,n+' birth',y)-.5)*.003;death+=(r(q,n+' death',y)-.5)*.003+(50-health)*.000025+(war?.005:0);
  var b=Math.round(c.population*Math.max(.005,birth)),d=Math.min(c.population-1,Math.round(c.population*Math.max(.003,death)));
  c.births=b;c.deaths=d;c.netMigration=0;c.population+=b-d;
  c.health=clamp(Math.round(c.health+(y>=1800?.3:.03)+(eco-50)*.025+(r(q,n+' health',y)-.5)*4),15,98);
@@ -52,7 +52,7 @@ function ensure(s){
  if(s.living&&s.living.version===1)return s.living;
  var g=s.globalPower,q={version:1,seed:g.seed,home:g.home,lastYear:s.year,countries:{},places:{},history:[],series:[]};
  Object.keys(g.budgets).forEach(function(n){var pop=Math.round((bases[n]||700000)*(.8+r(q,n,1000)*.4));var c={population:pop,jobs:Math.round(pop*.43),housing:Math.round(pop*.96),health:35+Math.round(r(q,n+' health',1000)*20),births:0,deaths:0,netMigration:0};metrics(c);q.countries[n]=c;});
- var catalog=H.geo.list(s.geography.country),weights={hollowford:1,stonebridge:3,merrowport:5,highcrest:8};
+ var catalog=H.geo.list(s.geography.country);H.geo.places(s.geography).forEach(function(p){if(!catalog.some(function(x){return x.id===p.id;}))catalog.push(p);});var weights={hollowford:1,stonebridge:3,merrowport:5,highcrest:8};
  // All catalogue places have independent persistent demographics; four are visitable under the legacy movement engine.
  var sum=catalog.reduce(function(n,p){return n+(weights[p.slot]||3);},0);
  catalog.forEach(function(p){var share=(weights[p.slot]||3)/sum,pop=Math.max(25,Math.round(q.countries[q.home].population*.045*share));var c={id:p.id,name:p.name,region:p.region,share:share,population:pop,jobs:Math.round(pop*.43),housing:Math.round(pop*.95),births:0,deaths:0,netMigration:0};metrics(c);q.places[p.id]=c;});
@@ -75,7 +75,7 @@ function choices(s,A){var q=ensure(s);if(!q||!G.authority(s))return;var options=
  options.push({arg:'jobs:'+p.id,name:'Employment · '+p.name,det:c+' public funds · create jobs for 4% of residents',on:G.funds(s)>=c,why:'Insufficient public funds'});});
  options.push({arg:'health',name:'National healthcare',det:c+' public funds · +8 health index',on:G.funds(s)>=c&&q.countries[q.home].health<98,why:'Maximum health or insufficient funds'});
  A('living_invest','Politics','Regional development','Improve housing, jobs and health',options.some(function(x){return x.on;}),'No available public investment',{choice:options,title:'Regional development'});}
-H.DO.living_invest=function(s,arg){var q=ensure(s);if(!G.pay(s,money(s,100)))return;if(arg==='health'){q.countries[q.home].health=clamp(q.countries[q.home].health+8,15,98);record(s,'National healthcare investment.');return;}var i=arg.indexOf(':'),k=arg.slice(0,i),c=q.places[arg.slice(i+1)];if(k==='housing')c.housing+=Math.max(1,Math.round(c.population*.08));else c.jobs+=Math.max(1,Math.round(c.population*.04));metrics(c);record(s,'Public '+k+' investment in '+c.name+'.');};
+H.DO.living_invest=function(s,arg){var q=ensure(s);if(!G.pay(s,money(s,100)))return;if(arg==='health'){q.countries[q.home].health=clamp(q.countries[q.home].health+8,15,98);record(s,'National healthcare investment.');return;}var i=arg.indexOf(':'),k=arg.slice(0,i),c=q.places[arg.slice(i+1)];if(k==='housing')c.housing+=Math.max(1,Math.round(c.population*.08));else c.jobs=Math.min(Math.round(c.population*.65),c.jobs+Math.max(1,Math.round(c.population*.04)));metrics(c);record(s,'Public '+k+' investment in '+c.name+'.');};
 H.hooks.actions.push(choices);
 var prev=H.newGame;H.newGame=function(o){var s=prev(o);ensure(s);return s;};
 H.living={ensure:ensure,advance:advance,place:place,kind:kind,total:total,wage:wage,housing:housing,rents:rents,revenue:revenue};
