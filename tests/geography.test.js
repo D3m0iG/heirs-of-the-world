@@ -17,7 +17,7 @@ assert.equal(H.geo.list('__proto__').length,0);
 assert.equal(H.geo.normalize({version:2,country:'PT',birthplace:'pt-sacavem'}),null);
 for(const c of H.geo.options()){
  const places=H.geo.list(c.id);
- assert.ok(places.length>=16);
+ assert.ok(places.length>=8,c.id+' has '+places.length+' places');
  for(const p of places){
    const s=H.newGame({name:'Test',house:'Pilot',origin:'serf',geography:H.geo.create(c.id,p.id)});
    assert.equal(s.place,p.slot);

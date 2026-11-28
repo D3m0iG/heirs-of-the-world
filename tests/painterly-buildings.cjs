@@ -27,8 +27,8 @@ v.custom.homes['global:0']='house';assert.ok(v.card('modernhome0','global').incl
 v.custom.vehicles.horse='horse';assert.ok(v.card('horse','industrial').includes('src="horse"'));n++;
 const html=read('index.html'),sw=read('sw.js');
 const script='assets/painterly-buildings.js';
-assert.ok(html.includes('Beta 0.4.2k'));n++;
+const ver=(html.match(/Beta (\d+\.\d+\.\d+[a-z]*)/)||[])[1];assert.ok(ver,'index.html must show a Beta version');n++;
 assert.ok(html.indexOf('world-visual.js')<html.indexOf(script)&&html.indexOf(script)<html.indexOf('game.js')&&html.includes(script));n++;
 assert.ok(sw.includes('"./'+script+'"'));n++;
-assert.ok(sw.includes('hotw-beta-0.4.2k-painted'));n++;
+assert.ok(sw.includes('hotw-beta-'+ver+'-painted'),'sw.js cache name must match index.html version '+ver);n++;
 console.log(n+' assertions passed');
