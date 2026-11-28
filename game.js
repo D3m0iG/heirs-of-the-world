@@ -291,7 +291,7 @@ function portrait(p,o){
       '<main class="pad stack" style="padding-top:14px">' +
         '<p>You are sixteen, with a few coins and a rented hovel. ' +
           'Work, learn a trade, marry, raise children and grow old. When you die, one of your children or grandchildren inherits the house, part of the gold and what you taught them. ' +
-          'Start your dynasty between 1250 and 2000, then play beyond 2100. Later eras are experimental.</p>' +
+          'Choose one of sixteen starting dates between 1000 and 2000, then play beyond 2100. Later eras are experimental.</p>' +
         '<form class="form' + (sug.mode === 'daily' ? ' daily' : '') + '" id="f-start" novalidate>' +
           geoFields() +
           '<div class="two">' +
@@ -305,7 +305,7 @@ function portrait(p,o){
           '<fieldset class="field"><legend>Game</legend><div class="opts">' +
             '<input type="radio" name="mode" id="md-free" value="free"' + (sug.mode === 'free' ? ' checked' : '') + '><label for="md-free"><b>Your own game</b><span>Choose the age, your origin and the difficulty.</span></label>' +
             '<input type="radio" name="mode" id="md-daily" value="daily"' + (sug.mode === 'daily' ? ' checked' : '') + '><label for="md-daily"><b>Daily challenge</b><span>Same random events for everyone today (' + today() + '). Serf, standard rules. ' + (dailyLoad().best ? 'Your best today: ' + num(dailyLoad().best) + '.' : 'Compare your prestige with friends.') + '</span></label></div></fieldset>' +
-          '<fieldset class="field free-only"><legend>Age to begin</legend><div class="opts">' + H.SCENARIO_ORDER.map(function (id) {
+          '<fieldset class="field free-only"><legend>Choose your starting date</legend><div class="opts">' + H.SCENARIO_ORDER.map(function (id) {
             var C = H.SCENARIOS[id];
             return '<input type="radio" name="scn" id="sc-' + id + '" value="' + id + '"' + (sug.scenario === id ? ' checked' : '') + '><label for="sc-' + id + '"><b>' + h(C.name) + '</b><span>' + h(C.text) + '</span></label>'; }).join('') + '</div></fieldset>' +
           careerFields() +
@@ -911,8 +911,8 @@ function portrait(p,o){
   }
 
   function legacyBody(final) {
-    var ach = H.achievements(S), done = ach.filter(function (a) { return a.done; }).length, place = H.myPlace(S), yrs = S.year - H.START_YEAR;
-    var out = '<div class="card"><dl class="kv"><dt>Years</dt><dd>' + yrs + ' (' + H.START_YEAR + '–' + S.year + ')</dd><dt>Generations</dt><dd>' + S.gen + '</dd>' +
+    var ach = H.achievements(S), done = ach.filter(function (a) { return a.done; }).length, place = H.myPlace(S), yrs = S.year - (S.start || H.LEGACY_START_YEAR);
+    var out = '<div class="card"><dl class="kv"><dt>Years</dt><dd>' + yrs + ' (' + (S.start || H.LEGACY_START_YEAR) + '–' + S.year + ')</dd><dt>Generations</dt><dd>' + S.gen + '</dd>' +
       '<dt>Prestige</dt><dd>' + num(S.prestige) + '</dd><dt>Standing</dt><dd>#' + place + ' of ' + (S.rivals.length + 1) + ' houses</dd>' +
       (bestScore() ? '<dt>Best on this device</dt><dd>' + num(Math.max(bestScore(), S.prestige)) + '</dd>' : '') + '</dl>' +
       '<p style="margin-top:8px"><b>' + h(H.verdict(S.prestige)) + '</b></p></div>' +
@@ -962,7 +962,7 @@ function portrait(p,o){
       '<li>Each year has two seasons, one per action. Each generation sets three goals. Children receive proposals of marriage that you can accept or let lapse.</li>' +
       '<li>Prices of goods rise and fall. Buy cheap goods, store them in a warehouse or carry them between towns, and sell when they are dear or wanted. Build a chapel, library, stable, granary or infirmary on your estate.</li>' +
       '<li>You may scheme against rival houses, though careless plots make enemies. Choose your coat of arms, your starting age and your origin, or play the daily challenge with the same events as everyone else today.</li>' +
-      '<li>The world moves through eleven ages from 1250 onwards. Prices and wages change; modern careers unlock by year, while modern politics is still in development.</li>' +
+      '<li>The world moves through eleven simulated eras from 1000 onwards, with sixteen possible starting dates. Prices and wages change; modern careers unlock by year, while modern politics is still in development.</li>' +
       '<li>When a line ends, the legacy screen shows your achievements and the family tree. Use Menu, Save and load to keep a copy of your game.</li></ul>' + closeBtn();
   }
 
