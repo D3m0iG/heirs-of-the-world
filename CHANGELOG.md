@@ -1,5 +1,15 @@
 # Changelog
 
+## Beta 0.4.4 — 2026-11-28 (branch `beta-0.4.4`, in progress)
+
+- Optimisation: the 323 painted pictures (10.35 MB) are no longer base64 text inside 29 JavaScript files (15.4 MB, 11.2 MB gzipped). They are now ordinary image files in `assets/img/<content-hash>.webp|png`, and the JavaScript that names them is 17.6 KB in total. The bytes of every picture are unchanged (no re-encoding): `tools/migrate/art-snapshot.cjs` fingerprints all 208 portrait/scene entries and all 115 painted-pack entries (including garment anchors) before and after, and they are identical. 452 screenshots (16 starting dates + 3 saves, every main screen) are pixel-identical before and after.
+- Measured on the same machine (simulated throttling, see `tools/perf/measure.cjs`): first visit to first screen 56.8 s → 2.1 s on a 1.6 Mbps / 4× slower CPU profile, 0.80 s → 0.26 s unthrottled; data downloaded before the game is usable 10.68 MB → 0.25 MB; JavaScript heap 36–39 MB → 3 MB. Pictures now load when they are shown. A returning, installed player was already instant (service worker) and still is.
+- Offline: the service worker still precaches everything (now 359 files, in the background after the game is already usable). The precache list is generated from `index.html` and the image folder (`node tools/build/sw-files.cjs --write`) and checked by `tests/art-layout.test.cjs`, so a file can no longer be forgotten. The old network-first special case for `painterly-scenes.js` is removed (a new build already gets a new cache name and the player is asked before updating). Picture files are named by content, so an HTTP-cached copy is always the right one.
+- `tools/qa/offline.cjs` (new): first visit precaches all 359 files; with the network cut the game starts and every picture on Life, Estate, Realm and Family loads; a new build is offered (not forced), the old and new caches coexist until the player agrees, the old cache is then removed and the save is byte-for-byte unchanged.
+- `assets/part-00..15.js` are replaced by `assets/hoa-assets.js` (a 208-entry list; the numeric positions used by `core.js` and `game.js` are unchanged). Version 0.4.4 in `index.html` and `sw.js` (new cache name `hotw-beta-0.4.4-painted`).
+- Tests: `tests/art-layout.test.cjs` (new), `painterly-buildings/events/localities/space` updated to check files instead of base64. New QA tools: `tools/qa/era-fixtures.cjs`, `tools/qa/era-shots.cjs`, `tools/perf/measure.cjs`, `tools/migrate/*`.
+- Evaluated and not done: re-encoding the pictures to smaller lossy files (would change the art; not worth the risk), splitting the 14 stylesheet/script files further (no measurable gain now that the weight was in the images).
+
 ## Beta 0.4.3 — 2026-11-28 (branch `beta-0.4.3`, not published)
 
 - Fixed the "An orphan at the gate" softlock: the event is no longer drawn when the player cannot afford either option, `advance()` now skips any event whose options are all disabled, and `H.unstick()` releases saves that were already stuck (called on render). No save-format change; existing saves stay compatible.

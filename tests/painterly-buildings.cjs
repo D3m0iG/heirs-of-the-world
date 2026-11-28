@@ -14,8 +14,8 @@ const cases={factory:'industrial',rail_depot:'industrial',commercial_block:'mode
 let n=0;
 for(const [kind,era] of Object.entries(cases)){
   const uri=v.custom.buildings[kind];
-  assert.ok(uri.startsWith('data:image/webp;base64,'));n++;
-  const b=Buffer.from(uri.split(',')[1],'base64');
+  assert.match(uri,/^assets\/img\/[0-9a-f]{16}\.webp$/);n++;
+  const b=fs.readFileSync(path.join(__dirname,'..',uri));
   assert.equal(b.subarray(0,4).toString(),'RIFF');n++;
   assert.equal(b.subarray(8,12).toString(),'WEBP');n++;
   assert.ok(v.card(kind,era).includes(uri));n++;

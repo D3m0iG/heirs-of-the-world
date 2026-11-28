@@ -10,8 +10,10 @@ let count=0;
 const check=(v,m)=>{assert.ok(v,m);count++;};
 check(Object.keys(e).length===20,'asset count');
 for(const [id,src] of Object.entries(e)){
- check(src.startsWith('data:image/webp;base64,UklG'),id+' header');
- check(src.length>10000,id+' size');
+ check(/^assets\/img\/[0-9a-f]{16}\.webp$/.test(src),id+' file url');
+ const bytes=fs.readFileSync(path.join(__dirname,'..',src));
+ check(bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP',id+' header');
+ check(bytes.length>7000,id+' size');
 }
 const ids=[...read('world-beta.js').matchAll(/\['([a-z_]+)',\d{4},\d{4},'/g)].map(m=>'beta_'+m[1]);
 check(ids.length===12,'beta count');
