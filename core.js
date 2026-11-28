@@ -5123,6 +5123,20 @@
       R(c, '#3a3a44', 80, 12, 1, 12); R(c, '#e8cf7a', 79, 10, 3, 3); R(c, '#3a3a44', 88, 12, 1, 12); R(c, '#e8cf7a', 87, 10, 3, 3);
     }
   };
+  /* Original procedural skyline scenes, no external art dependency. */
+  ['industrial','modern','postwar','global'].forEach(function(id,era){
+    SKY[id]=[['#a7a4a0','#d3c4a8'],['#9bafbf','#e3d6c3'],['#a1c5d5','#d5e0dc'],['#667f9d','#ccdbe3']][era];
+    SCENE[id]=function(c){
+      hills(c,'#87958c',20,3,7);
+      var palette=['#89766b','#9e9a8d','#a0b6bc','#7b8fa6'];
+      for(var i=0;i<7;i++){var x=3+i*13,w=10+(i%2),ht=7+((i*3+era*5)%9)+era*2,y=24-ht;R(c,palette[era],x,y,w,ht);R(c,'#53636b',x+w-2,y,2,ht);
+        for(var yy=y+2;yy<23;yy+=3)for(var xx=x+2;xx<x+w-2;xx+=3)R(c,era>=2?'#b9dbe0':'#e6cc91',xx,yy,1,2);
+        if(era===0&&i%2===0){R(c,'#6e5751',x+2,y-5,2,6);R(c,'#bdc0bd',x+3,y-7,4,2);}
+      }
+      R(c,'#575d62',0,24,96,4);for(var k=0;k<96;k+=9)R(c,'#e1d8ac',k,26,4,1);
+      if(era>0){R(c,'#a75244',16,23,11,3);R(c,'#c7dce0',19,21,6,2);R(c,'#30353a',18,26,2,1);R(c,'#30353a',24,26,2,1);}
+    };
+  });
   function sceneProc(canvas, eraId) {
     var c = setup(canvas, 96, 28);
     var key = SCENE[eraId] ? eraId : (eraId === 'industrial' || eraId === 'modern' || eraId === 'postwar' || eraId === 'global') ? 'reason' : 'landed';
