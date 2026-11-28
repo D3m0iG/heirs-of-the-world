@@ -217,6 +217,40 @@
     { id: 'estate', name: 'Manor estate',          plural: 'estates', price: 1500, rent: 140, max: 2, pres: 30, rank: 3 }
   ];
 
+  /* Era-specific residences retain the existing upgrade tiers and saved indices. */
+  H.RESIDENCE_STYLES={
+    industrial:['Rented workers’ room','Workers’ cottage','Brick townhouse','Industrial villa','Grand mansion','Country palace'],
+    modern:['Rented apartment','Modest house','Townhouse','Detached villa','Luxury mansion','Grand estate'],
+    postwar:['Rented apartment','Family bungalow','Suburban house','Detached villa','Luxury mansion','Private estate'],
+    global:['Rented apartment','Starter home','Modern townhouse','Luxury villa','Penthouse','Private estate']
+  };
+  H.houseAt=function(s,i){var h=H.HOUSES[i];if(!h)return null;var era=H.eraOf(s).id,names=H.RESIDENCE_STYLES[era];if(!names)return h;return Object.assign({},h,{name:names[i],short:names[i].toLowerCase(),art:'modernhome'+i});};
+  var investments=[
+    ['factory','Factory','factories',1800,680,68,3,12,1],
+    ['rail_depot','Rail depot','rail depots',1850,1100,108,2,20,2],
+    ['commercial_block','Commercial building','commercial buildings',1900,900,85,4,15,1],
+    ['hotel','Hotel','hotels',1900,1450,135,2,24,2],
+    ['office_block','Office building','office buildings',1950,1700,160,3,30,2],
+    ['logistics_center','Logistics center','logistics centers',1950,1250,115,3,22,1],
+    ['tech_company','Technology company','technology companies',2000,2100,210,3,40,2],
+    ['skyscraper','Skyscraper','skyscrapers',2000,4000,380,2,60,3],
+    ['robotics_lab','Robotics laboratory','robotics laboratories',2050,4800,445,2,75,3]
+  ];
+  investments.forEach(function(a){H.PROPS.push({id:a[0],name:a[1],plural:a[2],from:a[3],price:a[4],rent:a[5],max:a[6],pres:a[7],rank:a[8]});});
+  H.propertyAvailable=function(s,p){return !p.from||s.year>=p.from;};
+  H.VEHICLES=[
+    {id:'horse',name:'Riding horse',from:1250,price:45,maintenance:3,discount:.12},
+    {id:'carriage',name:'Carriage',from:1500,price:100,maintenance:5,discount:.20},
+    {id:'bicycle',name:'Bicycle',from:1850,price:55,maintenance:1,discount:.15},
+    {id:'motorcar',name:'Early motorcar',from:1900,price:210,maintenance:9,discount:.30},
+    {id:'family_car',name:'Family car',from:1950,price:155,maintenance:6,discount:.38},
+    {id:'electric_car',name:'Electric car',from:2000,price:220,maintenance:4,discount:.45},
+    {id:'autonomous_car',name:'Autonomous vehicle',from:2050,price:310,maintenance:5,discount:.52}
+  ];
+  H.vehicleOf=function(s){return H.VEHICLES.find(function(v){return v.id===s.vehicle&&v.from<=s.year;})||null;};
+  H.vehicleCost=function(s,v){return H.esc(s,v.price);};
+  H.vehicleResale=function(s){var v=H.vehicleOf(s);return v?Math.floor(H.vehicleCost(s,v)*.5):0;};
+
   /* ---------- social rank ---------- */
   H.RANKS = [
     { id: 'serf',    name: 'Serf',     upkeep: 3,  pres: 0, text: 'Bound to the land. Pays tallage, cannot leave the village.' },
@@ -349,7 +383,7 @@
   function eraIdx(year) { var i = 0; for (var k = 0; k < ERAS.length; k++) if (year >= ERAS[k].from) i = k; return i; }
   function eraOf(s) { return ERAS[eraIdx(s.year)]; }
   function placeOf(s) { return PLACES[s.place]; }
-  function houseOf(s) { return HOUSES[s.houseLvl]; }
+  function houseOf(s) { return H.houseAt(s,s.houseLvl); }
   function esc(s, v) { return Math.max(1, Math.round(v * eraOf(s).prices * placeOf(s).prices)); }
   function has(p, t) { return !!p.traits && p.traits.indexOf(t) >= 0; }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
@@ -460,7 +494,7 @@
   }
   function season(s) { return H.SEASONS[seasonIdx(s)]; }
   function dist(a, b) { var A = PLACES[a], B = PLACES[b]; return Math.round(Math.sqrt(Math.pow(A.x - B.x, 2) + Math.pow(A.y - B.y, 2))); }
-  function moveCost(s, to) { return esc(s, Math.round(H.MOVE_COST * (0.5 + dist(s.place, to) / 90))); }
+  function moveCost(s, to) { var v=H.vehicleOf(s);return esc(s, Math.round(H.MOVE_COST * (0.5 + dist(s.place, to) / 90)*(1-(v?v.discount:0)))); }
   function housePrice(s, nh) { return esc(s, nh.price * (perk(s, 'keep') ? 0.9 : 1)); }
   function workMult(s, t) { return season(s).mult[t] || 1; }
   function income(s, t, person) {
@@ -533,6 +567,7 @@
   function upkeep(s) {
     var h = houseOf(s);
     var base = 6 + (s.spouse ? 2 : 0) + minorKids(s) * 3 + h.rent + h.upkeep + RANKS[s.rank].upkeep + (s.guild ? H.GUILD_RANKS[s.guild.lvl].dues : 0);
+    var vehicle=H.vehicleOf(s);if(vehicle)base+=vehicle.maintenance;
     H.STAFF_ORDER.forEach(function (id) { if (s.staff && s.staff[id]) base += H.STAFF[id].wage; });
     H.BUILDING_ORDER.forEach(function (id) { if (s.builds && s.builds[id]) base += 2; });
     return Math.max(1, Math.round(esc(s, base) * diff(s).upkeep));
@@ -663,7 +698,7 @@
       v: H.VERSION, phase: 'year', year: SC.year, gen: 1, start: SC.year, scenario: SCN,
       house: (o.house || pick(H.HOUSE_NAMES)).trim().slice(0, 24),
       prestige: O.pres, acts: H.ACTS_PER_YEAR, gold: Math.round(O.gold * pscale) + H.DIFF[dfc].gold, place: O.place, rank: O.rank, houseLvl: 0,
-      props: { field: 0, mill: 0, rows: 0, estate: 0 }, workshop: null, relics: [], will: 'standard',
+      props: { field: 0, mill: 0, rows: 0, estate: 0 }, vehicle:null, workshop: null, relics: [], will: 'standard',
       p: { name: (o.name || newName(sex, [])).trim().slice(0, 20), sex: sex, age: H.ADULT_AGE, health: 100, trade: 'farmer',
         lv: { farmer: 0 }, xp: {}, apt: null, talents: {}, traits: chance(0.5) ? [pick(H.TRAIT_ORDER)] : [], gen: randomGenome() },
       spouse: null, kids: [], grand: [], suitors: [], rivals: [], chains: [], evq: [], event: null, notices: [],
@@ -911,18 +946,21 @@
 
     /* Property */
     if (s.houseLvl < HOUSES.length - 1) {
-      var nh = HOUSES[s.houseLvl + 1], pc = housePrice(s, nh), rk = s.rank >= nh.rank;
+      var nh = H.houseAt(s,s.houseLvl + 1), pc = housePrice(s, nh), rk = s.rank >= nh.rank;
       A('house', 'Property', 'Buy a ' + nh.short, rk ? pc + ' gold · +' + nh.pres + ' prestige' : 'Needs rank: ' + RANKS[nh.rank].name, rk && s.gold >= pc,
         rk ? 'You need ' + (pc - s.gold) + ' more gold' : 'Needs rank: ' + RANKS[nh.rank].name);
     }
-    var lands = PROPS.map(function (P) {
+    var lands = PROPS.filter(function(P){return H.propertyAvailable(s,P);}).map(function (P) {
       var n = s.props[P.id] || 0, c = esc(s, P.price), rk2 = s.rank >= P.rank, max = n >= P.max;
       return { arg: P.id, name: P.name + (n ? ' (you own ' + n + ')' : ''), det: max ? 'You own the most you can' : rk2 ? c + ' gold · +' + esc(s, P.rent) + ' gold a year · +' + P.pres + ' prestige' : 'Needs rank: ' + RANKS[P.rank].name,
         on: !max && rk2 && s.gold >= c, why: max ? 'You own the most you can' : rk2 ? 'You need ' + (c - s.gold) + ' more gold' : 'Needs rank: ' + RANKS[P.rank].name };
     });
-    A('land', 'Property', 'Buy land or rents', 'Fields, mills and houses that pay every year', lands.some(function (o) { return o.on; }), 'Nothing you can afford yet',
+    A('land', 'Property', 'Buy income property', 'Invest in holdings that pay every year', lands.some(function (o) { return o.on; }), 'Nothing you can afford yet',
       { choice: lands, title: 'What do you buy?', intro: 'Holdings pay rent at the end of every year and pass to your heir.' });
 
+    var vo=H.vehicleOf(s),resale=H.vehicleResale(s),vehicles=H.VEHICLES.filter(function(v){return v.from<=s.year&&(!vo||vo.id!==v.id);}).map(function(v){var c=H.vehicleCost(s,v)-resale;return {arg:v.id,name:v.name,det:(c>=0?c+' gold':'Refund '+(-c)+' gold')+' · '+Math.round(v.discount*100)+'% lower relocation base cost · '+esc(s,v.maintenance)+' gold/year maintenance',on:s.rank>=1&&s.gold>=Math.max(0,c),why:s.rank<1?'Requires freedom to travel':'Not enough gold'};});
+    if(vo)vehicles.push({arg:'sell',name:'Sell '+vo.name,det:'+'+resale+' gold · no maintenance',on:true,why:''});
+    A('vehicle','Property',vo?'Manage transport':'Buy transport','One vehicle per dynasty; trade-in included',vehicles.some(function(v){return v.on;}),'No transport affordable',{choice:vehicles,title:'Transport',intro:'Transport reduces relocation costs. Maintenance is included in annual expenses. Vehicles pass to heirs.'});
     var wopts = [];
     if (!s.workshop) {
       var oc = esc(s, 120);
@@ -1128,7 +1166,7 @@
       log(s, 'You adopted your ' + (sex === 'f' ? 'niece ' : 'nephew ') + k.name + ', aged ' + k.age + ', as heir to the house: −' + c + ' gold, −15 prestige.', 'milestone');
     },
     house: function (s) {
-      var nh = HOUSES[s.houseLvl + 1], c = housePrice(s, nh), g;
+      var nh = H.houseAt(s,s.houseLvl + 1), c = housePrice(s, nh), g;
       s.gold -= c; s.houseLvl++; g = addPres(s, nh.pres);
       log(s, 'You bought a ' + nh.short + ' for ' + c + ' gold: +' + g + ' prestige.', 'milestone');
     },
@@ -1137,6 +1175,7 @@
       s.gold -= c; s.props[id] = (s.props[id] || 0) + 1; g = addPres(s, P.pres);
       log(s, 'You bought a ' + lc(P.name) + ' for ' + c + ' gold. It pays ' + esc(s, P.rent) + ' a year: +' + g + ' prestige.', 'milestone');
     },
+    vehicle: function(s,id){var refund=H.vehicleResale(s);if(id==='sell'){s.gold+=refund;s.vehicle=null;log(s,'Sold transport for '+refund+' gold.','n');return;}var v=H.VEHICLES.find(function(x){return x.id===id;});var cost=H.vehicleCost(s,v)-refund;s.gold-=cost;s.vehicle=v.id;log(s,'Acquired '+v.name+'; net cost '+cost+' gold.','milestone');},
     workshop: function (s, arg) {
       if (arg === 'hire') {
         var hc = esc(s, 45);
