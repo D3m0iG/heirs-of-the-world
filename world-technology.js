@@ -64,6 +64,7 @@ function finish(s,t,y){
  var ok=hashRoll(t.seed,m.id+' attempt '+a.attempt,a.start)<Math.min(.97,m.chance+p.safety*.002);
  if(!ok){addHistory(s,t,y,m.name+' did not meet its objectives. The programme may try again.');return;}
  p.completed[m.id]=y;addHistory(s,t,y,m.name+' succeeded!');
+ if(m.id==='lunar_base')p.lunar={founded:y,population:12,capacity:40,supplies:90};
  if(m.id==='mars_colony'){p.colony={founded:y,population:40,capacity:100,supplies:80,infrastructure:1,governor:false,termEnd:null};addHistory(s,t,y,'A permanent Mars settlement has been established.');}
 }
 function advance(s){var t=ensure(s);if(!t)return;
@@ -71,8 +72,10 @@ function advance(s){var t=ensure(s);if(!t)return;
   researchYear(t,y,s);
   var p=t.program;if(!p)continue;
   if(p.active&&p.active.end<=y)finish(s,t,y);
+  var l=p.lunar;if(l&&l.founded<y){l.supplies=Math.max(0,l.supplies-3);if(l.supplies<25&&H.globalPower.pay(s,cost(s,60)))l.supplies=Math.min(100,l.supplies+40);if(l.supplies>20)l.population=Math.min(l.capacity,l.population+1);else l.population=Math.max(0,l.population-1);}
   var c=p.colony;if(c&&c.founded<y){
     c.supplies=Math.max(0,c.supplies-5);
+    if(!capable(s)&&!governor(s)&&c.supplies<25&&H.globalPower.pay(s,cost(s,150))){c.supplies=Math.min(100,c.supplies+40);addHistory(s,t,y,'The national agency resupplied Mars automatically.');}
     if(c.supplies>20)c.population=Math.min(c.capacity,c.population+Math.max(1,Math.floor(c.population*.05)));
     else c.population=Math.max(0,c.population-2);
     if(c.governor&&c.termEnd<=y){c.governor=false;c.termEnd=null;addHistory(s,t,y,'Your Martian governorship ended. The colony remains.');}
@@ -100,7 +103,7 @@ function choices(s,A){var t=ensure(s);if(!t)return;var gov=capable(s),funds=publ
 function invest(s,id,n){var t=ensure(s),x=tech(t,id);t.progress[id]=Math.min(x.effort,(t.progress[id]||0)+n);if(t.progress[id]>=x.effort){t.discovered[id]=s.year;H.addPres(s,10);addHistory(s,t,s.year,'Your research funding enabled '+x.name+'.');}}
 H.DO.tech_research=function(s,id){s.gold-=cost(s,25);invest(s,id,15);};
 H.DO.tech_public=function(s,id){if(H.globalPower.pay(s,cost(s,75)))invest(s,id,30);};
-H.DO.space_agency=function(s){if(!H.globalPower.pay(s,cost(s,250)))return;var t=ensure(s);t.program={founded:s.year,completed:{},attempts:{},active:null,safety:0,colony:null};addHistory(s,t,s.year,'A national space agency has been established.');};
+H.DO.space_agency=function(s){if(!H.globalPower.pay(s,cost(s,250)))return;var t=ensure(s);t.program={founded:s.year,completed:{},attempts:{},active:null,safety:0,lunar:null,colony:null};addHistory(s,t,s.year,'A national space agency has been established.');};
 H.DO.space_safety=function(s){if(H.globalPower.pay(s,cost(s,100))){var p=ensure(s).program;p.safety=Math.min(100,p.safety+10);}};
 H.DO.space_mission=function(s,id){var t=ensure(s),p=t.program,m=M.find(function(x){return x.id===id;});if(!H.globalPower.pay(s,cost(s,m.cost)))return;p.attempts[id]=(p.attempts[id]||0)+1;p.active={id:id,start:s.year,end:s.year+m.years,attempt:p.attempts[id]};addHistory(s,t,s.year,m.name+' launched; expected completion '+p.active.end+'.');};
 H.DO.space_govern=function(s){var c=colony(s);c.governor=true;c.termEnd=s.year+6;H.addPres(s,25);addHistory(s,ensure(s),s.year,s.p.name+' appointed Governor of Mars.');};
