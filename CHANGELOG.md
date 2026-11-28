@@ -1,5 +1,14 @@
 # Changelog
 
+## Beta 0.4.2m — 2026-11-28
+
+- Added 20 original painted WebP event illustrations (530,920-byte JS pack): all 12 beta-era events and eight historic/modern shared illustrations for weddings, twins, illness, floods and festivals.
+- Event sheet resolves exact event IDs first, then era-specific shared art for seven common event IDs. Uncovered historic events keep legacy illustrations; uncovered modern events retain existing behavior. No new events or changes to event rewards, choices, or saved state.
+- Updated script loading, offline cache and responsive event art styling. Core blob unchanged.
+- Validation: 86 remote JavaScript assertions (including exact asset transfer equality) and seven static integration checks passed. Registry checks reproducible via `node tests/painterly-events.cjs` (85 assertions, excluding transfer equality). Generated pack syntax checked locally. Full browser, mobile, gameplay regression and live deployment not yet verified.
+- Illustrations are generic; shared modern scenes do not have a separate variant for every era. Election and discovery notifications outside event sheets are not covered by this update.
+- Next: 0.4.2n space illustrations.
+
 ## Beta 0.4.2l — 2026-11-28
 
 - Added 20 original painterly WebP locality illustrations (four architectural families × five population tiers), 857,471-byte JS pack.
