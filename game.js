@@ -245,7 +245,7 @@ function portrait(p,o){
   function standRank(st) { return { yeoman: 1, burgher: 2, gentry: 3, noble: 4 }[st] || 1; }
   function relName(k, par) { return (k.sex === 'f' ? 'daughter' : 'son'); }
   function timeline(year) {
-    var ini = H.START_YEAR, fin = H.END_YEAR, tot = fin - ini;
+    var ini = H.START_YEAR, fin = Math.max(H.END_YEAR, Math.ceil(year / 100) * 100), tot = fin - ini;
     var segs = H.ERAS.map(function (e, i) {
       var to = i + 1 < H.ERAS.length ? H.ERAS[i + 1].from : fin;
       return '<span class="era-' + e.id + '" style="flex:' + (to - e.from) + ';border-right:2px solid var(--line)"></span>';
@@ -271,7 +271,7 @@ function portrait(p,o){
       '<main class="pad stack" style="padding-top:14px">' +
         '<p>You are sixteen, with a few coins and a rented hovel. ' +
           'Work, learn a trade, marry, raise children and grow old. When you die, one of your children or grandchildren inherits the house, part of the gold and what you taught them. ' +
-          'The Realm changes seven times between 1250 and 1800.</p>' +
+          'Start your dynasty between 1250 and 2000, then play beyond 2100. Later eras are experimental.</p>' +
         '<form class="form' + (sug.mode === 'daily' ? ' daily' : '') + '" id="f-start" novalidate>' +
           geoFields() +
           '<div class="two">' +
@@ -296,7 +296,7 @@ function portrait(p,o){
             var D = H.DIFF[id];
             return '<input type="radio" name="diff" id="df-' + id + '" value="' + id + '"' + (sug.diff === id ? ' checked' : '') + '><label for="df-' + id + '"><b>' + h(D.name) + '</b><span>' + h(D.text) + '</span></label>'; }).join('') + '</div></fieldset>' +
           '<div class="free-only">' + perkFields() + '</div>' +
-          '<div class="card" style="border-color:#a68b55;padding:12px"><p class="tag">Your legacy starts here</p><p id="dynasty-preview" aria-live="polite" style="font-weight:600">'+h(dynastyPreview())+'</p><p class="small muted">Medieval simulation · more eras will unlock in later releases.</p></div>' +
+          '<div class="card" style="border-color:#a68b55;padding:12px"><p class="tag">Your legacy starts here</p><p id="dynasty-preview" aria-live="polite" style="font-weight:600">'+h(dynastyPreview())+'</p><p class="small muted">Later eras use experimental economy and classic political systems.</p></div>' +
           '<button class="primary" type="submit">Found your dynasty</button>' +
         '</form>' +
         '<div><button class="linkbtn" type="button" data-a="reroll">Pick other names</button> <button class="linkbtn" type="button" data-a="rules">How it works</button> <button class="linkbtn" type="button" data-a="loadsheet">Load a save code</button></div>' +
@@ -925,7 +925,7 @@ function portrait(p,o){
       '<li>Each year has two seasons, one per action. Each generation sets three goals. Children receive proposals of marriage that you can accept or let lapse.</li>' +
       '<li>Prices of goods rise and fall. Buy cheap goods, store them in a warehouse or carry them between towns, and sell when they are dear or wanted. Build a chapel, library, stable, granary or infirmary on your estate.</li>' +
       '<li>You may scheme against rival houses, though careless plots make enemies. Choose your coat of arms, your starting age and your origin, or play the daily challenge with the same events as everyone else today.</li>' +
-      '<li>The Realm moves through seven ages from 1250 to 1800. Each changes prices, wages and the trades available.</li>' +
+      '<li>The world moves through eleven ages from 1250 onwards. Prices and wages change; modern professions and politics are still in development.</li>' +
       '<li>When a line ends, the legacy screen shows your achievements and the family tree. Use Menu, Save and load to keep a copy of your game.</li></ul>' + closeBtn();
   }
 
