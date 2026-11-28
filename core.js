@@ -1402,6 +1402,7 @@
 
   function milestones(s) {
     if(H.politics)H.politics.advance(s);
+    if(H.globalPower)H.globalPower.advance(s);
     var i = eraIdx(s.year);
     if (i !== s.eraIdx) {
       var from = ERAS[s.eraIdx], to = ERAS[i];
