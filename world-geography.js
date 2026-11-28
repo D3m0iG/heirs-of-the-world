@@ -15,6 +15,7 @@
       ['eng-bristol','Bristol','Bristol',51.45,-2.59],
       ['eng-london','London','Greater London',51.51,-0.13]]}
   };
+  Object.assign(profiles,{"FR":{"name":"France","places":[["fr-eguisheim","Eguisheim","Alsace",48.04,7.31],["fr-lyon","Lyon","Auvergne-Rhône-Alpes",45.76,4.84],["fr-bordeaux","Bordeaux","Nouvelle-Aquitaine",44.84,-0.58],["fr-paris","Paris","Île-de-France",48.86,2.35]]},"ES":{"name":"Spain","places":[["es-albarracin","Albarracín","Aragón",40.41,-1.44],["es-toledo","Toledo","Castilla-La Mancha",39.86,-4.03],["es-barcelona","Barcelona","Catalunya",41.39,2.17],["es-madrid","Madrid","Madrid",40.42,-3.7]]},"DE":{"name":"Germany","places":[["de-rothenburg","Rothenburg ob der Tauber","Bayern",49.38,10.18],["de-cologne","Köln","Nordrhein-Westfalen",50.94,6.96],["de-hamburg","Hamburg","Hamburg",53.55,9.99],["de-berlin","Berlin","Berlin",52.52,13.41]]},"IT":{"name":"Italy","places":[["it-san-gimignano","San Gimignano","Toscana",43.47,11.04],["it-florence","Firenze","Toscana",43.77,11.25],["it-venice","Venezia","Veneto",45.44,12.33],["it-rome","Roma","Lazio",41.9,12.5]]},"NL":{"name":"Netherlands","places":[["nl-hendrik-ido-ambacht","Hendrik-Ido-Ambacht","Zuid-Holland",51.84,4.64],["nl-dordrecht","Dordrecht","Zuid-Holland",51.81,4.67],["nl-rotterdam","Rotterdam","Zuid-Holland",51.92,4.48],["nl-amsterdam","Amsterdam","Noord-Holland",52.37,4.9]]},"BE":{"name":"Belgium","places":[["be-damme","Damme","West-Vlaanderen",51.25,3.28],["be-liege","Liège","Liège",50.63,5.57],["be-antwerp","Antwerpen","Antwerpen",51.22,4.4],["be-brussels","Bruxelles","Brussels",50.85,4.35]]}});
   var original={};
   slots.forEach(function(k){original[k]={name:H.PLACES[k].name,text:H.PLACES[k].text};});
   var originalOrigin={};
@@ -56,6 +57,15 @@
   }
   function mapped(g){return g.version===2?g.places:baseList(g.country);}
   function birthplace(g){g=normalize(g);return g?mapped(g).find(function(p){return p.id===g.birthplace;}):null;}
+  function places(g){g=normalize(g);return g?mapped(g).map(snapshot):[];}
+  function km(a,b){if(!a||!b)return 0;var rad=Math.PI/180, dLat=(b.lat-a.lat)*rad,dLon=(b.lon-a.lon)*rad;var h=Math.sin(dLat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLon/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.min(1,h)));}
+  function distance(g,a,b){var ps=places(g);return Math.round(km(ps.find(function(p){return p.slot===a;}),ps.find(function(p){return p.slot===b;})));}
+  function plot(g){var ps=places(g);if(!ps.length)return [];var lat0=ps.reduce(function(n,p){return n+p.lat;},0)/ps.length,cos=Math.cos(lat0*Math.PI/180);
+    var xs=ps.map(function(p){return p.lon*cos;}),ys=ps.map(function(p){return p.lat;});
+    var loX=Math.min.apply(null,xs),hiX=Math.max.apply(null,xs),loY=Math.min.apply(null,ys),hiY=Math.max.apply(null,ys);
+    var scale=Math.min(250/Math.max(.001,hiX-loX),165/Math.max(.001,hiY-loY));
+    return ps.map(function(p,i){return Object.assign({},p,{x:160+(xs[i]-(loX+hiX)/2)*scale,y:108- (ys[i]-(loY+hiY)/2)*scale});});
+  }
   var active=null;
   function activate(g){
     active=normalize(g);
@@ -82,5 +92,5 @@
     O.place=birthplace(g).slot;
     try{var s=priorNew(o);s.geography=g;return s;}finally{O.place=old;}
   };
-  H.geo={list:list,search:search,resolve:resolve,create:create,birthplace:birthplace,normalize:normalize,activate:activate,countryName:countryName,current:current,options:options};
+  H.geo={places:places,distance:distance,plot:plot,list:list,search:search,resolve:resolve,create:create,birthplace:birthplace,normalize:normalize,activate:activate,countryName:countryName,current:current,options:options};
 })(typeof window!=='undefined'?window:globalThis);
