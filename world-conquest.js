@@ -36,7 +36,9 @@ function annual(s){var q=ensure(s);if(!q||q.lastYear>=s.year)return;q.lastYear=s
  var transfer=Math.min(local.treasury,cost(s,Math.round(c.economy*(100-d.autonomy)/200)));local.treasury-=transfer;b.treasury+=transfer;
  d.resistance=clamp(d.resistance+(50-d.autonomy)*.10+(50-c.support)*.06-(d.investment>0?4:0),0,100);d.investment=Math.max(0,d.investment-1);
  if(d.resistance>=95)release(s,n,'independence movement');});}
-function choices(s,A){var q=ensure(s);if(!q||s.year<1900||!G.authority(s))return;var g=s.globalPower,w=H.beta.homeConflict(s),c=cost(s,160);
+function choices(s,A){var q=ensure(s);if(!q||s.year<1900)return;var g=s.globalPower;
+ if(!independent(s,g.home)){var d=q.domains[g.home];A('conquest_self','Politics','Campaign for self-government','Peaceful independence campaign · '+cost(s,20)+' private gold · +10 independence pressure',s.p.age>=18&&s.gold>=cost(s,20),'Requires age 18 and private gold');return;}
+ if(!G.authority(s))return;var w=H.beta.homeConflict(s),c=cost(s,160);
  if(w&&winner(w)===g.home){var n=w.a===g.home?w.b:w.a;A('conquest_settle','Politics','Negotiate territorial settlement','Requires decisive advantage, public funds; high initial resistance',w.years>=2&&eligible(s,g.home,n)&&G.funds(s)>=c,'Requires two years of conflict, decisive advantage and public funds');}
  if(w&&winner(w)&&winner(w)!==g.home)A('conquest_yield','Politics','Accept territorial settlement','End conflict; your country loses sovereignty, family assets remain',w.years>=2,'Requires two years of conflict');
  var owned=Object.keys(q.domains).filter(function(n){return controls(s,n);});
@@ -50,6 +52,7 @@ function choices(s,A){var q=ensure(s);if(!q||s.year<1900||!G.authority(s))return
 }
 H.DO.conquest_settle=function(s){var w=H.beta.homeConflict(s),g=s.globalPower,n=w.a===g.home?w.b:w.a;if(G.pay(s,cost(s,160))&&acquire(s,g.home,n))H.beta.finishConflict(s,w,'territorial settlement');};
 H.DO.conquest_yield=function(s){var w=H.beta.homeConflict(s),g=s.globalPower,n=w.a===g.home?w.b:w.a;if(acquire(s,n,g.home))H.beta.finishConflict(s,w,'territorial settlement');};
+H.DO.conquest_self=function(s){var g=s.globalPower,d=ensure(s).domains[g.home];if(!d)return;s.gold-=cost(s,20);d.resistance=clamp(d.resistance+10,0,100);H.addPres(s,3);record(s,'Your family supported a peaceful self-government campaign.');};
 H.DO.conquest_rupture=function(s,n){var r=s.globalPower.relations[n];r.trade=false;r.treaty=false;r.alliance=false;r.trust=clamp(r.trust-30,0,100);P.home(s).support=clamp(P.home(s).support-8,0,100);record(s,'Diplomatic relations with '+n+' were downgraded.');};
 H.DO.conquest_admin=function(s,arg){var i=arg.indexOf(':'),k=arg.slice(0,i),n=arg.slice(i+1),d=ensure(s).domains[n];if(k==='invest'&&G.pay(s,cost(s,90))){d.resistance=clamp(d.resistance-15,0,100);d.investment=3;record(s,'Reconstruction funded in '+n+'.');}if(k==='autonomy'){d.autonomy=clamp(d.autonomy+20,0,100);d.resistance=clamp(d.resistance-10,0,100);record(s,'Greater autonomy granted to '+n+'.');}if(k==='release')release(s,n,'voluntary agreement');};
 H.hooks.actions.push(choices);H.hooks.year.push(annual);
