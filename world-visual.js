@@ -19,7 +19,7 @@ function palette(id){return eras[id]||eras.landed;}
 function rect(x,y,w,h,c,extra){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'" '+(extra||'')+'/>';}
 function path(d,c,extra){return '<path d="'+d+'" fill="'+c+'" '+(extra||'')+'/>';}
 function circle(x,y,r,c){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';}
-function wrap(body,cls,w,h,access){return '<svg xmlns="http://www.w3.org/2000/svg" class="'+cls+'" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="xMidYMid slice" '+(access?'role="img" aria-label="Historical landscape"':'aria-hidden="true"')+' style="display:block;width:100%;height:auto">'+body+'</svg>';}
+function wrap(body,cls,w,h,access){return '<svg xmlns="http://www.w3.org/2000/svg" class="'+cls+'" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="xMidYMid slice" '+(access?'role="img" aria-label="Historical landscape"':'aria-hidden="true"')+'>'+body+'</svg>';}
 function seed(s){var n=2166136261;for(var i=0;i<s.length;i++)n=Math.imul(n^s.charCodeAt(i),16777619);return n>>>0;}
 function building(x,y,w,h,p,kind){
  var a=rect(x,y,w,h,p[4],'stroke="#283d40" stroke-width="1.4"')+path('M'+(x+w)+' '+y+'l8 -5v'+h+'l-8 5Z',p[5]);
