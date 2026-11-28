@@ -16,7 +16,7 @@ var offices={councillor:{name:'Local councillor',age:18,support:18,prestige:0,pa
 var order=['councillor','mayor','deputy','minister','leader'];
 function clamp(v){return Math.max(0,Math.min(100,Math.round(v)));}
 function roll(seed,key,year,channel){return H.seeded(H.hash(String(seed)+'|'+key+'|'+year+'|'+channel))();}
-function names(s){return Object.keys(H.world.countries().reduce(function(o,p){o[p.name]=1;return o;},{})).concat(['England','Scotland','Ireland']).filter(function(n,i,a){return a.indexOf(n)===i;});}
+function names(s){return Object.keys(H.world.countries().reduce(function(o,p){o[p.name]=1;return o;},{})).concat(['England','Scotland','Ireland','United States','Canada','Mexico','Brazil','Argentina','Egypt','South Africa','India','China','Japan','Indonesia','Australia','New Zealand']).filter(function(n,i,a){return a.indexOf(n)===i;});}
 function log(s,msg,kind){H.log(s,msg,kind||'milestone');}
 function record(p,c,year,kind,text){p.history.push({country:c.name,year:year,kind:kind,text:text});if(p.history.length>240)p.history.shift();}
 function initialCountry(seed,name){return {name:name,regime:'fragmented',since:1000,economy:40+Math.floor(roll(seed,name,1000,'econ')*40),support:45+Math.floor(roll(seed,name,1000,'support')*35),corruption:15+Math.floor(roll(seed,name,1000,'corruption')*35),military:40+Math.floor(roll(seed,name,1000,'military')*40),nextElection:null,party:null};}
@@ -94,7 +94,7 @@ function simulate(p,y,s){
 }
 function ensure(s,newGame){
  if(!s||!H.geo.normalize(s.geography)||s.daily)return null;
- if(s.politics&&s.politics.version===1&&s.politics.countries&&s.politics.countries[s.politics.home])return s.politics;
+ if(s.politics&&s.politics.version===1&&s.politics.countries&&s.politics.countries[s.politics.home]){var existing=s.politics,missing=names(s).filter(function(n){return !existing.countries[n];});if(missing.length){var extra={seed:existing.seed,countries:{},history:[],lastYear:1000};missing.forEach(function(n){extra.countries[n]=initialCountry(existing.seed,n);});for(var y=1001;y<=existing.lastYear;y++)simulate(extra,y,null);Object.assign(existing.countries,extra.countries);}return existing;}
  var name=H.geo.countryName(s.geography),seed=s.seed||Math.floor(H.r()*2147483647)+1;
  var p={version:1,seed:seed,home:name,countries:{},history:[],lastYear:1000,party:null,popularity:15,campaign:0,office:null,candidate:null,termEnd:null,lastElection:null};
  names(s).concat([name]).forEach(function(n){if(!p.countries[n])p.countries[n]=initialCountry(seed,n);});
@@ -122,8 +122,8 @@ function choices(s,A){
  if(s.realm.king&&c.regime==='constitutional')A('polabdicate','Politics','Abdicate the crown','Leave the ceremonial crown; your family continues',true);
  if(p.office==='leader'||(s.realm.king&&allowsFeudal(s))){
    var policies=[{arg:'economy',name:'Invest in the economy',det:'+12 economy, +3 public support'},{arg:'integrity',name:'Anti-corruption reform',det:'−12 corruption, +4 public support'},{arg:'services',name:'Public services',det:'+12 public support'},{arg:'defence',name:'Defence reform',det:'+12 military loyalty'}];
-   var pc=H.esc(s,40);policies.forEach(function(a){a.det+=' · '+pc+' gold';a.on=s.gold>=pc;a.why='Not enough gold';});
-   A('polpolicy','Politics','Set government policy','Manage national indicators',s.gold>=pc,'Not enough gold',{choice:policies,title:'Government policy'});
+   var pc=H.globalPower?H.globalPower.policyCost(s):H.esc(s,40),funds=H.globalPower?H.globalPower.funds(s):s.gold;policies.forEach(function(a){a.det+=' · '+pc+' public funds';a.on=funds>=pc;a.why='Insufficient public funds';});
+   A('polpolicy','Politics','Set government policy','Manage national indicators',funds>=pc,'Insufficient public funds',{choice:policies,title:'Government policy'});
    if(s.year>=1600&&c.regime==='absolute')A('polconstitution','Politics','Introduce a constitution','Reform the monarchy voluntarily',true);
  }
  if(p.office==='leader'&&s.year>=1750&&c.regime==='republic')A('polrestore','Politics','Propose a constitutional monarchy','Restoration referendum · requires 65 popularity',p.popularity>=65,'Requires 65 popularity');
@@ -132,7 +132,7 @@ H.DO.polparty=function(s,id){var p=s.politics;s.gold-=H.esc(s,12);p.party=id;p.p
 H.DO.polcampaign=function(s){var p=s.politics;s.gold-=H.esc(s,12);p.popularity=clamp(p.popularity+8);p.campaign=clamp(p.campaign+4);log(s,'Public campaign: political popularity increased.','good');};
 H.DO.polrun=function(s,id){s.politics.candidate=id;log(s,'Registered as candidate for '+officeName(s,id)+'. Election in '+home(s).nextElection+'.','n');};
 H.DO.polminister=function(s){var p=s.politics;p.office='minister';H.addPres(s,10);log(s,'Appointed Minister for the rest of the parliamentary term.');};
-H.DO.polpolicy=function(s,id){var c=home(s);s.gold-=H.esc(s,40);if(id==='economy'){c.economy=clamp(c.economy+12);c.support=clamp(c.support+3);}if(id==='integrity'){c.corruption=clamp(c.corruption-12);c.support=clamp(c.support+4);}if(id==='services')c.support=clamp(c.support+12);if(id==='defence')c.military=clamp(c.military+12);log(s,'Government policy adopted: '+id+'.','good');};
+H.DO.polpolicy=function(s,id){var c=home(s);if(H.globalPower)H.globalPower.pay(s,H.globalPower.policyCost(s));else s.gold-=H.esc(s,40);if(id==='economy'){c.economy=clamp(c.economy+12);c.support=clamp(c.support+3);}if(id==='integrity'){c.corruption=clamp(c.corruption-12);c.support=clamp(c.support+4);}if(id==='services')c.support=clamp(c.support+12);if(id==='defence')c.military=clamp(c.military+12);log(s,'Government policy adopted: '+id+'.','good');};
 H.DO.polconstitution=function(s){change(s.politics,home(s),'constitutional',s.year,s);};
 H.DO.polabdicate=function(s){releaseCrown(s,false);log(s,'You abdicated. The dynasty continues as private citizens.');};
 H.DO.polrestore=function(s){var p=s.politics,c=home(s);if(H.r()<p.popularity/100)change(p,c,'constitutional',s.year,s);else{p.popularity=clamp(p.popularity-10);log(s,'The restoration referendum failed.','bad');}};
