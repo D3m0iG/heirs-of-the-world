@@ -953,10 +953,10 @@ function modernPortraitEra(p){
 
   function closeBtn(label) { return '<button type="button" class="ghost" data-a="close">' + (label || 'Close') + '</button>'; }
 
-  function betaEventArt(id){return window.HOTWVisual?window.HOTWVisual.event(id):'';}
+  function betaEventArt(id){return window.HOTWVisual?window.HOTWVisual.event(id,H.eraOf(S).id):'';}
   function eventSheet() {
     var e = S.event, k=v9Kind(e.title,'',e.id),modern=e.id.indexOf('beta_')===0;
-    return '<p class="pre">' + S.year + ' · ' + h(H.eraOf(S).short) + '</p><h2 id="sheet-title">' + h(e.title) + '</h2>' + (modern?betaEventArt(e.id):H.modernSociety(S)?'':v9Picture(k,e.pic)) +
+    return '<p class="pre">' + S.year + ' · ' + h(H.eraOf(S).short) + '</p><h2 id="sheet-title">' + h(e.title) + '</h2>' + (betaEventArt(e.id)||(modern||H.modernSociety(S)?'':v9Picture(k,e.pic))) +
       (e.text ? '<div class="v9-story">' + h(e.text) + '</div>' : '') +
       '<p class="v9-decision">Choose your response</p><div class="list v9-event-options">' + e.options.map(function (op, i) {
         var on = op.on !== false;
