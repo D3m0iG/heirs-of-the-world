@@ -734,3 +734,12 @@ body{background:radial-gradient(circle at top,#1d3227 0,#0e1c16 60%,#09120f 100%
   .v5-stat .v5-symbol{display:none}
   .v5-life>.hint,.v5-life>.recent,.v5-life>.v9-summary-link{order:3}
 }
+
+/* ===== Beta 0.4.3 — Realm: four groups, locked future sections ===== */
+.realm-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-2);margin-bottom:var(--sp-3)}
+.realm-groups button{min-height:44px;padding:var(--sp-2) var(--sp-1);border:1px solid #94733d;border-radius:var(--radius-sm);background:linear-gradient(#26382b,#18271e);color:#f0dbaf;font:700 var(--fs-875) var(--serif);letter-spacing:.04em}
+.realm-groups button[aria-pressed=true]{background:linear-gradient(#8a6a34,#5d4521);border-color:#e6c27a;color:#fff0cb}
+.realm-sub{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.realm-sub button small{display:block;font-size:var(--fs-68);font-weight:400;opacity:.9}
+.realm-sub button.is-locked{border-style:dashed;opacity:.85}
+.realm-locked p{margin:var(--sp-3) 0 0}
