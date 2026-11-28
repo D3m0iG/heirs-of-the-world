@@ -3422,7 +3422,7 @@
   function maxBanners(s) { var home = homeMine(s).length; return 3 + 2 * home + Math.floor((realmFiefs(s) - home) / 2) + 2 * R(s).title; }
   function court(s, role) { return R(s).court[role]; }
   function has(s, role) { return !!court(s, role); }
-  function truced(s, foe) { return (R(s).truce[foe] || 0) > s.year || !!(H.globalPower&&H.globalPower.hasTreaty(s,foe)); }
+  function truced(s, foe) { return (R(s).truce[foe] || 0) > s.year || !!(H.globalPower&&H.globalPower.hasTreaty(s,foe)) || !!(H.beta&&H.beta.homeConflict(s)); }
   function vassalProvs(s) { return R(s).king ? H.PROV_ORDER.filter(function (id) { return H.PROV[id].home && ownerOf(s, id) === 'crown'; }) : []; }
   function frontier(s) { return mine(s).concat(vassalProvs(s)); }
   function realmOwned(s, kingdom) { return H.PROV_ORDER.filter(function (id) { return ownerOf(s, id) === kingdom; }); }
