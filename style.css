@@ -652,3 +652,16 @@ body{background:radial-gradient(circle at top,#1d3227 0,#0e1c16 60%,#09120f 100%
 .era-modern { --era:#526775; --on-era:#f6efdc; }
 .era-postwar { --era:#526c60; --on-era:#f6efdc; }
 .era-global { --era:#385c86; --on-era:#f6efdc; }
+
+/* Alpha 0.9: era-aware modern styling; historic palette is unchanged. */
+.hotw-modern .top,.hotw-modern .v5-subnav{background:linear-gradient(145deg,#172d3a,#101c28);border-color:#68889b}
+.hotw-modern .v5-stat,.hotw-modern .card,.hotw-modern .row{border-color:#587487;box-shadow:0 6px 16px #00000024,inset 0 1px 0 #9cc4d515}
+.hotw-modern .v5-kicker,.hotw-modern .k7-label,.hotw-modern .tag{color:#a7c6d9}
+.hotw-modern .primary:not(:disabled){background:linear-gradient(180deg,#b6d6e5,#7ba6bd);color:#152631;border-color:#99becf}
+.hotw-modern .k7-meter{background:#304657;border-radius:4px;height:7px;overflow:hidden}
+.hotw-modern .k7-meter i{display:block;height:100%;background:#83b9cb;border-radius:4px}
+.hotw-era-automation .top,.hotw-era-spaceage .top{background:linear-gradient(145deg,#20374c,#10182c)}
+.hotw-era-spaceage .v5-kicker,.hotw-era-spaceage .k7-label{color:#c4c9f0}
+.era-automation{--era:#377b8b;--on-era:#eafaff}.era-spaceage{--era:#454c82;--on-era:#f0edff}
+.k7-nav button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:420px){.k7-nav{grid-template-columns:repeat(3,minmax(0,1fr))}.k7-nav button{font-size:.73rem}}
