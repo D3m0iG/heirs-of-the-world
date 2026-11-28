@@ -4,7 +4,7 @@
 
 - Nine original painted WebP illustrations: solar-system overview, space agency and all seven mission concepts. Added to the Space panel and established lunar/Mars base cards. Mission states remain clearly labeled; future illustrations are conceptual.
 - Replaced the simplified SVG overview. Added responsive mission cards, lazy image decoding/loading, and versioned offline cache registration. No changes to mission rules, costs, authority, unlock dates, core, or saves.
-- Validation script: `node tests/painterly-space.cjs`. Static and browser-independent checks only; mobile, full regression, PWA runtime and live deployment require acceptance testing.
+- Validation: 66 JavaScript/static assertions on the committed files (including exact asset transfer equality and unchanged core/technology blob SHAs), plus 24 isolated Space panel assertions on the published main branch using stubbed engine state (no agency, active/completed missions, bases, actions and render-state preservation). Reproducible registry/static test script: `node tests/painterly-space.cjs` (not executed in Node here). Full gameplay regression, real browser/mobile rendering, PWA runtime and live deployment remain unverified.
 - Next: 0.4.3 interface and navigation polish.
 
 ## Beta 0.4.2m — 2026-11-28
