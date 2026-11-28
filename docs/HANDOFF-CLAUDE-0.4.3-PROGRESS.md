@@ -29,7 +29,7 @@ Scope in: legibility, navigation, visual coherence, screen adaptation, basic acc
 
 | Step | Content | Status |
 |---|---|---|
-| 0 | Branch; fix 2 outdated tests; turn scratch checks into dependency-free tests; keep "before" screenshots | Branch + 2 tests **done**; scratch→tests and screenshots **in progress** (see §6) |
+| 0 | Branch; fix 2 outdated tests; turn scratch checks into dependency-free tests; keep "before" screenshots | **Done** (tests in `tests/`, browser QA in `tools/qa/`, "before" screenshots captured — see §6) |
 | 1 | Orphan event; button-title contrast (≥4.5:1); map label overlap; save-failure warning | Orphan **done**; contrast, map, save warning **pending** |
 | 2 | One block of CSS design tokens (spacing, type, radius, colour, states), gradual migration | pending |
 | 3 | Life screen: compact header, geographic note on one line; first action visible above the fixed bar at 320×568 and 1280×800 | pending |
@@ -55,15 +55,20 @@ Code/process: `v5Parts` slices old pages by heading text — **do not rename hea
 Docs to correct at delivery: changelog says the space test has 66 assertions (it has 71 when run in Node); README still says "experimental pilot".
 
 ## 6. Verification toolkit
-Repository tests (no dependencies, run each with `node`):
-```
-for t in tests/*; do echo "== $t"; node "$t"; done
-```
-Expected at `4b83dda`: geography ✔, orphan-event 9 assertions ✔, painterly-buildings 53 ✔, painterly-events 85 ✔, painterly-localities 388 ✔, painterly-space 71 ✔.
-There is no `package.json`/CI. Network package installs were disabled in the session; the checks use only Node built-ins plus, for browser checks, Playwright with `/usr/bin/google-chrome` (headless, `--no-sandbox`) when available.
-The previous session's scratch scripts lived **outside the repo** (`/home/claude/scripts`, not persistent): engine loader in an isolated `vm` using the script order in `index.html` (minus `game.js`/`pwa.js`), bot campaigns (120 games, marry/child/rest/work, resolve events, succeed), 15,120-build event scan for events whose options can all be disabled at 0–5 gold, 452-game matrix (every locality at 1250 and 2000 plus every country at other dates), headless-Chrome screenshots of 29 screens × 7 widths with disposable save fixtures, local `http.server` for offline/service-worker checks. Step 0/1 re-creates them inside the repo as tests/tools — if they are not in `tests/` or `tools/` yet, step 0 is not finished.
-Baseline results to compare against (audit): 0 horizontal overflow at 7 widths; 452-game matrix 0 failures; bot campaign no stuck event after the orphan fix; offline mode works locally.
-Not yet tested by anyone: real phones/tablets, Safari/Firefox, update prompt between two published versions, screen readers, real old saves (schemas 2–5), full play on the live site.
+Run everything (dependency-free, about 2 minutes): `node tests/run-all.cjs` (`HOTW_FULL=1` for longer campaigns and every locality). Individual files: `node tests/<file>`.
+| File | What it proves |
+|---|---|
+| `geography.test.js`, `painterly-*.cjs` | Inherited tests (places, art registries, offline cache registration, version string read from `index.html`) |
+| `orphan-event.test.js` | Regression for the orphan softlock (fails on the old code) |
+| `event-softlock.test.cjs` | For every event at 0/5 gold: if all options are disabled the game must not stay stuck (fails on the old code) |
+| `engine-campaign.test.cjs` | 48 bot campaigns over all 16 scenarios: no crash, no stuck screen, finite gold, saves valid |
+| `new-game-matrix.test.cjs` | 224 new games (every scenario x every country): year, place, actions, 27 states, JSON and export-code round-trips |
+| `save-compat.test.cjs` | `H.VERSION` is 6, v2–v5 upgrade, export code, corrupt inputs rejected |
+Helpers: `tests/helpers/engine.cjs` (loads the engine in an isolated `vm` using the script order of `index.html`), `tests/helpers/bot.cjs`.
+Browser QA (optional; needs Playwright + Chrome, env `CHROME_PATH`, default `/usr/bin/google-chrome`): `node tools/qa/fixtures.cjs <dir>` builds disposable saves (modern 2030, ruler 2062 with space programme, medieval 1290), then `node tools/qa/screens.cjs <dir>` measures 58 screen/width combinations (320, 360, 390, 412, 480, 768, 1280), writes screenshots to `<dir>/shots` and `<dir>/browser-report.json`, and exits 1 on horizontal overflow. If Playwright is missing it says so and exits 2 (not a pass).
+"Before" baseline (0.4.2n UI + orphan fix): `/home/claude/qa/before-0.4.3` in the session that created it (104 screenshots, 253 MB, **not committed** — too large; regenerate from `d1760a8` or `bfd716e` with the tools above if the folder is gone). Baseline numbers: new game form 4,715 px tall at 390 px; 0 horizontal overflow on all 58 screen/width combinations; page errors none; cold load 0.37 s locally; new game in 2000 about 0.17 s in Chrome.
+Test results at `4b83dda` + step 0: all 9 test files pass (engine-campaign 27 s, new-game-matrix 88 s, event-softlock 12 s).
+Not yet tested by anyone: real phones/tablets, Safari/Firefox, update prompt between two published versions, screen readers, real old saves (schemas 2–5; only synthetic upgrades are tested), full play on the live site. There is still no `package.json`/CI and no network for package installs in the previous session.
 
 ## 7. Working procedure per step
 1. State the step, its checklist and expected evidence. 2. Capture "before". 3. Small change. 4. Run all tests + the relevant browser checks. 5. Capture "after" and compare. 6. Update CHANGELOG and this file. 7. Commit (message ends with the attribution lines the session requires). 8. Report to the owner in PT-PT with real results and the next step; never merge to `main` or publish unprompted.
