@@ -21,3 +21,6 @@
 
 /* New event paintings retain their composition on small screens. */
 .v9-art.hotw-event{aspect-ratio:1.55/1;object-fit:cover;max-height:300px}
+
+/* Beta 0.4.2n: responsive painted mission illustrations. */
+.hotw-space-art{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;border-radius:8px;margin:8px 0}.hotw-space-mission{overflow:hidden}.hotw-space-mission>.hotw-space-art{margin:0;border-radius:0}.hotw-space-grid .k7-body{min-width:0}.hotw-space-grid .k7-body h3{overflow-wrap:anywhere}

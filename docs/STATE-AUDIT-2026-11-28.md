@@ -26,7 +26,7 @@ Baseline: Beta 0.4.2j, commit abe70982cbc97e7003dee42f241657ef43af75ad. Static r
 - [x] 0.4.2k: nine painted modern investment properties integrated (founding-era art; later-era variants remain an optional expansion).
 - [x] 0.4.2l: 20 painted locality illustrations, selected by four architectural families and five simulated population tiers; browser/mobile acceptance pending.
 - [x] 0.4.2m: 20 event illustrations integrated into event sheets; 12 beta events and selected common IDs, with other notifications left for expansion. Runtime acceptance pending.
-- [ ] 0.4.2n: space art.
+- [x] 0.4.2n: nine painted space illustrations and responsive mission cards; runtime acceptance pending.
 - [ ] 0.4.3: consistent interface/navigation.
 - [ ] 0.4.4: loading, memory, responsive and offline optimization.
 - [ ] 0.5: balance and multigeneration regression testing.

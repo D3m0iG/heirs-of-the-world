@@ -1,7 +1,7 @@
 /* Beta 0.4.2a — painted-art registry. No synthetic vector fallback. */
 (function(root){
 'use strict';
-var H=root.Heirs, custom={scenes:{},homes:{},places:{},vehicles:{},buildings:{},events:{}};
+var H=root.Heirs, custom={scenes:{},homes:{},places:{},vehicles:{},buildings:{},events:{},space:{}};
 var historic=['landed','fairs','grey','sail','empire','crowns','reason'];
 var towns={hollowford:'landed',stonebridge:'fairs',highcrest:'reason',merrowport:'sail'};
 function img(src,cls){return src?'<img class="'+cls+' hotw-painted" src="'+src+'" alt="" decoding="async">':'';}
@@ -43,5 +43,6 @@ function event(id,era){
  var src=custom.events[id]||(category&&custom.events[family+':'+category]);
  return img(src,'v9-art hotw-event');
 }
-root.HOTWVisual={scene:scene,card:card,settlement:settlement,settlementFamily:settlementFamily,settlementTier:settlementTier,event:event,custom:custom};
+function space(id){var src=Object.prototype.hasOwnProperty.call(custom.space,id)?custom.space[id]:null;return src?'<img class="hotw-space-art" src="'+src+'" alt="" decoding="async" loading="lazy">':'';}
+root.HOTWVisual={space:space,scene:scene,card:card,settlement:settlement,settlementFamily:settlementFamily,settlementTier:settlementTier,event:event,custom:custom};
 })(typeof window!=='undefined'?window:globalThis);

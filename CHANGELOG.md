@@ -1,5 +1,12 @@
 # Changelog
 
+## Beta 0.4.2n — 2026-11-28
+
+- Nine original painted WebP illustrations: solar-system overview, space agency and all seven mission concepts. Added to the Space panel and established lunar/Mars base cards. Mission states remain clearly labeled; future illustrations are conceptual.
+- Replaced the simplified SVG overview. Added responsive mission cards, lazy image decoding/loading, and versioned offline cache registration. No changes to mission rules, costs, authority, unlock dates, core, or saves.
+- Validation script: `node tests/painterly-space.cjs`. Static and browser-independent checks only; mobile, full regression, PWA runtime and live deployment require acceptance testing.
+- Next: 0.4.3 interface and navigation polish.
+
 ## Beta 0.4.2m — 2026-11-28
 
 - Added 20 original painted WebP event illustrations (530,920-byte JS pack): all 12 beta-era events and eight historic/modern shared illustrations for weddings, twins, illness, floods and festivals.
