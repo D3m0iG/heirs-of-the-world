@@ -509,7 +509,7 @@
   function season(s) { return H.SEASONS[seasonIdx(s)]; }
   function dist(a, b) { var A = PLACES[a], B = PLACES[b]; return Math.round(Math.sqrt(Math.pow(A.x - B.x, 2) + Math.pow(A.y - B.y, 2))); }
   function moveCost(s, to) { var v=H.vehicleOf(s),d=H.geo&&H.geo.normalize(s.geography)?Math.min(8,H.geo.distance(s.geography,s.place,to)/(s.year>=1900?500:160)):dist(s.place,to)/90;return esc(s, Math.max(1,Math.round(H.MOVE_COST * (0.5 + d)*(1-(v?v.discount:0))))); }
-  function housePrice(s, nh) { return esc(s, nh.price * (perk(s, 'keep') ? 0.9 : 1)); }
+  function housePrice(s, nh) { return esc(s, nh.price * (perk(s, 'keep') ? 0.9 : 1)*(H.living?H.living.housing(s):1)); }
   function workMult(s, t) { return season(s).mult[t] || 1; }
   function income(s, t, person) {
     var p = person || s.p, era = eraOf(s), pl = placeOf(s);
@@ -525,6 +525,7 @@
     if (s.faith === 'reform' && (t === 'scribe' || t === 'merchant')) v *= 1.08;
     if(H.technology)v*=H.technology.bonus(s,t);
     if(H.beta)v*=H.beta.multiplier(s);
+    if(H.living)v*=H.living.wage(s);
     return v;
   }
   function lessonCost(s, t) {
@@ -567,7 +568,7 @@
     PROPS.forEach(function (P) { tot += (s.props[P.id] || 0) * esc(s, P.rent); });
     var lt = relicTier(s, 'ledger'); if (lt) tot *= 1 + 0.05 * lt;
     if (s.builds && s.builds.granary) tot *= 1.1;
-    return Math.round(tot);
+    return Math.round(tot*(H.living?H.living.rents(s):1));
   }
   function workshopNet(s) {
     if (!s.workshop || !s.workshop.apprentices) return 0;
@@ -582,7 +583,7 @@
   }
   function upkeep(s) {
     var h = houseOf(s);
-    var base = 6 + (s.spouse ? 2 : 0) + minorKids(s) * 3 + h.rent + h.upkeep + (H.modernSociety(s)?Math.floor(RANKS[s.rank].upkeep*.6):RANKS[s.rank].upkeep) + (s.guild ? H.GUILD_RANKS[s.guild.lvl].dues : 0);
+    var base = 6 + (s.spouse ? 2 : 0) + minorKids(s) * 3 + Math.round((h.rent+h.upkeep)*(H.living?H.living.housing(s):1)) + (H.modernSociety(s)?Math.floor(RANKS[s.rank].upkeep*.6):RANKS[s.rank].upkeep) + (s.guild ? H.GUILD_RANKS[s.guild.lvl].dues : 0);
     var vehicle=H.vehicleOf(s);if(vehicle)base+=vehicle.maintenance;
     H.STAFF_ORDER.forEach(function (id) { if (s.staff && s.staff[id]) base += H.STAFF[id].wage; });
     H.BUILDING_ORDER.forEach(function (id) { if (s.builds && s.builds[id]) base += 2; });
@@ -1414,6 +1415,7 @@
     if(H.politics)H.politics.advance(s);
     if(H.globalPower)H.globalPower.advance(s);
     if(H.technology)H.technology.advance(s);
+    if(H.living)H.living.advance(s);
     if(H.modernSociety(s)&&s.rank===0){s.rank=1;log(s,'Your household is now recognized as free citizens.','milestone');}
     var i = eraIdx(s.year);
     if (i !== s.eraIdx) {
