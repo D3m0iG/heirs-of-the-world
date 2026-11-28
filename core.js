@@ -32,7 +32,7 @@
   H.hooks = { actions: [], year: [], succeed: [], ach: [] };
   H.VERSION = 6;
   H.START_YEAR = 1250;
-  H.END_YEAR = 1800;
+  H.END_YEAR = 2100; // dynasty milestone, not a hard end
   H.ACTS_PER_YEAR = 2;
   H.ADULT_AGE = 16;
   H.HERIOT = 0.20;        // share of the estate taken by the lord at death, lowered by a better house
@@ -60,7 +60,19 @@
       text: 'The crown of Aldermere is joined to a neighbour\'s by marriage. Expect new taxes and new wars, and a court that wants soldiers and clerks.' },
     { id: 'reason', name: 'The Age of Reason', short: 'Reason', from: 1700, prices: 2.2,
       mult: { farmer: 1.1, smith: 1.6, merchant: 1.9, mason: 1.4, navigator: 1.2, innkeeper: 1.5, soldier: 1.1, cleric: 0.9, scribe: 1.7, physician: 1.8 },
-      text: 'Scholars, surgeons and engineers are the fashion. Learning pays, and the old guilds are losing their grip.' }
+      text: 'Scholars, surgeons and engineers are the fashion. Learning pays, and the old guilds are losing their grip.' },
+    { id: 'industrial', name: 'The Industrial Age', short: 'Industry', from: 1800, prices: 2.7,
+      mult: { farmer: 1.0, smith: 1.8, merchant: 2.0, mason: 1.6, navigator: 1.5, innkeeper: 1.5, soldier: 1.2, cleric: 0.9, scribe: 1.7, physician: 1.9 },
+      text: 'Industry and urban growth shape the economy. This era currently uses the classic occupations and political systems.' },
+    { id: 'modern', name: 'The Modern Age', short: 'Modern', from: 1900, prices: 3.2,
+      mult: { farmer: 0.95, smith: 1.9, merchant: 2.1, mason: 1.7, navigator: 1.5, innkeeper: 1.6, soldier: 1.4, cleric: 0.9, scribe: 1.9, physician: 2.1 },
+      text: 'Mass production and international trade define a changing world. Modern institutions and events are still in development.' },
+    { id: 'postwar', name: 'The Post-war Age', short: 'Post-war', from: 1950, prices: 3.7,
+      mult: { farmer: 0.95, smith: 1.9, merchant: 2.2, mason: 1.8, navigator: 1.6, innkeeper: 1.7, soldier: 1.3, cleric: 0.9, scribe: 2.0, physician: 2.3 },
+      text: 'Reconstruction and global trade offer new opportunities. Modern institutions and events are still in development.' },
+    { id: 'global', name: 'The Global Age', short: 'Global', from: 2000, prices: 4.2,
+      mult: { farmer: 0.95, smith: 1.9, merchant: 2.4, mason: 1.8, navigator: 1.7, innkeeper: 1.8, soldier: 1.3, cleric: 0.9, scribe: 2.2, physician: 2.5 },
+      text: 'A connected world and a new millennium. Digital careers, elections and modern states will arrive in later updates.' }
   ];
 
   /* ---------- places ---------- */
@@ -113,12 +125,19 @@
   H.STAFF_ORDER = ['steward', 'nanny'];
   /* Founder perks: one for each achievement earned in any earlier run. */
   H.SCENARIOS = {
-    standard: { year: 1250, name: 'The Landed Age, 1250', text: 'The full story: 550 years from the first fields to the age of reason.' },
+    standard: { year: 1250, name: 'The Landed Age, 1250', text: 'The earliest start: build a dynasty across the centuries.' },
     plague:   { year: 1348, name: 'The Grey Death, 1348', text: 'The plague is at the harbour gates. Survive it, then rebuild a house in a changed world.' },
     sail:     { year: 1415, name: 'The Age of Sail, 1415', text: 'Ships leave Merrowport for far coasts. Trade, navigators and colonies reward the bold.' },
-    crowns:   { year: 1580, name: 'The Age of Crowns, 1580', text: 'A short game among courts and wars, with the oldest houses already well established.' }
+    crowns:   { year: 1580, name: 'The Age of Crowns, 1580', text: 'Begin among courts and wars, with the oldest houses already well established.' },
+    empire:   { year: 1500, name: 'The Age of Empire, 1500', text: 'An age of expanding trade and exploration.' },
+    reason:   { year: 1700, name: 'The Age of Reason, 1700', text: 'Learning, medicine and commerce grow in importance.' },
+    industrial: { year: 1800, name: 'The Industrial Age, 1800', text: 'An industrial-era start (experimental simulation).' },
+    midindustrial: { year: 1850, name: 'Industrial Expansion, 1850', text: 'Begin midway through the Industrial Age (experimental).' },
+    modern:   { year: 1900, name: 'The Modern Age, 1900', text: 'Begin in the twentieth century (experimental).' },
+    postwar:  { year: 1950, name: 'The Post-war Age, 1950', text: 'Begin in the mid-twentieth century (experimental).' },
+    global:   { year: 2000, name: 'The Global Age, 2000', text: 'Begin in the new millennium (experimental).' }
   };
-  H.SCENARIO_ORDER = ['standard', 'plague', 'sail', 'crowns'];
+  H.SCENARIO_ORDER = ['standard', 'plague', 'sail', 'empire', 'crowns', 'reason', 'industrial', 'midindustrial', 'modern', 'postwar', 'global'];
   H.ARMS_COLORS = {
     red: { name: 'Red', hex: '#8c2f26' }, blue: { name: 'Blue', hex: '#2f5d9c' }, green: { name: 'Green', hex: '#3f6b34' },
     black: { name: 'Black', hex: '#2b2b30' }, purple: { name: 'Purple', hex: '#5b3f8c' }, gold: { name: 'Gold', hex: '#c9962b' }, white: { name: 'Silver', hex: '#e8e4d8' }
@@ -280,7 +299,7 @@
     { id: 'mayor',   name: 'Mayor',               text: 'Be elected mayor of a town.' },
     { id: 'gmaster', name: 'Guildmaster',         text: 'Become the master of a guild.' },
     { id: 'long',    name: 'A long life',         text: 'Have an ancestor who lived to 75.' },
-    { id: 'end',     name: 'Through the centuries', text: 'Reach the year 1800.' },
+    { id: 'end',     name: 'Through the centuries', text: 'Reach the year 2100 (legacy awards retained).' },
     { id: 'landed',  name: 'Landlord',            text: 'Own a manor estate.' }
   ];
   H.VERDICTS = [
@@ -635,7 +654,7 @@
       p: { name: (o.name || newName(sex, [])).trim().slice(0, 20), sex: sex, age: H.ADULT_AGE, health: 100, trade: 'farmer',
         lv: { farmer: 0 }, xp: {}, apt: null, talents: {}, traits: chance(0.5) ? [pick(H.TRAIT_ORDER)] : [], gen: randomGenome() },
       spouse: null, kids: [], grand: [], suitors: [], rivals: [], chains: [], evq: [], event: null, notices: [],
-      ancestors: [], log: [], hist: [], n: 0, last: {}, donations: 0, guild: null, council: 0, talentQ: [], best: { council: 0, guild: 0 }, eraIdx: eraIdx(SC.year), won: false, plagueCame: SC.year > 1348, quakeDone: false, dispute: 0, nextId: 1,
+      ancestors: [], log: [], hist: [], n: 0, last: {}, donations: 0, guild: null, council: 0, talentQ: [], best: { council: 0, guild: 0 }, eraIdx: eraIdx(SC.year), won: false, plagueCame: SC.year > 1348, quakeDone: SC.year > 1755, dispute: 0, nextId: 1,
       arms: o.arms && H.ARMS_COLORS[o.arms.f] && H.ARMS_COLORS[o.arms.c] && H.ARMS_SYMBOLS[o.arms.sym] ? { f: o.arms.f, c: o.arms.c, sym: o.arms.sym } : randomArms(),
       offers: [], goals: [], builds: {}, mkt: {}, stock: [], seed: o.seed || 0, daily: o.daily || null,
       origin: org, diff: dfc, perks: perks, staff: { steward: false, nanny: false }, faith: null, tips: [], hints: o.hints !== false, cargoTrips: 0, realm: H.newRealm()
@@ -1336,7 +1355,7 @@
       s.prestige += bonus;
       log(s, 'House ' + s.house + ' reached ' + H.END_YEAR + ': +' + bonus + ' prestige.', 'milestone');
       notice(s, { type: 'win', title: 'You reached ' + H.END_YEAR,
-        text: 'House ' + s.house + ' has lasted ' + (H.END_YEAR - (s.start || H.START_YEAR)) + ' years and ' + plural(s.gen, 'generation') + '.' + (pl === 1 ? ' It stands first among the houses of the region.' : ' It stands ' + ['', 'first', 'second', 'third', 'fourth'][pl] + ' among the houses of the region.') + ' The prototype ends here, but you can keep playing for more prestige.' });
+        text: 'House ' + s.house + ' has lasted ' + (H.END_YEAR - (s.start || H.START_YEAR)) + ' years and ' + plural(s.gen, 'generation') + '.' + (pl === 1 ? ' It stands first among the houses of the region.' : ' It stands ' + ['', 'first', 'second', 'third', 'fourth'][pl] + ' among the houses of the region.') + ' This is a dynasty milestone, not the end: keep playing and build your legacy.' });
     }
   }
 
@@ -5051,7 +5070,7 @@
   };
   function sceneProc(canvas, eraId) {
     var c = setup(canvas, 96, 28);
-    var key = SCENE[eraId] ? eraId : 'landed';
+    var key = SCENE[eraId] ? eraId : (eraId === 'industrial' || eraId === 'modern' || eraId === 'postwar' || eraId === 'global') ? 'reason' : 'landed';
     sky(c, key);
     SCENE[key](c);
   }
