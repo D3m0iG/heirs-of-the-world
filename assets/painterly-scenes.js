@@ -1,0 +1,1 @@
+/* Optional illustrated banner pack. Replace this file with the generated asset pack. */
