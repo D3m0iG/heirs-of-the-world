@@ -73,7 +73,11 @@
       text: 'Reconstruction and global trade offer new opportunities. Modern institutions and events are still in development.' },
     { id: 'global', name: 'The Global Age', short: 'Global', from: 2000, prices: 4.2,
       mult: { farmer: 0.95, smith: 1.9, merchant: 2.4, mason: 1.8, navigator: 1.7, innkeeper: 1.8, soldier: 1.3, cleric: 0.9, scribe: 2.2, physician: 2.5 },
-      text: 'A connected world and a new millennium. Digital careers are available; elections and modern states will arrive in later updates.' }
+      text: 'A connected world and a new millennium. Digital careers, international government and research shape the future.' },
+    { id:'automation', name:'The Age of Automation', short:'Automation', from:2050, prices:4.7,
+      mult:{farmer:1.0,smith:1.7,merchant:2.4,engineer:1.4,programmer:1.4,robotics_engineer:1.6,ai_specialist:1.6,astronaut:1.2},text:'Advanced automation and space research reshape the economy. Discoveries depend on scientific progress.' },
+    { id:'spaceage', name:'The Interplanetary Age', short:'Space', from:2100, prices:5.2,
+      mult:{farmer:1.1,merchant:2.4,engineer:1.5,programmer:1.5,robotics_engineer:1.7,ai_specialist:1.7,astronaut:1.6,aerospace_engineer:1.6},text:'Humanity may establish settlements beyond Earth if research and missions succeed. The dynasty continues beyond the milestone.' }
   ];
 
   /* ---------- places ---------- */
@@ -230,7 +234,7 @@
     postwar:['Rented apartment','Family bungalow','Suburban house','Detached villa','Luxury mansion','Private estate'],
     global:['Rented apartment','Starter home','Modern townhouse','Luxury villa','Penthouse','Private estate']
   };
-  H.houseAt=function(s,i){var h=H.HOUSES[i];if(!h)return null;var era=H.eraOf(s).id,names=H.RESIDENCE_STYLES[era];if(!names)return h;return Object.assign({},h,{name:names[i],short:names[i].toLowerCase(),art:'modernhome'+i});};
+  H.houseAt=function(s,i){var h=H.HOUSES[i];if(!h)return null;var era=H.eraOf(s).id,names=H.RESIDENCE_STYLES[era]||((era==='automation'||era==='spaceage')?H.RESIDENCE_STYLES.global:null);if(!names)return h;return Object.assign({},h,{name:names[i],short:names[i].toLowerCase(),art:'modernhome'+i});};
   var investments=[
     ['factory','Factory','factories',1800,680,68,3,12,1],
     ['rail_depot','Rail depot','rail depots',1850,1100,108,2,20,2],
@@ -515,6 +519,7 @@
     var st = relicTier(s, 'sword'); if (st && (t === 'soldier' || t === 'smith')) v *= 1 + 0.1 * st;
     if (t === 'merchant') v *= 1 + Math.min(0.5, s.gold / 500);
     if (s.faith === 'reform' && (t === 'scribe' || t === 'merchant')) v *= 1.08;
+    if(H.technology)v*=H.technology.bonus(s,t);
     return v;
   }
   function lessonCost(s, t) {
@@ -1403,6 +1408,7 @@
   function milestones(s) {
     if(H.politics)H.politics.advance(s);
     if(H.globalPower)H.globalPower.advance(s);
+    if(H.technology)H.technology.advance(s);
     var i = eraIdx(s.year);
     if (i !== s.eraIdx) {
       var from = ERAS[s.eraIdx], to = ERAS[i];
@@ -5156,7 +5162,7 @@
   });
   function sceneProc(canvas, eraId) {
     var c = setup(canvas, 96, 28);
-    var key = SCENE[eraId] ? eraId : (eraId === 'industrial' || eraId === 'modern' || eraId === 'postwar' || eraId === 'global') ? 'reason' : 'landed';
+    var key = SCENE[eraId] ? eraId : (eraId==='automation'||eraId==='spaceage')?'global': (eraId === 'industrial' || eraId === 'modern' || eraId === 'postwar' || eraId === 'global') ? 'reason' : 'landed';
     sky(c, key);
     SCENE[key](c);
   }
