@@ -27,7 +27,7 @@ function acquire(s,a,n){var q=ensure(s),g=s.globalPower;if(!eligible(s,a,n))retu
  return true;}
 function release(s,n,reason){var q=ensure(s),d=q.domains[n];if(!d)return false;delete q.domains[n];var k=[n,d.controller].sort().join('|');s.betaWorld.ceasefires[k]=s.year+8;record(s,n+' regained sovereignty ('+reason+').');return true;}
 function settle(s,w){var a=winner(w);if(!a)return false;var n=a===w.a?w.b:w.a;if(!eligible(s,a,n))return false;
- // AI territorial outcomes are deliberately uncommon and bounded.
+ // Player victories require a negotiated settlement action; other decisive outcomes resolve automatically.
  if(a===s.globalPower.home)return false;
  return acquire(s,a,n);}
 function annual(s){var q=ensure(s);if(!q||q.lastYear>=s.year)return;q.lastYear=s.year;if(s.year<1900)return;
@@ -40,6 +40,8 @@ function choices(s,A){var q=ensure(s);if(!q||s.year<1900||!G.authority(s))return
  if(w&&winner(w)===g.home){var n=w.a===g.home?w.b:w.a;A('conquest_settle','Politics','Negotiate territorial settlement','Requires decisive advantage, public funds; high initial resistance',w.years>=2&&eligible(s,g.home,n)&&G.funds(s)>=c,'Requires two years of conflict, decisive advantage and public funds');}
  if(w&&winner(w)&&winner(w)!==g.home)A('conquest_yield','Politics','Accept territorial settlement','End conflict; your country loses sovereignty, family assets remain',w.years>=2,'Requires two years of conflict');
  var owned=Object.keys(q.domains).filter(function(n){return controls(s,n);});
+ var partners=Object.keys(g.relations).filter(function(n){return independent(s,n)&&!(g.federation&&g.federation.members.includes(n));}).map(function(n){var r=g.relations[n];return {arg:n,name:n,det:'End diplomatic agreements and reduce relations by 30 · −8 public support',on:!w&&(r.trust>0||r.trade||r.treaty||r.alliance),why:'Unavailable during conflict'};});
+ if(partners.length)A('conquest_rupture','Politics','Break diplomatic relations','Ends agreements; domestic political penalty',partners.some(function(x){return x.on;}),'No eligible partner',{choice:partners,title:'Diplomatic rupture'});
  if(owned.length){var opts=[];owned.forEach(function(n){var d=q.domains[n];
  opts.push({arg:'invest:'+n,name:'Reconstruction · '+n,det:cost(s,90)+' public funds · reduce resistance by 15',on:G.funds(s)>=cost(s,90)&&d.resistance>0,why:'Requires public funds and resistance'});
  opts.push({arg:'autonomy:'+n,name:'Grant autonomy · '+n,det:'+20 autonomy · −10 resistance',on:d.autonomy<100,why:'Maximum autonomy'});
@@ -48,6 +50,7 @@ function choices(s,A){var q=ensure(s);if(!q||s.year<1900||!G.authority(s))return
 }
 H.DO.conquest_settle=function(s){var w=H.beta.homeConflict(s),g=s.globalPower,n=w.a===g.home?w.b:w.a;if(G.pay(s,cost(s,160))&&acquire(s,g.home,n))H.beta.finishConflict(s,w,'territorial settlement');};
 H.DO.conquest_yield=function(s){var w=H.beta.homeConflict(s),g=s.globalPower,n=w.a===g.home?w.b:w.a;if(acquire(s,n,g.home))H.beta.finishConflict(s,w,'territorial settlement');};
+H.DO.conquest_rupture=function(s,n){var r=s.globalPower.relations[n];r.trade=false;r.treaty=false;r.alliance=false;r.trust=clamp(r.trust-30,0,100);P.home(s).support=clamp(P.home(s).support-8,0,100);record(s,'Diplomatic relations with '+n+' were downgraded.');};
 H.DO.conquest_admin=function(s,arg){var i=arg.indexOf(':'),k=arg.slice(0,i),n=arg.slice(i+1),d=ensure(s).domains[n];if(k==='invest'&&G.pay(s,cost(s,90))){d.resistance=clamp(d.resistance-15,0,100);d.investment=3;record(s,'Reconstruction funded in '+n+'.');}if(k==='autonomy'){d.autonomy=clamp(d.autonomy+20,0,100);d.resistance=clamp(d.resistance-10,0,100);record(s,'Greater autonomy granted to '+n+'.');}if(k==='release')release(s,n,'voluntary agreement');};
 H.hooks.actions.push(choices);H.hooks.year.push(annual);
 var newGame=H.newGame;H.newGame=function(o){var s=newGame(o);ensure(s);return s;};
