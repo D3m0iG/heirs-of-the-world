@@ -5,6 +5,8 @@ Repository: https://github.com/D3m0iG/heirs-of-the-world
 Live URL: https://d3m0ig.github.io/heirs-of-the-world/
 Verified pre-handoff main: 3af41cc6fa5da57a92a4c33f5b4c6df89618a338; title in index.html: Beta 0.4.2n. Subsequent documentation-only commits are expected.
 
+**Update (Beta 0.4.3 work in progress): read `docs/HANDOFF-CLAUDE-0.4.3-PROGRESS.md` for the current work state, decisions, done/pending steps and verification toolkit.**
+
 ## STOP: read-only onboarding until the owner authorizes work
 This handoff is not an instruction to start implementing. First inspect the repository, read every documentation file, inspect tests/code, and report findings in European Portuguese. Do not edit/create/delete repository files, change branches/remotes, commit, push, open PRs, deploy, install dependencies, spend image credits, or alter saved games until the owner explicitly says to start. Safe read-only inspection (git status/log/show, file reads) is permitted; optional non-mutating tests only if already available, isolated, and not affecting the owner's saves or files. If tools/access are missing, report that rather than guessing. Do not claim prior tests as your own. After the report, stop and wait.
 
