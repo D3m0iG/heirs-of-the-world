@@ -227,14 +227,14 @@ function modernGarment(trade,stage,index){
   }
   function portrait(p,o){
     o=o||{};var id=v8Identity(p),stage=v8AgeStage(Number(p.age)||0),q=illustratedPortrait(p,o),rank=Number(o.rank||0),title=v8Title(p,o),trade=o.preview?o.trade:(o.trade||p.trade),job=v8Trades[trade];
-    var portraitIndex=illustratedPortraits.indexOf(q),modern=S&&H.modernSociety(S)&&(!o.preview)&&(!p.died||p.died>=1800), garment=modern?modernGarment(trade,stage,portraitIndex):v82Garment(trade,rank,title,stage,portraitIndex), portraitSrc=garment&&v863CleanBases[portraitIndex]?v863CleanBases[portraitIndex]:q.src;
+    var portraitIndex=illustratedPortraits.indexOf(q),modern=S&&H.modernSociety(S)&&(!p.died||p.died>=1800), garment=modern?'':v82Garment(trade,rank,title,stage,portraitIndex), portraitSrc=modern?(v863CleanBases[portraitIndex]||q.src):(garment&&v863CleanBases[portraitIndex]?v863CleanBases[portraitIndex]:q.src);
     var royal=title===4;
     if(modern&&!job&&H.TRADES[trade])job=[H.TRADES[trade].name,'#668ba6','◆'];
     var mark=royal?'♛':title===3?'♜':title===2?'✦':title===1?'◆':rank>=4?'◇':rank===3?'✧':rank===2?'◆':'';
     var rankName=title&&H.TITLES[title]?H.TITLES[title][p.sex==='f'?'f':'m']:H.RANKS[rank]?H.rankAt(S,rank).name:'';
     var badge=job&&stage>0?'<span class="v8-profession" style="--v8-job:'+job[1]+'" title="'+h(H.TRADES[trade]?H.TRADES[trade].name:job[0])+'" aria-hidden="true">'+job[2]+'</span>':'';
     var crest=mark?'<span class="v8-rank" title="'+h(rankName)+'" aria-hidden="true">'+mark+'</span>':'';
-    return '<span class="v8-portrait-wrap rank-'+Math.min(4,Math.max(0,rank))+(royal?' v8-royal':'')+v84Treatment(id,stage)+'" data-identity="'+id.id+'" data-age-stage="'+stage+'"><img class="por illustrated'+(o.small?' sm':'')+'" src="'+portraitSrc+'" alt="Portrait of '+h(p.name)+'" decoding="async" data-portrait-index="'+illustratedPortraits.indexOf(q)+'">'+garment+(modern&&!royal?'':v87Accessories(p,o,stage,trade,rank,title))+badge+crest+'</span>';
+    return '<span class="v8-portrait-wrap rank-'+Math.min(4,Math.max(0,rank))+(royal?' v8-royal':'')+v84Treatment(id,stage)+'" data-identity="'+id.id+'" data-age-stage="'+stage+'"><img class="por illustrated'+(o.small?' sm':'')+'" src="'+portraitSrc+'" alt="Portrait of '+h(p.name)+'" decoding="async" data-portrait-index="'+illustratedPortraits.indexOf(q)+'">' +garment+badge+crest+'</span>';
   }
   function v8Timeline(p){var id=v8Identity(p),current=v8AgeStage(Number(p.age)||0);return '<section class="v8-timeline"><h3>Portrait through the years</h3><div class="v8-age-grid v84-six">'+v8Stages.map(function(st,i){var approx=(id.intermediate||[]).indexOf(i)>=0;return '<div class="v8-age'+(i===current?' current':'')+v84Treatment(id,i)+'"><img alt="'+h(st.name)+' portrait of '+h(p.name)+'" src="'+illustratedPortraits[id.stages[i]].src+'" decoding="async"><span>'+st.name+'</span><small>'+st.range+'</small>'+(i===current?'<small class="v83-current">Current</small>':'')+(approx?'<small class="v84-derived">Approx.</small>':'')+'</div>';}).join('')+'</div><p class="small muted">'+((id.intermediate||[]).length?'The teen and mature stages are adapted from the original illustrations.':'Six illustrated age portraits; resemblance is approximate.')+'</p></section>';}
 
@@ -462,30 +462,7 @@ function modernGarment(trade,stage,index){
     else{var col=kind==='electric_car'?'#659ba2':kind==='autonomous_car'?'#c2cbd8':'#a86247';z+='<path d="M72 105L89 87 113 81 133 63H187L213 84 243 92 252 118H67Z" fill="'+col+'" stroke="#38484e" stroke-width="3"/><path d="M125 83L140 69H182L199 83Z" fill="#c4d7de"/><circle cx="109" cy="118" r="17" fill="#32383c"/><circle cx="218" cy="118" r="17" fill="#32383c"/><circle cx="109" cy="118" r="7" fill="#a6b0b4"/><circle cx="218" cy="118" r="7" fill="#a6b0b4"/>';}}
     return '<svg class="k7-art" viewBox="0 0 320 160" aria-hidden="true" style="display:block;width:100%;height:auto">'+z+'</svg>';
   }
-  function k7Art(kind) {
-    if(S&&window.HOTWVisual){var era=H.eraOf(S).id;if(/^modernhome[0-5]$/.test(kind))return window.HOTWVisual.home(era,Number(kind.slice(-1)));if(H.VEHICLES.some(function(v){return v.id===kind;}))return window.HOTWVisual.vehicle(kind,era);if(H.PLACE_ORDER.indexOf(kind)>=0)return window.HOTWVisual.scene(era,kind,true);}
-    var modern=eraAssetArt(kind);if(modern)return modern;
-    var newArt = window.HOA11.art(kind); if(newArt) return newArt;
-    var uid=kind+(++k7ArtId);
-    var sky='<defs><linearGradient id="sky'+uid+'" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#819ca0"/><stop offset="1" stop-color="#e1cfa0"/></linearGradient></defs><rect width="320" height="160" fill="url(#sky'+uid+')"/><circle cx="257" cy="30" r="17" fill="#f1d899" opacity=".8"/><path d="M0 85Q55 28 110 75T210 65T320 72V160H0Z" fill="#6d8270"/><path d="M0 103Q70 58 135 100T260 81T320 90V160H0Z" fill="#81945d"/><path d="M0 120Q100 96 165 119T320 111V160H0Z" fill="#667a47"/><path d="M125 160L153 110H180L218 160" fill="#b7a074"/>';
-    function tree(x,y,z){return '<g transform="translate('+x+' '+y+') scale('+z+')"><path d="M-2 0V-29H2V0" fill="#594735"/><path d="M-17-10Q-22-30-10-33Q-9-49 5-44Q21-45 19-25Q28-12 9-9Z" fill="#344e35"/><path d="M-12-19Q-20-32-6-38Q9-46 12-29Q20-17 1-17Z" fill="#57754a"/></g>';}
-    function house(x,y,w,ht,wall,roof,stone){var z='<g stroke="#49392a" stroke-width="1.5" stroke-linejoin="round"><path d="M'+x+' '+y+'h'+w+'v'+ht+'h-'+w+'Z" fill="'+wall+'"/><path d="M'+(x+w)+' '+y+'l16 -10v'+ht+'l-16 10Z" fill="#79644c"/><path d="M'+(x-8)+' '+y+'l'+(w/2+8)+' -'+Math.round(w*.43)+' '+(w/2+8)+' '+Math.round(w*.43)+'Z" fill="'+roof+'"/><path d="M'+(x+w/2)+' '+(y-Math.round(w*.43))+'l16 -10 '+(w/2+8)+' '+Math.round(w*.43)+' -16 10Z" fill="#735344"/>';for(var i=1;i<ht/7;i++){z+='<path d="M'+x+' '+(y+i*7)+'h'+w+'" stroke="#574331" opacity=".26"/>';if(stone)for(var j=10;j<w;j+=15)z+='<path d="M'+(x+j+(i%2)*4)+' '+(y+i*7-7)+'v7" stroke="#574331" opacity=".22"/>';}z+='<path d="M'+(x+w/2-8)+' '+(y+ht)+'v-23q8-11 16 0v23" fill="#483729"/>';for(var a of [x+10,x+w-21])z+='<rect x="'+a+'" y="'+(y+8)+'" width="11" height="13" fill="#e9c575"/><path d="M'+(a+5.5)+' '+(y+8)+'v13m-5.5-6h11"/>';return z+'</g>';}
-    function tower(x,y,w,ht){return '<g stroke="#55483b" stroke-width="1.3"><rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+ht+'" fill="#b6ab8e"/><path d="M'+(x-3)+' '+y+'v-13h8v6h6v-6h8v6h6v-6h8v13Z" fill="#cfc3a0"/><path d="M'+(x+w/2-2)+' '+(y+12)+'v13h4v-13Z" fill="#423e38"/></g>';}
-    var z=tree(27,128,1)+tree(290,126,.86)+tree(64,115,.65), wall='#c7a77b', roof='#8a5039';
-    if(kind==='hovel'||kind==='cabin'){z+=house(108,96,92,42,kind==='hovel'?'#9b7955':'#b38b58', '#b08b43',false);if(kind==='cabin')z+=house(210,108,38,27,'#a58560','#b69a58',false);}
-    else if(kind==='stone'||kind==='library'||kind==='infirmary'){z+=house(97,80,122,60,'#bdb297',roof,true);if(kind==='infirmary')z+='<path d="M151 94h12v-8h8v8h12v8h-12v9h-8v-9h-12Z" fill="#943e35"/>';}
-    else if(kind==='manor'||kind==='estate'||kind==='highcrest'){z+=house(87,87,145,51,'#d7c19a','#7f463c',true)+house(125,68,67,70,'#e1cba5','#754438',false);}
-    else if(kind==='hall'||kind==='keep'){z+=house(88,76,144,63,'#bcb59c','#55636b',true)+tower(72,73,34,67)+tower(219,70,34,70);if(kind==='keep')z+=tower(134,49,43,91);}
-    else if(kind==='chapel'){z+=house(95,87,112,51,'#c7bd9e','#54636a',true)+tower(193,64,32,74)+'<path d="M190 64l19-36 19 36Z" fill="#5a5e65" stroke="#423a32"/><path d="M209 29V17m-5 5h10" stroke="#c5a45a" stroke-width="3"/>';}
-    else if(kind==='field'){z+='<path d="M42 133Q125 98 248 119L300 156H10Z" fill="#bda356"/>';for(var i=0;i<8;i++)z+='<path d="M'+(55+i*25)+' 121l'+(i*4-44)+' 38" stroke="#79613a" stroke-width="2"/>';z+=house(130,87,59,32,'#b79262','#b3934f',false);}
-    else if(kind==='mill'){z+='<path d="M0 145Q70 117 141 134T320 131V160H0Z" fill="#5d8b8e"/>'+house(100,77,93,61,'#cab48b','#785043',true)+'<circle cx="205" cy="122" r="24" stroke="#65452b" stroke-width="5" fill="none"/>';for(var i=0;i<8;i++)z+='<path d="M205 122h24" transform="rotate('+i*45+' 205 122)" stroke="#705039" stroke-width="3"/>';}
-    else if(kind==='rows'||kind==='stonebridge'){z+=house(53,96,61,44,wall,roof,false)+house(120,76,62,64,'#dac49d','#886145',false)+house(188,91,65,49,wall,'#745046',false);}
-    else if(kind==='merrowport'||kind==='ships'){z+='<path d="M0 112Q80 125 142 110T320 112V160H0Z" fill="#547d8a"/><path d="M90 128h143l-18 17H110Z" fill="#76503a" stroke="#493828" stroke-width="2"/><path d="M163 126V42" stroke="#574334" stroke-width="4"/><path d="M160 45Q112 65 119 111h41M167 47Q211 65 205 111h-38" fill="#ecdbac" stroke="#8d8061"/>';}
-    else if(kind==='hollowford'){z+=house(72,96,65,40,wall,'#b3914e',false)+house(162,91,67,45,'#c8af85','#8e5539',false);}
-    else if(kind==='relic'){z+='<ellipse cx="160" cy="121" rx="80" ry="13" fill="#42382b"/><path d="M102 91l58-33 58 33v35H102Z" fill="#765035" stroke="#d7b574" stroke-width="3"/><path d="M102 91h116m-60 0v35" stroke="#e1bf76" stroke-width="3"/><rect x="151" y="100" width="14" height="12" fill="#d7b574"/>';}
-    else {z+=house(88,91,139,49,kind==='stable'?'#b4976d':'#c6af82',kind==='granary'?'#a78645':'#84593d',false);if(kind==='stable')z+='<path d="M107 139v-27h30v27m49 0v-27h24v27" fill="#46372a"/>';}
-    return '<svg class="k7-art" viewBox="0 0 320 160" aria-hidden="true">'+sky+z+'<path d="M0 155Q60 147 120 155T240 154T320 151V160H0Z" fill="#394d32"/></svg>';
-  }
+  function k7Art(kind) {return window.HOTWVisual?window.HOTWVisual.card(kind,S?H.eraOf(S).id:'landed'):'';}
   function k7Action(id){return v5Actions.find(function(a){return a.id===id;});}
   function k7Button(id,label,arg){var a=k7Action(id),o=arg===undefined?null:a&&a.choice&&a.choice.find(function(o){return String(o.arg)===String(arg);});if(!a||(arg!==undefined&&!o))return '';var on=a.on&&(!o||o.on),det=on?(o?o.det:a.det):(S.acts<=0?'No actions left this year':((o&&o.why)||a.why||a.det));return '<button type="button" class="primary small" data-a="'+(o?'k7confirm':'act')+'" data-v="'+h(o?id+'|'+arg:id)+'"'+(on?'':' disabled')+'>'+h(label||a.name)+'<small>'+h(det||'')+'</small></button>';}
   function k7Card(kind,name,caption,body,button,extra){return '<article class="card k7-card '+(extra||'')+'">'+k7Art(kind)+'<div class="k7-body"><span class="k7-label">'+h(caption)+'</span><h3>'+h(name)+'</h3>'+body+(button||'')+'</div></article>';}
@@ -952,18 +929,10 @@ function modernGarment(trade,stage,index){
 
   function closeBtn(label) { return '<button type="button" class="ghost" data-a="close">' + (label || 'Close') + '</button>'; }
 
-  function betaEventArt(id){
-    var future=/automation|space/.test(id),digital=/digital|cyber|computers/.test(id),health=/health|safety/.test(id);
-    var sky=future?'#233b5c':digital?'#355a70':'#b0a694',ground=future?'#546c83':'#60726e';
-    var art='<rect width="320" height="120" fill="'+sky+'"/><rect y="91" width="320" height="29" fill="'+ground+'"/>';
-    if(digital){art+='<rect x="83" y="12" width="154" height="83" rx="4" fill="#263643" stroke="#90b4c6" stroke-width="3"/><rect x="94" y="23" width="132" height="61" fill="#45758b"/><g stroke="#a9dce1" stroke-width="2" fill="none"><path d="M104 72L129 56 154 65 180 38 214 48"/><path d="M104 32H151M104 39H139"/></g><path d="M147 95H173L183 105H137Z" fill="#a2b3be"/>';}
-    else if(health){art+='<rect x="88" y="21" width="144" height="70" fill="#d2dcd7"/><path d="M148 29H172V48H191V69H172V88H148V69H129V48H148Z" fill="#b4655c"/>';}
-    else{for(var i=0;i<6;i++){var x=10+i*51,ht=30+(i*19%46),y=91-ht;art+='<rect x="'+x+'" y="'+y+'" width="43" height="'+ht+'" fill="'+(future?'#87a9bb':'#8c7669')+'"/>';for(var yy=y+8;yy<86;yy+=12)for(var xx=x+5;xx<x+39;xx+=11)art+='<rect x="'+xx+'" y="'+yy+'" width="5" height="6" fill="#e1d4a9"/>';}if(future)art+='<path d="M154 8L166 8 173 35 160 49 147 35Z" fill="#d2e3e7"/><path d="M155 49L160 65 165 49Z" fill="#efb872"/>';}
-    return '<svg class="beta-event-art" viewBox="0 0 320 120" aria-hidden="true" style="display:block;width:100%;border-radius:8px;margin:8px 0">'+art+'</svg>';
-  }
+  function betaEventArt(id){return window.HOTWVisual?window.HOTWVisual.event(id):'';}
   function eventSheet() {
     var e = S.event, k=v9Kind(e.title,'',e.id),modern=e.id.indexOf('beta_')===0;
-    return '<p class="pre">' + S.year + ' · ' + h(H.eraOf(S).short) + '</p><h2 id="sheet-title">' + h(e.title) + '</h2>' + (modern?betaEventArt(e.id):v9Picture(k,e.pic)) +
+    return '<p class="pre">' + S.year + ' · ' + h(H.eraOf(S).short) + '</p><h2 id="sheet-title">' + h(e.title) + '</h2>' + (modern?betaEventArt(e.id):H.modernSociety(S)?'':v9Picture(k,e.pic)) +
       (e.text ? '<div class="v9-story">' + h(e.text) + '</div>' : '') +
       '<p class="v9-decision">Choose your response</p><div class="list v9-event-options">' + e.options.map(function (op, i) {
         var on = op.on !== false;

@@ -9,3 +9,6 @@
 :root[data-era="global"] .top-main,:root[data-era="global"] .top-bar{background:linear-gradient(115deg,#254a66,#172d42)}
 :root[data-era="automation"] .top-main,:root[data-era="spaceage"] .top-main{background:linear-gradient(115deg,#34436d,#151e38)}
 @media(max-width:370px){.k7-place .hotw-era-art{width:64px}.app .top>.hotw-era-art{aspect-ratio:3.5/1}}
+
+/* Painted raster art keeps the original aspect ratio and is never stretched. */
+.hotw-painted{display:block;width:100%;height:auto;object-fit:cover}.app .top>.scene.hotw-painted{aspect-ratio:3.2/1}.k7-place .hotw-painted{width:88px;flex-shrink:0;aspect-ratio:1.75/1}.k7-card .hotw-painted{aspect-ratio:2/1}.k7-card:not(:has(>.k7-art)) .k7-body{padding-top:12px}@media(max-width:370px){.k7-place .hotw-painted{width:64px}}
