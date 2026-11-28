@@ -25,6 +25,7 @@ function policyCost(s){return Math.round(120*H.eraOf(s).prices);}
 function ledger(s,n){
  var g=ensure(s),c=s.politics.countries[n],b=g.budgets[n],trade=n===g.home?Object.values(g.relations).filter(function(r){return r.trade;}).length:(g.relations[n]&&g.relations[n].trade?1:0);
  var scale=H.eraOf(s).prices, revenue=Math.round((80+c.economy*6)*(b.tax/20)*scale+trade*22*scale);
+ if(H.living)revenue=Math.round(revenue*H.living.revenue(s,n));
  var services=Math.round((b.spending==='austerity'?100:b.spending==='expanded'?265:175)*scale);
  var administration=Math.round((80+c.corruption*1.6)*scale);
  var defence=Math.round((45+c.military*.8)*scale);
