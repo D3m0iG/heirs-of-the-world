@@ -13,7 +13,8 @@ function domainsOk(s,ctx,light){
     ok(d.controller!==name&&s.politics.countries[d.controller]&&s.politics.countries[name],ctx+': '+name+' ruled by '+d.controller);
     ok(!q.domains[d.controller],ctx+': '+name+' is ruled by '+d.controller+', which is itself ruled by '+(q.domains[d.controller]||{}).controller);
     ok(d.resistance>=0&&d.resistance<=100&&d.autonomy>=0&&d.autonomy<=100&&d.since<=s.year&&d.since>=1000,ctx+': '+name+' record '+JSON.stringify(d));
-    if(light){ok(name!==home,ctx+': the home country lost its sovereignty before the modern age');ok(!near.includes(name),ctx+': neighbour kingdom '+name+' was taken before the modern age');}
+    /* 0.7.1: the home country can fall, but never in its first twenty years; a neighbour kingdom is only ever taken by the home country itself (county by county) */
+    if(light){ok(name!==home||s.year>=s.start+H.conquest.grace,ctx+': the home country lost its sovereignty in its first twenty years');ok(!near.includes(name)||d.controller===home,ctx+': neighbour kingdom '+name+' was taken by '+d.controller+' before the modern age');}
   }
   ok(q.history.length<=120&&q.history.every(h=>Number.isInteger(h.year)&&typeof h.text==='string'),ctx+': chronicle shape');
   ok(s.politics.pre===undefined,ctx+': temporary pre-history left in the save');

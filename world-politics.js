@@ -121,7 +121,8 @@ function advance(s){var p=ensure(s,false);if(!p)return;
  var c=home(s);if(s.realm.king&&c.regime==='fragmented')change(p,c,'absolute',s.year,s);
  for(var y=p.lastYear+1;y<=s.year;y++)simulate(p,y,s);
 }
-function allowsFeudal(s){if(H.conquest&&s.globalPower&&!H.conquest.independent(s,s.globalPower.home))return false;var p=ensure(s,false);if(!p)return true;var c=home(s);return c.regime==='absolute'||c.regime==='fragmented';}
+/* 0.7.1: in a world of its own a country under foreign rule keeps its feudal life below the crown (soft occupation); in recorded history it stops, as before */
+function allowsFeudal(s){if(H.conquest&&s.globalPower&&!H.conquest.independent(s,s.globalPower.home)&&!(H.epoch&&H.epoch.unique(s)))return false;var p=ensure(s,false);if(!p)return true;var c=home(s);return c.regime==='absolute'||c.regime==='fragmented';}
 function canStand(s,id){var p=ensure(s,false),o=offices[id],i=order.indexOf(id),prev=order.indexOf(p.office);
  return !!(o&&p.party&&isElective(home(s))&&!s.realm.king&&s.p.age>=o.age&&p.popularity>=o.support&&s.prestige>=o.prestige&&(i===0||i<=prev+1)&&id!=='minister'&&(id!=='leader'||prev>=3)&&(!p.candidate));}
 function choices(s,A){

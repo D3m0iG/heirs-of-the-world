@@ -29,7 +29,7 @@
     return items[items.length - 1];
   };
 
-  H.hooks = { actions: [], year: [], succeed: [], ach: [] };
+  H.hooks = { actions: [], year: [], succeed: [], ach: [], events: [] };
   H.VERSION = 6;
   H.START_YEAR = 1000;
   H.LEGACY_START_YEAR = 1250;
@@ -1504,6 +1504,7 @@
     s.chains = s.chains.filter(function (c) { return c.due > s.year; });
     s.cdata = {};
     due.forEach(function (c) { s.evq.push('ch.' + c.id + '.' + c.stage); s.cdata[c.id] = c.data || {}; });
+    H.hooks.events.forEach(function (f) { f(s); });
     if (chance(s.evq.length ? 0.35 : H.EVENT_PROB)) {
       var ids = Object.keys(H.EVENTS).filter(function (id) { return s.evq.indexOf(id) < 0 && (!H.beta||H.beta.eventAllowed(s,id)); });
       var id = H.weighted(ids, function (i) {
@@ -3483,7 +3484,7 @@
   function maxBanners(s) { var home = homeMine(s).length; return 3 + 2 * home + Math.floor((realmFiefs(s) - home) / 2) + 2 * R(s).title; }
   function court(s, role) { return R(s).court[role]; }
   function has(s, role) { return !!court(s, role); }
-  function truced(s, foe) { return (R(s).truce[foe] || 0) > s.year || !!(H.globalPower&&H.globalPower.hasTreaty(s,foe)) || !!(H.beta&&H.beta.homeConflict(s)); }
+  function truced(s, foe) { return (R(s).truce[foe] || 0) > s.year || !!(H.globalPower&&H.globalPower.hasTreaty(s,foe)) || !!(H.beta&&H.beta.homeConflict(s)) || !!(H.conquest&&H.conquest.occupied&&H.conquest.occupied(s)); }
   function vassalProvs(s) { return R(s).king ? H.PROV_ORDER.filter(function (id) { return H.PROV[id].home && ownerOf(s, id) === 'crown'; }) : []; }
   function frontier(s) { return mine(s).concat(vassalProvs(s)); }
   function realmOwned(s, kingdom) { return H.PROV_ORDER.filter(function (id) { return ownerOf(s, id) === kingdom; }); }
@@ -3593,6 +3594,7 @@
         if (!realmOwned(s, W.foe).length && rl.annexed.indexOf(W.foe) < 0) {
           rl.annexed.push(W.foe); g = addPres(s, 150);
           log(s, K.name + ' is no more. Every province of it is yours: +' + g + ' prestige.', 'milestone');
+          if (H.conquest && H.conquest.annexedKingdom) H.conquest.annexedKingdom(s, W.foe);
         }
       }
     } else if (how === 'lost') {
@@ -3612,6 +3614,7 @@
   function becomeKing(s) {
     var rl = R(s), g;
     if(H.politics&&!H.politics.allowsFeudal(s))return;
+    if(H.conquest&&H.conquest.occupied&&H.conquest.occupied(s))return;
     rl.king = true; rl.title = 4; rl.owner.highmarch = 'me'; rl.since.highmarch = s.year - 20;
     H.PROV_ORDER.forEach(function (id) { if (H.PROV[id].home && ownerOf(s, id) === 'crown') rl.vas[id] = 55; });
     g = addPres(s, H.TITLES[4].gain);
@@ -3759,7 +3762,8 @@
       if (s.prestige < 7000) need2.push('7000 prestige');
       if (rl.army < 14) need2.push('fourteen banners');
       if (H.dy(s) < 1580) need2.push('the year ' + H.whenText(s, 1580));
-      if (truced(s, 'crown')) need2.push('the crown\'s truce to end');
+      if (H.conquest&&H.conquest.occupied&&H.conquest.occupied(s)) need2.push('your country to be free again');
+      else if (truced(s, 'crown')) need2.push('the crown\'s truce to end');
       A('claim', 'Crown', 'Claim the throne', need2.length ? 'Needs ' + need2.join(', ') : cc2 + ' gold · war on the crown for '+H.PROV.highmarch.name, !need2.length && s.gold >= cc2, need2.length ? 'Needs ' + need2.join(', ') : 'You need ' + (cc2 - s.gold) + ' more gold');
     }
     if (rl.king) {
@@ -4677,6 +4681,7 @@
       vassals(s).forEach(function (k) { t += sc(s, 22) + 10 * lostBy(s, k); });
     }
     if (s.bank) t += Math.round(s.bank.dep * 0.045) - Math.round(s.bank.debt * loanRate(s));
+    if (H.conquest && H.conquest.tribute) t -= H.conquest.tribute(s);
     return Math.round(t);
   };
   H.hooks.succeed.push(function (s) {
