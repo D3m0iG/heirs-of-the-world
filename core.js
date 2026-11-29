@@ -508,6 +508,8 @@
   }
   function season(s) { return H.SEASONS[seasonIdx(s)]; }
   function dist(a, b) { var A = PLACES[a], B = PLACES[b]; return Math.round(Math.sqrt(Math.pow(A.x - B.x, 2) + Math.pow(A.y - B.y, 2))); }
+  /* 0.6: journey cost for a real distance in km (same formula moveCost uses for real-world dynasties). */
+  function moveCostKm(s, km) { var v=H.vehicleOf(s),d=Math.min(8,km/(s.year>=1900?500:160));return esc(s, Math.max(1,Math.round(H.MOVE_COST * (0.5 + d)*(1-(v?v.discount:0))))); }
   function moveCost(s, to) { var v=H.vehicleOf(s),d=H.geo&&H.geo.normalize(s.geography)?Math.min(8,H.geo.distance(s.geography,s.place,to)/(s.year>=1900?500:160)):dist(s.place,to)/90;return esc(s, Math.max(1,Math.round(H.MOVE_COST * (0.5 + d)*(1-(v?v.discount:0))))); }
   function housePrice(s, nh) { return esc(s, nh.price * (perk(s, 'keep') ? 0.9 : 1)*(H.living?H.living.housing(s):1)); }
   function workMult(s, t) { return season(s).mult[t] || 1; }
@@ -1235,8 +1237,8 @@
       s.gold -= c; giveRelic(s, id); g = addPres(s, 3);
       log(s, 'You commissioned the ' + R.name + ' for ' + c + ' gold: +' + g + ' prestige.', 'milestone');
     },
-    move: function (s, id) {
-      var c = moveCost(s, id), old = houseOf(s), sale = Math.round(esc(s, old.price) * 0.6);
+    move: function (s, id, fixedCost) {
+      var c = typeof fixedCost === 'number' ? fixedCost : moveCost(s, id), old = houseOf(s), sale = Math.round(esc(s, old.price) * 0.6);
       s.gold -= c;
       if (s.houseLvl > 0) { s.gold += sale; s.houseLvl = 0; }
       s.place = id; s.workshop = null; s.guild = null; s.council = 0; s.builds = {}; s.offers = [];
@@ -1560,7 +1562,7 @@
     var p = s.p, bonus = Math.min(30, Math.floor(s.gold / 40));
     if (bonus) s.prestige += bonus;
     s.ancestors.push({ name: p.name, sex: p.sex, born: s.year - p.age, died: s.year, age: p.age, trade: p.trade, lv: p.lv[p.trade] || 0, gold: s.gold,
-      house: s.houseLvl, rank: s.rank, gen: s.gen, place: s.place, traits: p.traits.slice(), g: p.gen, guild: s.guild ? s.guild.lvl : 0, council: s.council || 0, title: s.realm ? s.realm.title : 0 });
+      house: s.houseLvl, rank: s.rank, gen: s.gen, place: s.place, placeName: PLACES[s.place] ? PLACES[s.place].name : undefined, traits: p.traits.slice(), g: p.gen, guild: s.guild ? s.guild.lvl : 0, council: s.council || 0, title: s.realm ? s.realm.title : 0 });
     log(s, p.name + ' died aged ' + p.age + (bonus ? '. The wealth left behind is worth +' + bonus + ' prestige.' : '.'), 'death');
     s.event = null; s.evq = [];
     if (listHeirs(s).length) s.phase = 'death';
@@ -1736,7 +1738,7 @@
     s.ancestors.forEach(function (a) {
       var tr = TRADES[a.trade] ? lc(TRADES[a.trade].name) : 'farmer';
       var epi = a.title ? ' the ' + H.TITLES[a.title][a.sex === 'f' ? 'f' : 'm'] : '';
-      var head = 'Generation ' + a.gen + ': ' + a.name + epi + ' (' + a.born + '\u2013' + a.died + '). ' + an(gradeName(a.lv || 0)) + gradeName(a.lv || 0) + ' ' + tr + ' of ' + (PLACES[a.place] ? PLACES[a.place].name : 'the realm') + ', ' + RANKS[a.rank].name.toLowerCase() + ', who died at ' + a.age + ' leaving ' + a.gold + ' gold.';
+      var head = 'Generation ' + a.gen + ': ' + a.name + epi + ' (' + a.born + '\u2013' + a.died + '). ' + an(gradeName(a.lv || 0)) + gradeName(a.lv || 0) + ' ' + tr + ' of ' + (a.placeName || (PLACES[a.place] ? PLACES[a.place].name : 'the realm')) + ', ' + RANKS[a.rank].name.toLowerCase() + ', who died at ' + a.age + ' leaving ' + a.gold + ' gold.';
       var ev = pick5(gens[a.gen] || []).map(function (h) { return bookLine(h); });
       out.push(head + (ev.length ? ' ' + ev.join(' ') : ''));
     });
@@ -1751,7 +1753,7 @@
   H.councilName = councilName;
   H.DO = DO;
   H.maxLv = maxLv; H.inTown = inTown; H.minorKids = minorKids;
-  H.perkSlots = perkSlots; H.perk = perk; H.diff = diff; H.actsPerYear = actsPerYear; H.seasonIdx = seasonIdx; H.season = season; H.dist = dist; H.moveCost = moveCost;
+  H.perkSlots = perkSlots; H.perk = perk; H.diff = diff; H.actsPerYear = actsPerYear; H.seasonIdx = seasonIdx; H.season = season; H.dist = dist; H.moveCost = moveCost; H.moveCostKm = moveCostKm;
   H.goalList = goalList; H.checkGoals = checkGoals; H.assignGoals = assignGoals; H.shock = shock; H.priceWord = priceWord; H.randomArms = randomArms; H.stockValue = stockValue; H.marketTick = marketTick;
   H.workMult = workMult; H.cargoOptions = cargoOptions; H.nextTip = nextTip; H.seenTip = seenTip; H.book = book; H.bookTitle = bookTitle; H.housePrice = housePrice;
   H.talentPending = talentPending; H.pickTalent = pickTalent; H.achievements = achievements; H.verdict = verdict; H.upgrade = upgrade;

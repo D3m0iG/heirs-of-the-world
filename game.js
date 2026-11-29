@@ -1089,7 +1089,7 @@ function modernPortraitEra(p){
     var anc = S.ancestors[S.ancestors.length - 1], heirs = H.listHeirs(S), era = H.eraOf(S);
     return '<div class="succession-masthead"><div class="top-bar"><span>' + h(era.name) + '</span></div>' + v9Picture('death') +
       '<div class="succession-paper">' + armsSVG(S.arms, S.rank) + '<div><p class="pre">' + anc.died + ' · Succession</p><h2 id="sheet-title">' + h(anc.name) + ' has died</h2>' +
-      '<p>Aged ' + anc.age + ', a ' + h(lc(H.TRADES[anc.trade].name)) + ' of ' + h(H.PLACES[anc.place].name) + '. They leave ' + num(anc.gold) + ' gold. Who takes over the house?</p>' +
+      '<p>Aged ' + anc.age + ', a ' + h(lc(H.TRADES[anc.trade].name)) + ' of ' + h(anc.placeName||H.PLACES[anc.place].name) + '. They leave ' + num(anc.gold) + ' gold. Who takes over the house?</p>' +
       '<p class="note">Will: ' + h(H.WILLS[S.will].name) + '.</p></div></div></div>' + '<div class="dyn-heirs">'+heirs.map(function(e){return dynHeir(e,true);}).join('')+'</div>';
   }
 
@@ -1122,7 +1122,7 @@ function modernPortraitEra(p){
       '<h2 class="sh">The line of heirs</h2><ol class="tree">';
     S.ancestors.forEach(function (a) {
       out += '<li class="node">' + portrait({ name: a.name, gen: a.g, age: a.age, sex: a.sex, title: a.title }, { small: true, trade: a.trade, rank: a.rank }) +
-        '<div class="nb"><div><b>' + h(a.name) + '</b> <span class="muted small">gen ' + a.gen + '</span></div><div class="small muted">' + a.born + '–' + a.died + ' · ' + h(H.RANKS[a.rank].name) + ' ' + h(lc(H.TRADES[a.trade].name)) + ' · ' + h(H.PLACES[a.place].name) +
+        '<div class="nb"><div><b>' + h(a.name) + '</b> <span class="muted small">gen ' + a.gen + '</span></div><div class="small muted">' + a.born + '–' + a.died + ' · ' + h(H.RANKS[a.rank].name) + ' ' + h(lc(H.TRADES[a.trade].name)) + ' · ' + h(a.placeName||H.PLACES[a.place].name) +
         (a.council ? ' · ' + h(H.COUNCIL[a.council].name) : '') + '</div></div></li>';
     });
     if (!final) out += '<li class="node now">' + portrait(S.p, { small: true, trade: S.p.trade, rank: S.rank }) + '<div class="nb"><div><b>' + h(S.p.name) + '</b> <span class="muted small">gen ' + S.gen + ', now</span></div><div class="small muted">Born ' + (S.year - S.p.age) + ' · ' + h(H.rankAt(S,S.rank).name) + ' ' + h(lc(H.TRADES[S.p.trade].name)) + '</div></div></li>';
@@ -1167,7 +1167,7 @@ function modernPortraitEra(p){
   function ancestorsSheet() {
     return '<h2 id="sheet-title">The ancestors</h2><div class="list">' + S.ancestors.slice().reverse().map(function (a) {
       return '<div class="card"><b>' + h(a.name) + '</b> <span class="muted small">gen ' + a.gen + '</span><div class="small muted">' + a.born + '–' + a.died + ' · aged ' + a.age + '<br>' +
-        h(H.RANKS[a.rank].name) + ', ' + h(lc(H.TRADES[a.trade].name)) + ' ' + a.lv + ', ' + h(H.HOUSES[a.house].short) + ' in ' + h(H.PLACES[a.place].name) + '</div></div>';
+        h(H.RANKS[a.rank].name) + ', ' + h(lc(H.TRADES[a.trade].name)) + ' ' + a.lv + ', ' + h(H.HOUSES[a.house].short) + ' in ' + h(a.placeName||H.PLACES[a.place].name) + '</div></div>';
     }).join('') + '</div>' + closeBtn();
   }
 

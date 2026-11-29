@@ -1,6 +1,6 @@
 'use strict';
 // Living World accounting (Beta 0.6 groundwork): population is conserved year by year, local places stay inside the home country,
-// and the places simulated are exactly the places in the catalogue. Fictional gameplay population, not census data.
+// and (0.6) only the places the dynasty touched are stored; the others are derived. Fictional gameplay population, not census data.
 const assert=require('node:assert');
 const {load}=require('./helpers/engine.cjs'),{makeBot}=require('./helpers/bot.cjs');
 const H=load(),{step}=makeBot(H);let n=0;const problems=[];
@@ -10,9 +10,9 @@ for(const [sc,country,seed,span] of [['modern','PT',51,60],['global','BR',52,60]
   const ctx=sc+'/'+country;H.setRng(H.seeded(seed));
   const place=H.geo.list(country)[Math.min(5,H.geo.list(country).length-1)].id;
   const s=H.newGame({name:'Liv',house:'Test',origin:'craftsman',scenario:sc,geography:H.geo.create(country,place)});
-  // the simulated places are exactly the catalogue (plus anything the geography adds)
-  const ids=new Set(H.geo.list(country).map(p=>p.id));H.geo.places(s.geography).forEach(p=>ids.add(p.id));
-  ok(JSON.stringify(Object.keys(s.living.places).sort())===JSON.stringify([...ids].sort()),ctx+': simulated places differ from the catalogue');
+  // 0.6: only the dynasty's four places are stored at the start; every other catalogue place is derived on demand
+  ok(JSON.stringify(Object.keys(s.living.places).sort())===JSON.stringify(H.geo.places(s.geography).map(p=>p.id).sort()),ctx+': stored places are not exactly the four known places');
+  ok(s.living.version===2,ctx+': living version');
   let prev=JSON.parse(JSON.stringify(s.living)),last=s.year,steps=0;const stop=s.year+span;
   while(s.phase!=='end'&&s.year<stop&&steps++<30000){
     step(s);

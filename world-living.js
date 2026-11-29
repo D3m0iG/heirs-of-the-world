@@ -36,7 +36,7 @@ function national(q,y,s){
 }
 function local(q,y,s){
  var home=q.countries[q.home],cs=Object.values(q.places),urban=y<1500?.06:y<1800?.11:y<1900?.25:y<1950?.42:y<2000?.58:.70;
- var attractions=cs.map(function(c){return c.share*clamp(1+(10-c.unemployment)*.025+(100-c.housingPressure)*.012,.45,1.8);}),weight=attractions.reduce(function(a,b){return a+b;},0)||1;
+ var attractions=cs.map(function(c){return c.share*clamp(1+(10-c.unemployment)*.025+(100-c.housingPressure)*.012,.45,1.8);}),weight=(attractions.reduce(function(a,b){return a+b;},0)+rest(q))||1;
  cs.forEach(function(c,i){var eco=s?s.politics.countries[q.home].economy:55,desired=home.population*urban*attractions[i]/weight;
  var old=c.population,growth=clamp((desired-old)*.018,-old*.025,old*.045+10);
  var natural=Math.round(old*(home.births-home.deaths)/Math.max(1,home.population));
@@ -48,15 +48,33 @@ function local(q,y,s){
  var sum=cs.reduce(function(n,c){return n+c.population;},0);
  if(sum>home.population*.85){var factor=home.population*.85/sum;cs.forEach(function(c){var old=c.population;c.population=Math.max(1,Math.floor(old*factor));c.netMigration+=c.population-old;metrics(c);});}
 }
+/* ---- Beta 0.6: only the localities the dynasty has touched are stored (version 2). Every other catalogue place is derived on demand
+   from the country model and the save's seed: same save, same year, same answer; nothing is written to the save for them. ---- */
+var weights={hollowford:1,stonebridge:3,merrowport:5,highcrest:8};
+function urbanShare(y){return y<1500?.06:y<1800?.11:y<1900?.25:y<1950?.42:y<2000?.58:.70;}
+function catalogue(s){var c=H.geo.list(s.geography.country).slice();H.geo.places(s.geography).forEach(function(p){if(!c.some(function(x){return x.id===p.id;}))c.push(p);});return c;}
+function shareOf(s,p){var sum=catalogue(s).reduce(function(n,x){return n+(weights[x.slot]||3);},0);return (weights[p.slot]||3)/Math.max(1,sum);}
+function rest(q){if(q.version!==2)return 0;var t=0;Object.keys(q.places).forEach(function(k){t+=q.places[k].share||0;});return Math.max(0,1-t);}
+function derive(s,p,y){var q=s.living,home=q.countries[q.home],share=shareOf(s,p),vary=.8+.4*H.seeded(H.hash(q.seed+'|locality|'+p.id))();
+ /* stored places lag behind their long-run size (growth is capped per year); derived places use the same average lag so both are comparable */
+ var have=0,want=0;Object.keys(q.places).forEach(function(k){var t=q.places[k];have+=t.population;want+=home.population*urbanShare(q.lastYear)*(t.share||0);});var lag=want>0?clamp(have/want,.05,1.5):1;
+ var pop=Math.max(25,Math.round(home.population*urbanShare(y==null?s.year:y)*share*vary*lag));
+ var c={id:p.id,name:p.name,region:p.region,share:share,population:pop,jobs:Math.max(1,Math.round(pop*.48*(1-home.unemployment/100))),housing:Math.max(1,Math.round(pop*100/Math.max(50,home.housingPressure))),births:Math.round(pop*home.births/Math.max(1,home.population)),deaths:Math.round(pop*home.deaths/Math.max(1,home.population)),netMigration:0};metrics(c);return c;}
+function find(s,id){return catalogue(s).find(function(p){return p.id===id;})||null;}
+/* Read a locality without storing it: the stored record if the dynasty touched it, otherwise the derived one (flagged). */
+function view(s,id){var q=ensure(s);if(!q)return null;if(q.places[id])return q.places[id];var p=find(s,id);if(!p)return null;var c=derive(s,p);c.derived=true;return c;}
+/* Start storing a locality (the dynasty settled or invested there). From now on it has its own persistent history. */
+function track(s,id){var q=ensure(s);if(!q)return null;if(q.places[id])return q.places[id];var p=find(s,id);if(!p)return null;q.places[id]=derive(s,p);return q.places[id];}
 function ensure(s){
  if(!s||!s.globalPower||!H.geo.normalize(s.geography))return null;
- if(s.living&&s.living.version===1)return s.living;
- var g=s.globalPower,q={version:1,seed:g.seed,home:g.home,lastYear:s.year,countries:{},places:{},history:[],series:[]};
+ if(s.living&&s.living.version===2)return s.living;
+ /* version 1 stored every catalogue place: they all stay stored, nothing is recomputed, the save just becomes version 2 */
+ if(s.living&&s.living.version===1){s.living.version=2;return s.living;}
+ var g=s.globalPower,q={version:2,seed:g.seed,home:g.home,lastYear:s.year,countries:{},places:{},history:[],series:[]};
  Object.keys(g.budgets).forEach(function(n){var pop=Math.round((bases[n]||700000)*(.8+r(q,n,1000)*.4));var c={population:pop,jobs:Math.round(pop*.43),housing:Math.round(pop*.96),health:35+Math.round(r(q,n+' health',1000)*20),births:0,deaths:0,netMigration:0};metrics(c);q.countries[n]=c;});
- var catalog=H.geo.list(s.geography.country);H.geo.places(s.geography).forEach(function(p){if(!catalog.some(function(x){return x.id===p.id;}))catalog.push(p);});var weights={hollowford:1,stonebridge:3,merrowport:5,highcrest:8};
- // All catalogue places have independent persistent demographics; four are visitable under the legacy movement engine.
- var sum=catalog.reduce(function(n,p){return n+(weights[p.slot]||3);},0);
- catalog.forEach(function(p){var share=(weights[p.slot]||3)/sum,pop=Math.max(25,Math.round(q.countries[q.home].population*.045*share));var c={id:p.id,name:p.name,region:p.region,share:share,population:pop,jobs:Math.round(pop*.43),housing:Math.round(pop*.95),births:0,deaths:0,netMigration:0};metrics(c);q.places[p.id]=c;});
+ s.living=q;
+ /* the four places of the dynasty are stored from the start; their history since 1001 is simulated once, here */
+ H.geo.places(s.geography).forEach(function(p){var share=shareOf(s,p),pop=Math.max(25,Math.round(q.countries[q.home].population*.045*share));var c={id:p.id,name:p.name,region:p.region,share:share,population:pop,jobs:Math.round(pop*.43),housing:Math.round(pop*.95),births:0,deaths:0,netMigration:0};metrics(c);q.places[p.id]=c;});
  for(var y=1001;y<=s.year;y++){national(q,y,null);local(q,y,null);if(y%50===0)q.series.push({year:y,population:q.countries[q.home].population,world:total(q)});}
  q.series=q.series.slice(-30);if(!q.series.length||q.series[q.series.length-1].year!==s.year)q.series.push({year:s.year,population:q.countries[q.home].population,world:total(q)});
  s.living=q;return q;
@@ -65,7 +83,7 @@ function advance(s){var q=ensure(s);if(!q||q.lastYear>=s.year)return;
  for(var y=q.lastYear+1;y<=s.year;y++){var old={};Object.keys(q.places).forEach(function(k){old[k]=kind(q.places[k]);});national(q,y,s);local(q,y,s);Object.keys(q.places).forEach(function(k){var c=q.places[k];if(kind(c)!==old[k]&&c.population>=2500)record(s,c.name+' is now classified as a '+kind(c).toLowerCase()+'.');});q.series.push({year:y,population:q.countries[q.home].population,world:total(q)});if(q.series.length>60)q.series.shift();}
  q.lastYear=s.year;
 }
-function place(s,slot){var q=s.living;if(!q)return null;var p=H.geo.places(s.geography).find(function(x){return x.slot===(slot||s.place);});return p?q.places[p.id]||null:null;}
+function place(s,slot){var q=s.living;if(!q)return null;var p=H.geo.places(s.geography).find(function(x){return x.slot===(slot||s.place);});return p?q.places[p.id]||track(s,p.id):null;}
 function wage(s){var c=place(s);return c?clamp(1+(10-c.unemployment)*.007,.82,1.08):1;}
 function housing(s){var c=place(s);return c?clamp(1+(c.housingPressure-100)*.005,.9,1.22):1;}
 function rents(s){var c=place(s);return c?clamp(1+(c.housingPressure-100)*.003+(10-c.unemployment)*.003,.85,1.18):1;}
@@ -79,5 +97,5 @@ function choices(s,A){var q=ensure(s);if(!q||!G.authority(s))return;var options=
 H.DO.living_invest=function(s,arg){var q=ensure(s);if(!G.pay(s,money(s,100)))return;if(arg==='health'){q.countries[q.home].health=clamp(q.countries[q.home].health+8,15,98);record(s,'National healthcare investment.');return;}var i=arg.indexOf(':'),k=arg.slice(0,i),c=q.places[arg.slice(i+1)];if(k==='housing')c.housing+=Math.max(1,Math.round(c.population*.08));else c.jobs=Math.min(Math.round(c.population*.65),c.jobs+Math.max(1,Math.round(c.population*.04)));metrics(c);record(s,'Public '+k+' investment in '+c.name+'.');};
 H.hooks.actions.push(choices);
 var prev=H.newGame;H.newGame=function(o){var s=prev(o);ensure(s);return s;};
-H.living={ensure:ensure,advance:advance,place:place,kind:kind,total:total,wage:wage,housing:housing,rents:rents,revenue:revenue};
+H.living={view:view,track:track,derive:function(s,id,y){var p=ensure(s)&&find(s,id);return p?derive(s,p,y):null;},catalogue:function(s){return ensure(s)?catalogue(s):[];},rest:rest,ensure:ensure,advance:advance,place:place,kind:kind,total:total,wage:wage,housing:housing,rents:rents,revenue:revenue};
 })(typeof window!=='undefined'?window:globalThis);

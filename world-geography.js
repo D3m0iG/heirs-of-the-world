@@ -53,11 +53,11 @@
     if(g.version===1){var p=baseList(g.country).find(function(x){return x.id===g.birthplace;});return p?{version:1,country:g.country,birthplace:p.id}:null;}
     if(g.version!==2||!Array.isArray(g.places)||g.places.length!==4)return null;
     var valid=g.places.every(function(p,i){return p&&typeof p.id==='string'&&typeof p.name==='string'&&typeof p.region==='string'&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180&&p.slot===slots[i];});
-    if(!valid||new Set(g.places.map(function(p){return p.id;})).size!==4||!g.places.some(function(p){return p.id===g.birthplace;}))return null;
+    if(!valid||new Set(g.places.map(function(p){return p.id;})).size!==4||!(g.places.some(function(p){return p.id===g.birthplace;})||resolve(g.country,g.birthplace)))return null;
     return {version:2,country:g.country,birthplace:g.birthplace,places:g.places.map(snapshot)};
   }
   function mapped(g){return g.version===2?g.places:baseList(g.country);}
-  function birthplace(g){g=normalize(g);return g?mapped(g).find(function(p){return p.id===g.birthplace;}):null;}
+  function birthplace(g){g=normalize(g);if(!g)return null;var p=mapped(g).find(function(p){return p.id===g.birthplace;})||resolve(g.country,g.birthplace);return p?snapshot(p):null;}
   function places(g){g=normalize(g);return g?mapped(g).map(snapshot):[];}
   function km(a,b){if(!a||!b)return 0;var rad=Math.PI/180, dLat=(b.lat-a.lat)*rad,dLon=(b.lon-a.lon)*rad;var h=Math.sin(dLat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLon/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.min(1,h)));}
   function distance(g,a,b){var ps=places(g);return Math.round(km(ps.find(function(p){return p.slot===a;}),ps.find(function(p){return p.slot===b;})));}
@@ -86,7 +86,7 @@
     var ps=active?mapped(active):[];
     slots.forEach(function(k,i){
       H.PLACES[k].name=active?ps[i].name:original[k].name;
-      H.PLACES[k].text=active?H.PLACES[k].kind+' in '+ps[i].region+'. Economic and travel rules use the original game model.':original[k].text;
+      H.PLACES[k].text=active?kindLabel(active,ps[i])+' in '+ps[i].region+'. Economic and travel rules use the original game model.':original[k].text;
     });
     Object.keys(H.ORIGINS).forEach(function(k){
       H.ORIGINS[k].text=active?originalOrigin[k].replace(/Hollowford|Stonebridge/g,'your starting settlement'):originalOrigin[k];
@@ -146,5 +146,13 @@
     var ps=baseList(g.country).map(snapshot);
     return {version:2,country:g.country,birthplace:g.birthplace,places:ps};
   }
-  H.geo={places:places,distance:distance,plot:plot,list:list,search:search,resolve:resolve,create:create,birthplace:birthplace,normalize:normalize,activate:activate,countryName:countryName,current:current,options:options,locality:locality,validate:validate,upgrade:upgrade,km:km,fold:fold};
+  /* 0.6: the dynasty's four places can change. Settling in another locality of the same country puts it in the slot of its kind
+     (a town replaces the town, a port the port). Returns a new geography, or null if the id is unknown or already one of the four. */
+  function settle(g,id){
+    g=upgrade(g);if(!g)return null;
+    var p=resolve(g.country,id);if(!p||g.places.some(function(x){return x.id===id;}))return null;
+    return {version:2,country:g.country,birthplace:g.birthplace,places:g.places.map(function(x){return x.slot===p.slot?snapshot(p):snapshot(x);})};
+  }
+  function kindLabel(g,p){var base=baseList(g.country)[3];return p.slot==='highcrest'?(base&&base.id===p.id?'Capital':'Great city'):H.PLACES[p.slot].kind;}
+  H.geo={settle:settle,kindLabel:kindLabel,places:places,distance:distance,plot:plot,list:list,search:search,resolve:resolve,create:create,birthplace:birthplace,normalize:normalize,activate:activate,countryName:countryName,current:current,options:options,locality:locality,validate:validate,upgrade:upgrade,km:km,fold:fold};
 })(typeof window!=='undefined'?window:globalThis);
