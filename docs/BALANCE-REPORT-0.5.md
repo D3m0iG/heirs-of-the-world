@@ -193,3 +193,22 @@ Real players (the bots follow fixed rules), real devices, Safari and Firefox, sc
 - P4 unchanged (owner: keep as alternate history for now).
 - P5: `tests/events-all-paths.test.cjs` exercises 154 of 161 events; the 7 not exercised need a realm, colonies or allies.
 - No wage, price, rent, upkeep or event-rate value was changed.
+
+## 7. Addendum — Beta 0.7.0 (worlds of their own), 2026-11-29
+
+Same 576 seeded campaigns (2 bots × 16 starting ages × 3 origins × 6 seeds, 150 calendar years, no injected wealth), played three ways. Files: `docs/balance/cohorts-0.6.json`, `docs/balance/cohorts-0.7-recorded.json`, `docs/balance/cohorts-0.7-own-worlds.json`. Command: `node tools/balance/cohorts.cjs out.json --seeds=6 --years=150 --history=recorded|unique`.
+
+| | 0.6.1 | 0.7 recorded history | 0.7 a world of its own |
+|---|---|---|---|
+| Dynasties that ended | 15 | 7 | 18 |
+| … of which in year 0 | 0 | 0 | 0 |
+| Median generations | 6 | 6 | 6 |
+| Median gold at the end | 6,144 | 6,480 | 6,350 |
+| Median prestige at the end | 737 | 765 | 765 |
+| Years with negative gold | 0 | 0 | 0 |
+| Errors | 0 | 0 | 0 |
+
+- The engine refactor is neutral: with the old population model, recorded history reproduces the 0.6.1 outcome in 576 of 576 campaigns (measured before the population model changed), and `tests/recorded-identity.test.cjs` compares complete states.
+- The middle column differs from 0.6.1 only because of population model 2 (local unemployment and housing pressure move wages and rents a little): +5% median gold. The number of ended dynasties (7, 15, 18 of 576) is within what different random draws produce; no rule about death or succession was changed.
+- In worlds of their own, 150 calendar years cover 73 to 250 development years (median 152). By pace: slow worlds (under 0.8 development years a year, 95 campaigns) end with a median of 4,966 gold, middle worlds (322) with 6,022, fast worlds (159) with 7,073 — prices and wages follow the ages, so a slow world is nominally poorer. Ended dynasties: 6 in each group.
+- Not measured: whether a human player finds very slow or very fast worlds less fun; event frequency per age in slow and fast worlds.

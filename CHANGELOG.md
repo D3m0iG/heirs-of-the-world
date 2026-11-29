@@ -1,6 +1,25 @@
 # Changelog
 
-## Beta 0.6.1 — 2026-11-29 (branch `beta-0.6.1`, not merged) — Living World expansion
+## Beta 0.7.0 — 2026-11-29 (branch `beta-0.7`, not merged) — Worlds of their own
+
+Owner request (2026-11-29): "I want my save and yours to be completely different." Option 2 of three was chosen: vary the dates and the political course of the world, keep the order of the ages, keep recorded history as an option, change only new games. Design: `docs/DESIGN-0.7-WORLDS-OF-THEIR-OWN.md`.
+
+- **A world of its own** (default for new real-world games). Each world has its own tempo and each of the 27 countries leads or lags. The rules now use a *development year* (`H.dy`, new module `world-epoch.js`) instead of the calendar year to decide the age, prices, trades, goods, vehicles, properties, dated events, titles, colonies, banks, the international layer and space missions. Ages, dates, durations and the chronicle still use the calendar.
+- **Starting ages.** The 16 start choices begin in the calendar year in which the chosen country reaches that age in the rolled world. The New game screen shows the world code, the year of every age and "Roll another world".
+- **Recorded history** option: ages arrive in the years of the history books everywhere, as before 0.7. Aldermere, the daily challenge and saves made before 0.7 are unchanged.
+- **National fortunes**: in a world of its own, prosperity and arms of each country rise and decline over centuries around a level of its own.
+- **Empires before the modern age**: strong, advanced states take weaker ones and subject countries break free; the same process writes the history of the world before the game starts. The dynasty's own country and its three neighbour kingdoms are never taken by it; from 1900 the existing rules take over.
+- **Technology** is discovered by the most advanced country of the world; missions and trades still need the home country's own age.
+- **Population model 2** (owner decision P4), for every game started from 0.7 on: growth follows development, scaled per country towards approximate reference sizes for the year 2000 (round figures from memory, not sourced). Portugal in the Global Age: 6.8 … 10.7 … 15.6 million (5% … median … 95% of 60 worlds); it was 12–27 million.
+- **Interface**: Realm → Progress → Ages of the world (current age, next age, place among countries, all countries by age, powers of the world); first-screen notice for a new world; "available from …" texts show this world's own year; texts that mentioned a century have a neutral variant.
+- **Measured** (`node tools/balance/epoch.cjs --worlds=600`, Portugal): development year in calendar 1500 is 1349 … 1497 … 1718 (2% … median … 98%), in calendar 2000 it is 1706 … 1999 … 2416; the Global Age starts between 1702 and 2406; leader and laggard are about 147 development years apart; all 27 countries lead in some world. (`node tools/balance/worlds.cjs --worlds=60`): 60 different maps of empires in 60 worlds from the Age of Reason on.
+- **Regression guard**: `tests/recorded-identity.test.cjs` — 51 seeded campaigns of 80 years are byte-for-byte identical to the unmodified 0.6.1 engine at 303 complete-state checkpoints (recorded history with the old population model, and Aldermere). The 576 balance campaigns of 0.6.1 played in recorded history: identical outcome in 576 of 576 (run before the population model changed).
+- **Tests**: 27 files. New: `recorded-identity`, `world-epoch` (1.76 million assertions: determinism, never backwards, exact starts for 16 ages × 14 countries, untouched recorded history, divergence), `world-divergence` (fortunes, empires, populations, protections). Adapted to worlds with their own calendar: `invariants`, `new-game-matrix`, `space-program`, `world-politics`, `engine-campaign`. New tools: `tools/balance/epoch.cjs`, `tools/balance/worlds.cjs`, `tools/qa/world.cjs` (browser: New game screen at three widths, start in each of the 16 ages, Ages pane, recorded history, a pre-0.7 save).
+- No save-format change (`H.VERSION` 6). New optional save fields: `epoch`, `living.model`.
+- Not verified: real phones, Safari, Firefox, screen readers; new-game time on a phone (0.35–0.85 s on the development machine; 0.32–0.70 s in 0.6.1); balance of very slow and very fast worlds beyond the two bots.
+- Version 0.7.0 in `index.html` and `sw.js` (`hotw-beta-0.7.0-painted`).
+
+## Beta 0.6.1 — 2026-11-29 (merged into `main` on 2026-11-29) — Living World expansion
 
 Owner decisions taken on 2026-11-29: D6 (b), D7 (b), D8 (b), D9 table by kind, D10 zoom and clusters, D11 keep, D12 later, D13 no save bump; P1, P2, P3 and P5 as recommended; P4 unchanged; dark theme only; design tokens phase B later.
 

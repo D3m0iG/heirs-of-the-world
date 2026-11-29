@@ -1075,7 +1075,7 @@ function modernPortraitEra(p){
     out += '<section class="card"><h2 class="sh">Social rank</h2><ul class="ladder" style="margin-top:6px">' + H.RANKS.map(function (r, i) { r=H.rankAt(S,i);
       return '<li' + (i === S.rank ? ' aria-current="true"' : '') + '><span>' + h(r.name) + ' <span class="muted small" style="font-weight:400">' + h(r.text) + '</span></span></li>'; }).join('') + '</ul>';
     var pr = H.promotion(S);
-    out += (pr ? '<p class="small muted" style="margin-top:8px">Next: ' + h(lc(pr.verb)) + ' for ' + pr.cost + ' gold' + (pr.needs.length ? ', needs ' + h(pr.needs.join(', ')) : '') + '.</p>' : '<p class="small muted" style="margin-top:8px">You are at the top of society.</p>') + '</section>';
+    out += (pr ? '<p class="small muted" style="margin-top:8px">Next: ' + h(lc(pr.verb)) + ' for ' + num(pr.cost) + ' gold' + (pr.needs.length ? ', needs ' + h(pr.needs.join(', ')) : '') + '.</p>' : '<p class="small muted" style="margin-top:8px">You are at the top of society.</p>') + '</section>';
     out += '<section class="card"><h2 class="sh">Offices</h2><dl class="kv" style="margin-top:6px">' +
       '<dt>Guild</dt><dd>' + (S.guild ? h(H.GUILD_RANKS[S.guild.lvl].name + ', ' + lc(H.TRADES[S.guild.trade].name) + 's') : 'None') + '</dd>' +
       '<dt>' + (S.place === 'hollowford' ? 'Village moot' : 'Town council') + '</dt><dd>' + (S.council ? h(H.councilName(S)) : 'No seat') + '</dd>' +
