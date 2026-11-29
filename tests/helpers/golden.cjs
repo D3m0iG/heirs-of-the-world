@@ -7,9 +7,9 @@ function cases(H){
   const list=[];const countries=H.geo.options().map(o=>o.id);
   H.SCENARIO_ORDER.forEach((sc,i)=>{
     for(const seed of [11,12]){const c=countries[(i*2+seed)%countries.length];
-      list.push({id:sc+'/'+c+'/'+seed+'/naive',policy:'naive',seed,opts:{name:'Gold',house:'Standard',origin:H.ORIGIN_ORDER[(i+seed)%3],scenario:sc,geography:H.geo.create(c,H.geo.list(c)[(i+seed)%8].id),history:'recorded'}});}
+      list.push({id:sc+'/'+c+'/'+seed+'/naive',policy:'naive',seed,opts:{name:'Gold',house:'Standard',origin:H.ORIGIN_ORDER[(i+seed)%3],scenario:sc,geography:H.geo.create(c,H.geo.list(c)[(i+seed)%8].id),history:'recorded',legacyDemography:true}});}
     const c=countries[(i*3+5)%countries.length];
-    list.push({id:sc+'/'+c+'/13/builder',policy:'builder',seed:13,opts:{name:'Gold',house:'Standard',origin:'craftsman',scenario:sc,geography:H.geo.create(c,H.geo.list(c)[i%8].id),history:'recorded'}});
+    list.push({id:sc+'/'+c+'/13/builder',policy:'builder',seed:13,opts:{name:'Gold',house:'Standard',origin:'craftsman',scenario:sc,geography:H.geo.create(c,H.geo.list(c)[i%8].id),history:'recorded',legacyDemography:true}});
   });
   // the original game without real-world geography must not change either
   for(const sc of ['standard','plague','crowns'])list.push({id:sc+'/aldermere/14/naive',policy:'naive',seed:14,opts:{name:'Gold',house:'Standard',origin:'serf',scenario:sc}});

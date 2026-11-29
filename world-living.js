@@ -4,6 +4,13 @@
 'use strict';
 var H=root.Heirs,G=H.globalPower;
 var bases={Portugal:700000,Spain:2800000,France:5000000,England:1500000,Scotland:300000,Ireland:500000,Germany:4500000,Italy:4500000,Netherlands:400000,Belgium:500000,Poland:900000,Denmark:300000,Austria:550000,Switzerland:250000,'United States':2200000,Canada:550000,Mexico:3500000,Brazil:1900000,Argentina:400000,Egypt:3000000,'South Africa':500000,India:35000000,China:38000000,Japan:5500000,Indonesia:3200000,Australia:300000,'New Zealand':50000};
+/* 0.7 (owner decision P4): demographic model 2, used by every game started from 0.7 on. Growth follows each country's development
+   (not the number of calendar years) and is scaled per country so that a typical world reaches roughly the size the country had around
+   the year 2000 when it reaches that age. Reference sizes are approximate round figures (millions), used only to scale fictional growth;
+   they are not census data and no world is expected to match them. Saves made before 0.7 keep model 1 and their own numbers. */
+var ref2000={Portugal:10.3,Spain:40.6,France:59,England:49,Scotland:5.1,Ireland:3.8,Germany:82,Italy:57,Netherlands:15.9,Belgium:10.3,Poland:38.3,Denmark:5.3,Austria:8,Switzerland:7.2,'United States':282,Canada:30.7,Mexico:98,Brazil:175,Argentina:37,Egypt:68,'South Africa':45,India:1057,China:1263,Japan:127,Indonesia:212,Australia:19.2,'New Zealand':3.9};
+var GROWTH_SPAN=2.15,GROWTH_FIX=1; // 2.5 is the sum of the yearly rates from 1000 to 2000; about 0.35 is lost to poor health in the early centuries (measured)
+function gm(n){var b=bases[n],t=ref2000[n];return b&&t?Math.log(t*1e6/b)/GROWTH_SPAN*GROWTH_FIX:1;}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function r(q,key,y){return H.seeded(H.hash(q.seed+'|living|'+key+'|'+y))();}
 function money(s,n){return Math.round(n*H.eraOf(s).prices);}
@@ -18,7 +25,10 @@ function national(q,y,s){
  ns.forEach(function(n){var y=dv(n,cy),c=q.countries[n],eco=s?s.politics.countries[n].economy:55,health=c.health,war=s&&s.betaWorld&&s.betaWorld.conflicts.some(function(w){return w.a===n||w.b===n;});
  var birth=y<1750?.031:y<1900?.029:y<1950?.027:y<2000?.024:y<2100?.015:.011;
  var death=y<1500?.030:y<1750?.029:y<1900?.025:y<1950?.020:y<2000?.013:y<2100?.009:.010;
- birth+= (r(q,n+' birth',cy)-.5)*.003;death+=(r(q,n+' death',cy)-.5)*.003+(50-health)*.000025+(war?.005:0);
+ var m2=q.model===2;
+ birth+= (r(q,n+' birth',cy)-.5)*.003;death+=(r(q,n+' death',cy)-.5)*.003+((m2?98:50)-health)*.000025+(war?.005:0);
+ if(m2){var pace=H.epoch&&EPOCH&&EPOCH.mode==='unique'?clamp(H.epoch.raw(EPOCH,n,cy)-H.epoch.raw(EPOCH,n,cy-1),.3,2.3):1,net=(birth-death+(eco-55)*.00003)*gm(n)*pace;
+  if(net>birth-.004){birth=net+.004;death=.004;}else death=birth-net;}
  var b=Math.round(c.population*Math.max(.005,birth)),d=Math.min(c.population-1,Math.round(c.population*Math.max(.003,death)));
  c.births=b;c.deaths=d;c.netMigration=0;c.population+=b-d;
  c.health=clamp(Math.round(c.health+(y>=1800?.3:.03)+(eco-50)*.025+(r(q,n+' health',cy)-.5)*4),15,98);
@@ -74,6 +84,7 @@ function ensure(s){
  /* version 1 stored every catalogue place: they all stay stored, nothing is recomputed, the save just becomes version 2 */
  if(s.living&&s.living.version===1){s.living.version=2;return s.living;}
  var g=s.globalPower,q={version:2,seed:g.seed,home:g.home,lastYear:s.year,countries:{},places:{},history:[],series:[]};
+ if(s.epoch&&s.epoch.demography!==1)q.model=2;
  Object.keys(g.budgets).forEach(function(n){var pop=Math.round((bases[n]||700000)*(.8+r(q,n,1000)*.4));var c={population:pop,jobs:Math.round(pop*.43),housing:Math.round(pop*.96),health:35+Math.round(r(q,n+' health',1000)*20),births:0,deaths:0,netMigration:0};metrics(c);q.countries[n]=c;});
  s.living=q;
  /* the four places of the dynasty are stored from the start; their history since 1001 is simulated once, here */

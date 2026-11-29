@@ -30,5 +30,5 @@ var priorNew=H.newGame;
 H.newGame=function(o){G.activate(o&&!o.daily?o.geography:null);var s=priorNew(o);G.activate(s.geography);return s;};
 var priorTitle=H.titleName;
 H.titleName=function(s,i){var t=priorTitle(s,i),m=model(s.geography),level=i===undefined?s.realm.title:i;if(!m)return t;if(level===4)return (s.p.sex==='f'?'Queen':'King')+' of '+m.names.crown;if(level===2&&m.country!=='ENG'&&s.p.sex!=='f')return 'Count';return t;};
-H.world={model:model,active:function(){return active;},countries:function(){var names=Object.keys(foreign);return names.map(function(name){var p=foreign[name][3];return {name:name,capital:p[0],lat:p[1],lon:p[2]};});}};
+H.world={neighbours:function(g){g=G.normalize(g);return g&&neighbours[g.country]?neighbours[g.country].slice():[];},model:model,active:function(){return active;},countries:function(){var names=Object.keys(foreign);return names.map(function(name){var p=foreign[name][3];return {name:name,capital:p[0],lat:p[1],lon:p[2]};});}};
 })(typeof window!=='undefined'?window:globalThis);

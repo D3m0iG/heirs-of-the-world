@@ -690,8 +690,11 @@ function modernPortraitEra(p){
       '<p class="small muted">This world keeps its own pace: ages arrive earlier or later than in the history books, and a prosperous country at peace advances a little faster. Fictional pacing for an alternate history.</p></section>';
     out+='<section class="card"><h2 class="sh">Countries by age</h2><p class="small muted">Most advanced first. The bar compares each country with the most and the least advanced.</p><div class="ages-list">'+rank.map(function(r,k){
       var er=eraShort(r.dev),gap=r.dev-H.dy(S);
-      return '<div class="ages-row'+(r.home?' is-home':'')+'"><span class="ages-n">'+(k+1)+'</span><span class="ages-c">'+h(r.name)+(r.home?' <small>(you)</small>':'')+'<small>'+h(er.short)+(r.home?'':gap===0?' · level with you':' · '+Math.abs(gap)+' years '+(gap>0?'ahead':'behind'))+'</small></span><span class="ages-bar era-'+er.id+'" aria-hidden="true"><i style="width:'+Math.round(8+92*(r.dev-low)/spanDev)+'%"></i></span></div>';
+      var ruler=H.conquest&&S.conquest?H.conquest.holder(S,r.name):r.name;
+      return '<div class="ages-row'+(r.home?' is-home':'')+'"><span class="ages-n">'+(k+1)+'</span><span class="ages-c">'+h(r.name)+(r.home?' <small>(you)</small>':'')+'<small>'+h(er.short)+(r.home?'':gap===0?' · level with you':' · '+Math.abs(gap)+' years '+(gap>0?'ahead':'behind'))+(ruler!==r.name?' · ruled by '+h(ruler):'')+'</small></span><span class="ages-bar era-'+er.id+'" aria-hidden="true"><i style="width:'+Math.round(8+92*(r.dev-low)/spanDev)+'%"></i></span></div>';
     }).join('')+'</div></section>';
+    var emp=H.conquest&&S.conquest?H.conquest.empires(S):[];
+    out+='<section class="card"><h2 class="sh">Powers of the world</h2>'+(emp.length?'<p class="small muted">States that rule other countries today. Empires rise when a state is strong and ahead of its neighbours, and fall when it weakens.</p>'+emp.map(function(e){return '<div class="ages-emp"><b>'+h(e.ruler)+(e.ruler===home?' (you)':'')+'</b> <span class="small muted">rules '+h(e.subjects.join(', '))+'</span></div>';}).join(''):'<p class="muted">No country rules another today.</p>')+'<p class="small muted">Details and the chronicle of conquests are in Realm → State → Sovereignty.</p></section>';
     return out;
   }
   function realmLock(id) { var l = REALM_LOCKS[id]; return l && S && (id === 'technology' && H.technology && H.epoch && H.epoch.unique(S) ? H.technology.frontier(S) : H.dy(S)) < l.from ? l : null; }

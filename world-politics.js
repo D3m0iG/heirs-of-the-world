@@ -17,6 +17,18 @@ var order=['councillor','mayor','deputy','minister','leader'];
 function clamp(v){return Math.max(0,Math.min(100,Math.round(v)));}
 /* 0.7: the development year of a country (its own, not the dynasty's) decides which kinds of government it can move to. */
 var EPOCH=null;function devOf(n,y){return H.epoch&&EPOCH?H.epoch.at(EPOCH,n,y):y;}
+/* 0.7: in a world of its own every country has long fortunes of its own. Prosperity and arms rise and decline over centuries around
+   a level that differs from country to country and from world to world, so the great powers are not the same in two saves.
+   Returns -1..1; always 0 in recorded history, which leaves the old formulas untouched. */
+var fknots=new Map();
+function fortune(n,y,ch){
+ if(!(H.epoch&&EPOCH&&EPOCH.mode==='unique'))return 0;
+ var seed=EPOCH.seed,key=seed+'|'+n+'|'+ch,k=fknots.get(key);
+ if(!k){if(fknots.size>400)fknots.clear();var u=function(t){return H.seeded(H.hash(seed+'|fortune|'+n+'|'+ch+'|'+t))();};k={u:u,v:{},bias:(u('bias')*2-1)*.45,off:Math.floor(u('off')*130)};fknots.set(key,k);}
+ var t=(y-1000+k.off)/130,i=Math.floor(t),f=t-i,a=k.v[i],b=k.v[i+1];
+ if(a===undefined)a=k.v[i]=k.u(i)*2-1;if(b===undefined)b=k.v[i+1]=k.u(i+1)*2-1;
+ return Math.max(-1,Math.min(1,k.bias+(a+(b-a)*f*f*(3-2*f))*.75));
+}
 function roll(seed,key,year,channel){return H.seeded(H.hash(String(seed)+'|'+key+'|'+year+'|'+channel))();}
 function names(s){return Object.keys(H.world.countries().reduce(function(o,p){o[p.name]=1;return o;},{})).concat(['England','Scotland','Ireland','United States','Canada','Mexico','Brazil','Argentina','Egypt','South Africa','India','China','Japan','Indonesia','Australia','New Zealand']).filter(function(n,i,a){return a.indexOf(n)===i;});}
 function log(s,msg,kind){H.log(s,msg,kind||'milestone');}
@@ -85,11 +97,11 @@ function election(p,c,y,s){
 }
 function simulate(p,y,s){
  Object.keys(p.countries).forEach(function(n){
-   var c=p.countries[n],r=function(ch){return roll(p.seed,n,y,ch);};
-   c.economy=clamp(c.economy+(58-c.economy)*.035+(r('economy')-.5)*12);
-   c.support=clamp(c.support+(55-c.support)*.035+(r('support')-.5)*14+(c.economy-50)*.035);
-   c.corruption=clamp(c.corruption+(38-c.corruption)*.025+(r('corruption')-.5)*10);
-   c.military=clamp(c.military+(62-c.military)*.035+(r('military')-.5)*12);
+   var c=p.countries[n],r=function(ch){return roll(p.seed,n,y,ch);},fw=fortune(n,y,'wealth'),fa=fortune(n,y,'arms');
+   c.economy=clamp(c.economy+(58+fw*14-c.economy)*.035+(r('economy')-.5)*12);
+   c.support=clamp(c.support+(55+fw*4-c.support)*.035+(r('support')-.5)*14+(c.economy-50)*.035);
+   c.corruption=clamp(c.corruption+(38-fw*5-c.corruption)*.025+(r('corruption')-.5)*10);
+   c.military=clamp(c.military+(62+fa*12-c.military)*.035+(r('military')-.5)*12);
    transition(p,c,y,s);election(p,c,y,s);
  });
  p.lastYear=y;
@@ -101,7 +113,7 @@ function ensure(s,newGame){
  var name=H.geo.countryName(s.geography),seed=s.seed||Math.floor(H.r()*2147483647)+1;
  var p={version:1,seed:seed,home:name,countries:{},history:[],lastYear:1000,party:null,popularity:15,campaign:0,office:null,candidate:null,termEnd:null,lastElection:null};
  names(s).concat([name]).forEach(function(n){if(!p.countries[n])p.countries[n]=initialCountry(seed,n);});
- if(newGame){for(var y=1001;y<=s.year;y++)simulate(p,y,null);}
+ if(newGame){for(var y=1001;y<=s.year;y++){simulate(p,y,null);if(H.conquest&&H.conquest.prehistory)H.conquest.prehistory(s,p,y);}}
  else{Object.keys(p.countries).forEach(function(n){p.countries[n].regime='absolute';p.countries[n].since=s.year;});p.lastYear=s.year;record(p,p.countries[name],s.year,'migration','Existing dynasty and territory rights preserved.');}
  s.politics=p;return p;
 }
@@ -142,5 +154,5 @@ H.DO.polrestore=function(s){var p=s.politics,c=home(s);if(H.r()<p.popularity/100
 H.hooks.actions.push(choices);
 H.hooks.succeed.push(function(s){if(ensure(s,false)){clearOffice(s,'Public office is not hereditary. The new head must earn their own mandate.');s.politics.popularity=Math.floor(s.politics.popularity*.55);s.politics.campaign=0;advance(s);}});
 var priorNew=H.newGame;H.newGame=function(o){var s=priorNew(o);ensure(s,true);return s;};
-H.politics={ensure:ensure,advance:advance,allowsFeudal:allowsFeudal,home:home,regimes:regimes,parties:parties,officeName:officeName,offices:offices,instability:instability,isElective:isElective,salary:function(s){var p=s.politics;return p&&p.office&&offices[p.office]?H.esc(s,offices[p.office].pay):0;}};
+H.politics={fortune:function(s,n,ch,y){EPOCH=s.epoch||null;return fortune(n,y===undefined?s.year:y,ch||'wealth');},ensure:ensure,advance:advance,allowsFeudal:allowsFeudal,home:home,regimes:regimes,parties:parties,officeName:officeName,offices:offices,instability:instability,isElective:isElective,salary:function(s){var p=s.politics;return p&&p.office&&offices[p.office]?H.esc(s,offices[p.office].pay):0;}};
 })(typeof window!=='undefined'?window:globalThis);

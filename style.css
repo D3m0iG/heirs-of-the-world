@@ -820,3 +820,5 @@ body{background:radial-gradient(circle at top,#1d3227 0,#0e1c16 60%,#09120f 100%
 .ages-row.is-home .ages-bar i{background:var(--focus);}
 #world-fields.is-legacy .opts{display:none;}
 #world-roll{margin-top:var(--sp-1);}
+.ages-emp{padding:var(--sp-2) 0;border-top:1px solid var(--line);}
+.ages-emp:first-of-type{border-top:0;}

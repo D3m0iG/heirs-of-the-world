@@ -74,7 +74,8 @@ function create(seed,home,startDev){
 /* Called by the engine before a new game is built. Returns null for the original Aldermere game and for the daily challenge. */
 function begin(o,startDev){
   if(!o||o.daily||!H.geo||!H.geo.normalize(o.geography))return null;
-  if(o.history==='recorded')return {version:1,mode:'recorded'};
+  /* legacyDemography is for the regression test only: it keeps the population model of 0.6.1 so that the whole state can be compared */
+  if(o.history==='recorded')return o.legacyDemography?{version:1,mode:'recorded',demography:1}:{version:1,mode:'recorded'};
   var seed=Number.isFinite(o.worldSeed)&&o.worldSeed>0?Math.floor(o.worldSeed):Math.floor(H.r()*2147483647)+1;
   return create(seed,H.geo.countryName(H.geo.normalize(o.geography)),startDev);
 }
