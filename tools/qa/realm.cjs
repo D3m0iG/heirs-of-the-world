@@ -1,5 +1,5 @@
 'use strict';
-// Realm QA: every one of the 14 Realm sections must stay reachable, with the same action buttons as before the regrouping;
+// Realm QA: every one of the 15 Realm sections (14 + Ages of the world, 0.7) must stay reachable, with the same action buttons as before the regrouping;
 // sections of a later era must show as locked with their year. Also checks horizontal overflow and that no pane is a dead end.
 // Usage: node tools/qa/realm.cjs [outDir] [--repo=PATH] [--json=FILE]   (run tools/qa/fixtures.cjs with the same outDir first). Needs Playwright + Chrome.
 // --repo lets you run the same check on an older checkout (e.g. a git worktree of main) to compare action lists.
@@ -24,7 +24,7 @@ const VPS=[[320,568],[390,844],[768,1024],[1280,800]];
    const click=id=>p.evaluate(id=>{const x=document.querySelector('[data-a="v5pane"][data-v="'+id+'"]');if(x){x.click();return true;}return false;},id);
    const goto=async id=>{if(await click(id))return true;const groups=await p.evaluate(()=>[...document.querySelectorAll('.realm-groups button')].map(x=>x.getAttribute('data-v')));
     for(const g of groups){await click(g);await p.waitForTimeout(30);if(await click(id))return true;}return false;};
-   const all=['map','atlas','living','territory','sovereignty','government','budget','federation','standing','crown','military','diplomacy','technology','space'];
+   const all=['map','atlas','living','territory','sovereignty','government','budget','federation','standing','crown','military','diplomacy','ages','technology','space'];
    const hasGroups=await p.evaluate(()=>!!document.querySelector('.realm-groups'));
    const seen=new Set(),panes={};
    for(const id of all){
@@ -41,11 +41,11 @@ const VPS=[[320,568],[390,844],[768,1024],[1280,800]];
    const year=await p.evaluate(()=>{try{return JSON.parse(localStorage.getItem('heirs-of-the-world-v1')).year;}catch(e){return null;}});
    result[`${fx}@${w}`]={year,hasGroups,paneIds:[...seen].sort(),panes,errors:errs.slice(0,3)};
    if(errs.length)problems.push(`${fx} ${w}px: page errors ${errs[0]}`);
-   if(seen.size!==14)problems.push(`${fx} ${w}px: ${seen.size} Realm sections reachable (expected 14): ${[...seen].join(',')}`);
+   if(seen.size!==15)problems.push(`${fx} ${w}px: ${seen.size} Realm sections reachable (expected 15): ${[...seen].join(',')}`);
    await ctx.close();}}
  await b.close();
  if(jsonOut)fs.writeFileSync(jsonOut,JSON.stringify(result,null,1));
  const sum={};for(const k of Object.keys(result)){const r=result[k];sum[k]={year:r.year,reachable:r.paneIds.length,locked:r.paneIds.filter(i=>r.panes[i].locked)};}
  console.log(JSON.stringify(sum));
- if(problems.length){console.log('PROBLEMS:\n'+problems.join('\n'));process.exit(1);}console.log('Realm QA OK: 14 sections reachable in every fixture/width, no overflow, no page errors.');
+ if(problems.length){console.log('PROBLEMS:\n'+problems.join('\n'));process.exit(1);}console.log('Realm QA OK: 15 sections reachable in every fixture/width, no overflow, no page errors.');
 })();

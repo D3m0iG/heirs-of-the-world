@@ -15,13 +15,34 @@
   var geoCountry = 'PT', geoBirth = 'pt-sacavem';
   function geoOptions(list){return list.slice(0,150).map(function(p){return '<option value="'+h(p.id)+'"'+(p.id===geoBirth?' selected':'')+'>'+h(p.name+' · '+p.region)+'</option>';}).join('');}
   var startCareer='laborer';
+  /* 0.7: every new game is a world of its own unless the player asks for the recorded timeline. The world is rolled here so the dates can be shown before starting. */
+  function rollWorld(){return Math.floor(Math.random()*2147483647)+1;}
+  var worldHistory='unique', worldSeed=rollWorld();
+  function ownWorld(){return worldHistory==='unique'&&sug.mode!=='daily'&&geoCountry!=='legacy'&&!!H.geo.create(geoCountry,geoBirth);}
+  function worldCode(seed){var t=(seed>>>0).toString(36).toUpperCase();return ('000000'+t).slice(-6).replace(/(...)(...)/,'$1-$2');}
+  function scnYear(id){var C=H.SCENARIOS[id]||H.SCENARIOS.standard;if(!ownWorld())return C.year;return H.epoch.create(worldSeed,H.geo.countryName(H.geo.create(geoCountry,geoBirth)),C.year).start;}
+  function worldLine(){
+    if(sug.mode==='daily'||geoCountry==='legacy')return 'Aldermere keeps its own classic calendar.';
+    if(worldHistory!=='unique')return 'Every age arrives in the year of the history books, in every country alike.';
+    var C=H.SCENARIOS[sug.scenario]||H.SCENARIOS.standard,g=H.geo.create(geoCountry,geoBirth);if(!g)return 'Choose a birthplace to see this world.';
+    var y=scnYear(sug.scenario),d=y-C.year;
+    return 'World '+worldCode(worldSeed)+': '+H.geo.countryName(g)+' reaches '+scnParts(C)[0].replace(/^The /,'the ')+' in '+y+(d===0?', as in the history books.':', '+Math.abs(d)+' years '+(d<0?'earlier':'later')+' than in the history books.');
+  }
+  function refreshWorld(){
+    H.SCENARIO_ORDER.forEach(function(id){var el=document.querySelector('label[for="sc-'+id+'"] i');if(el)el.textContent=String(scnYear(id));});
+    var wl=document.getElementById('world-line');if(wl)wl.textContent=worldLine();
+    var wr=document.getElementById('world-roll');if(wr)wr.hidden=!ownWorld();
+    var wf=document.getElementById('world-fields');if(wf)wf.classList.toggle('is-legacy',geoCountry==='legacy');
+    var sd=document.getElementById('scn-desc');if(sd)sd.textContent=scnDesc();
+    refreshDynastyPreview();
+  }
   function careerOptions(){
     var p=H.geo.resolve(geoCountry,geoBirth),list=H.startCareers(sug.scenario,p?p.slot:(H.ORIGINS[sug.origin]||H.ORIGINS.serf).place);
     if(list.indexOf(startCareer)<0)startCareer='laborer';
-    return list.map(function(id){var t=H.TRADES[id];return '<option value="'+h(id)+'"'+(id===startCareer?' selected':'')+'>'+h(t.name+' · available from '+t.from)+'</option>';}).join('');
+    return list.map(function(id){var t=H.TRADES[id];return '<option value="'+h(id)+'"'+(id===startCareer?' selected':'')+'>'+h(t.name)+'</option>';}).join('');
   }
   function scnParts(C) { var m = /^(.*?),?\s*(\d{4})$/.exec(C.name); return m ? [m[1], m[2]] : [C.name, String(C.year || '')]; }
-  function scnDesc() { var C = H.SCENARIOS[sug.scenario] || H.SCENARIOS.standard; return C.name + ': ' + C.text; }
+  function scnDesc() { var C = H.SCENARIOS[sug.scenario] || H.SCENARIOS.standard; return ownWorld() ? scnParts(C)[0] + ', ' + scnYear(sug.scenario) + ' in this world: ' + (C.own || C.text) : C.name + ': ' + C.text; }
   /* 0.4.3: errors on the New game screen appear in the page (role=alert) instead of window.alert */
   function startError(msg, focusId) {
     var el = document.getElementById('start-error'); if (!el) return;
@@ -46,7 +67,7 @@
   }
   function dynastyPreview(){
     var p=H.geo.resolve(geoCountry,geoBirth),sc=H.SCENARIOS[sug.scenario]||H.SCENARIOS.standard;
-    return 'House '+(sug.house||'—')+' · '+(sug.mode==='daily'?'Daily challenge · 1250':(p?p.name+' · '+H.geo.countryName(H.geo.create(geoCountry,geoBirth)):geoCountry==='legacy'?'Aldermere':'Choose a birthplace')+' · '+sc.year);
+    return 'House '+(sug.house||'—')+' · '+(sug.mode==='daily'?'Daily challenge · 1250':(p?p.name+' · '+H.geo.countryName(H.geo.create(geoCountry,geoBirth)):geoCountry==='legacy'?'Aldermere':'Choose a birthplace')+' · '+scnYear(sug.scenario));
   }
   function refreshDynastyPreview(){var el=document.getElementById('dynasty-preview');if(el)el.textContent=dynastyPreview();}
   function geoFields(){
@@ -362,7 +383,7 @@ function modernPortraitEra(p){
       '<main class="pad stack" style="padding-top:14px">' +
         '<p>You are sixteen, with modest savings and a rented home appropriate to your era. ' +
           'Work, learn a trade, marry, raise children and grow old. When you die, one of your children or grandchildren inherits the house, part of the gold and what you taught them. ' +
-          'Choose one of sixteen starting dates between 1000 and 2000, then play beyond 2100. Choose your own path through family, work, politics and science.</p>' +
+          'Choose one of sixteen starting ages, from the first kingdoms to the digital world, and play on beyond them. Every new game is a world of its own: ages arrive earlier or later than in the history books, and no two worlds are alike. Choose your own path through family, work, politics and science.</p>' +
         '<form class="form' + (sug.mode === 'daily' ? ' daily' : '') + '" id="f-start" novalidate>' +
           geoFields() +
           '<div class="two">' +
@@ -376,9 +397,13 @@ function modernPortraitEra(p){
           '<fieldset class="field"><legend>Game</legend><div class="opts">' +
             '<input type="radio" name="mode" id="md-free" value="free"' + (sug.mode === 'free' ? ' checked' : '') + '><label for="md-free"><b>Your own game</b><span>Choose the age, your origin and the difficulty.</span></label>' +
             '<input type="radio" name="mode" id="md-daily" value="daily"' + (sug.mode === 'daily' ? ' checked' : '') + '><label for="md-daily"><b>Daily challenge</b><span>Same random events for everyone today (' + today() + '). Serf, standard rules. ' + (dailyLoad().best ? 'Your best today: ' + num(dailyLoad().best) + '.' : 'Compare your prestige with friends.') + '</span></label></div></fieldset>' +
-          '<fieldset class="field free-only"><legend>Choose your starting date</legend><div class="opts scn-grid">' + H.SCENARIO_ORDER.map(function (id) {
+          '<fieldset class="field free-only' + (geoCountry === 'legacy' ? ' is-legacy' : '') + '" id="world-fields"><legend>World history</legend><div class="opts">' +
+            '<input type="radio" name="hist" id="hi-unique" value="unique"' + (worldHistory === 'unique' ? ' checked' : '') + '><label for="hi-unique"><b>A world of its own</b><span>Ages arrive earlier or later than in the history books, and some countries lead while others lag. No two worlds are alike.</span></label>' +
+            '<input type="radio" name="hist" id="hi-recorded" value="recorded"' + (worldHistory === 'recorded' ? ' checked' : '') + '><label for="hi-recorded"><b>Recorded history</b><span>Every age arrives in the year of the history books, everywhere. The game as it was before Beta 0.7.</span></label></div>' +
+            '<p class="note" id="world-line" aria-live="polite">' + h(worldLine()) + '</p><button type="button" class="linkbtn" id="world-roll" data-a="worldroll"' + (ownWorld() ? '' : ' hidden') + '>Roll another world</button></fieldset>' +
+          '<fieldset class="field free-only"><legend>Choose your starting age</legend><div class="opts scn-grid">' + H.SCENARIO_ORDER.map(function (id) {
             var C = H.SCENARIOS[id], parts = scnParts(C);
-            return '<input type="radio" name="scn" id="sc-' + id + '" value="' + id + '"' + (sug.scenario === id ? ' checked' : '') + '><label for="sc-' + id + '"><i>' + h(parts[1]) + '</i><b>' + h(parts[0]) + '</b><span>' + h(C.text) + '</span></label>'; }).join('') + '</div><p class="note scn-desc" id="scn-desc" aria-live="polite">' + h(scnDesc()) + '</p></fieldset>' +
+            return '<input type="radio" name="scn" id="sc-' + id + '" value="' + id + '"' + (sug.scenario === id ? ' checked' : '') + '><label for="sc-' + id + '"><i>' + scnYear(id) + '</i><b>' + h(parts[0]) + '</b><span>' + h(C.text) + '</span></label>'; }).join('') + '</div><p class="note scn-desc" id="scn-desc" aria-live="polite">' + h(scnDesc()) + '</p></fieldset>' +
           careerFields() +
           '<details class="fold fold-field"><summary><b>Your coat of arms</b><small>colours and symbol</small></summary><fieldset class="field"><legend>Your coat of arms</legend>' + armsPicker(sug.arms) + '</fieldset></details>' +
           '<details class="fold fold-field free-only"><summary><b>Social origin</b><small id="fs-origin">' + h(originInfo(sug.origin)[0]) + '</small></summary><fieldset class="field"><legend>Social origin</legend><div class="opts">' + H.ORIGIN_ORDER.map(function (id) {
@@ -388,7 +413,7 @@ function modernPortraitEra(p){
             var D = H.DIFF[id];
             return '<input type="radio" name="diff" id="df-' + id + '" value="' + id + '"' + (sug.diff === id ? ' checked' : '') + '><label for="df-' + id + '"><b>' + h(D.name) + '</b><span>' + h(D.text) + '</span></label>'; }).join('') + '</div></fieldset></details>' +
           '<div class="free-only">' + perkFields() + '</div>' +
-          '<div class="card" style="border-color:#a68b55;padding:12px"><p class="tag">Your legacy starts here</p><p id="dynasty-preview" aria-live="polite" style="font-weight:600">'+h(dynastyPreview())+'</p><p class="small muted">Careers unlock by year. Modern political systems are still in development.</p></div>' +
+          '<div class="card" style="border-color:#a68b55;padding:12px"><p class="tag">Your legacy starts here</p><p id="dynasty-preview" aria-live="polite" style="font-weight:600">'+h(dynastyPreview())+'</p><p class="small muted">Careers unlock as the ages advance. Modern political systems are still in development.</p></div>' +
           '<p class="form-error" id="start-error" role="alert" hidden></p>' +
           '<button class="primary" type="submit">Found your dynasty</button>' +
         '</form>' +
@@ -592,7 +617,7 @@ function modernPortraitEra(p){
     var g=H.globalPower.ensure(S);if(!g)return '<section class="card"><p>Federations are available in real-world dynasties.</p></section>';
     var f=g.federation,st=H.globalPower.status(S);
     var out='<section class="card"><h2 class="sh">'+h(f?f.name:'Found a federation')+'</h2>';
-    if(!f)out+='<p>From 1800, unite your country with at least four eligible allies (European partners for European founders). Each partner must have trade, peace and alliance agreements, trust of at least 75 and sufficient stability.</p>'+k7Button('fed_found');
+    if(!f)out+='<p>From '+h(H.whenText(S,1800))+', unite your country with at least four eligible allies (European partners for European founders). Each partner must have trade, peace and alliance agreements, trust of at least 75 and sufficient stability.</p>'+k7Button('fed_found');
     else out+='<dl class="kv"><dt>Founded</dt><dd>'+f.founded+'</dd><dt>Member states</dt><dd>'+st.members+' / '+st.total+'</dd><dt>Continents</dt><dd>'+st.continents+' / 6</dd><dt>President</dt><dd>'+h(f.player?S.p.name:'Independent federal president')+'</dd><dt>Next election</dt><dd>'+f.nextElection+'</dd><dt>Your mandate ends</dt><dd>'+h(f.termEnd||'—')+'</dd></dl><p class="small muted">'+(st.unified?'All currently simulated states have joined. Your story continues.':'Membership is voluntary; countries remain sovereign.')+'</p>'+k7Button('fed_invite')+k7Button('fed_global')+k7Button('fed_run');
     out+='</section>';if(f)out+='<section class="card"><h2 class="sh">Member states</h2><div class="list">'+f.members.map(function(n){return '<div style="padding:6px 0">'+h(n)+' <span class="small muted">'+H.globalPower.continent(n)+'</span></div>';}).join('')+'</div></section>';
     return out+'<section class="card"><h2 class="sh">International chronicle</h2>'+g.history.slice(-25).reverse().map(function(a){return '<p class="small"><b>'+a.year+'</b> · '+h(a.text)+'</p>';}).join('')+'</section>';
@@ -608,7 +633,7 @@ function modernPortraitEra(p){
     var t=H.technology.ensure(S);if(!t)return '<section class="card"><p>Space exploration is available in real-world dynasties.</p></section>';
     var p=t.program,c=H.technology.colony(S),spaceArt=function(id){return window.HOTWVisual?window.HOTWVisual.space(id):'';},art=spaceArt('overview');
     var out='<section class="card"><h2 class="sh">Beyond Earth</h2>'+art+'<p class="small muted">Missions are national programmes funded from the treasury. Discoveries, funding and successful previous missions determine progression. Programmes continue across governments and generations.</p>';
-    if(!p)out+='<p>Establish a national space agency from 1950 when orbital rocketry has been discovered.</p>'+k7Button('space_agency');
+    if(!p)out+='<p>Establish a national space agency from '+h(H.whenText(S,1950))+' when orbital rocketry has been discovered.</p>'+k7Button('space_agency');
     else out+=spaceArt('agency')+'<p>Agency founded '+p.founded+' · mission reliability investment '+p.safety+'/100</p>'+(p.active?'<p><b>Mission in progress</b> · expected '+p.active.end+'</p>':'')+k7Button('space_safety')+k7Button('space_mission');out+='</section>';
     out+='<section class="sec"><h2 class="sh">Mission programme</h2><p class="small muted">Illustrations depict mission concepts, not proof of completed missions.</p><div class="k7-grid hotw-space-grid">'+H.technology.missions.map(function(m){var finished=p&&p.completed[m.id],active=p&&p.active&&p.active.id===m.id;return '<article class="card k7-card hotw-space-mission">'+spaceArt(m.id)+'<div class="k7-body"><p class="small muted">'+(finished?'Completed '+finished:active?'In progress until '+p.active.end:'From '+H.whenText(S,m.from)+' · '+m.years+' years')+'</p><h3>'+h(m.name)+'</h3>'+(!finished?k7Button('space_mission','Launch',m.id):'')+'</div></article>';}).join('')+'</div></section>';
     if(p&&p.lunar){var l=p.lunar;out+='<section class="card"><h2 class="sh">Permanent lunar base</h2>'+spaceArt('lunar_base')+'<dl class="kv"><dt>Founded</dt><dd>'+l.founded+'</dd><dt>Population</dt><dd>'+l.population+' / '+l.capacity+'</dd><dt>Supplies</dt><dd>'+l.supplies+'/100</dd></dl><p class="small muted">The national agency resupplies the base automatically when funds permit.</p></section>';}
@@ -640,14 +665,36 @@ function modernPortraitEra(p){
     return out+'<section class="card"><h2 class="sh">Development chronicle</h2>'+q.history.slice(-20).reverse().map(function(x){return '<p class="small"><b>'+x.year+'</b> · '+h(x.text)+'</p>';}).join('')+'</section>';
   }
   /* 0.4.3: the 14 Realm sections are grouped (4 groups); sections that belong to a later era stay visible but locked, with the reason. */
-  var REALM_GROUPS = [['land', 'Land', ['map', 'atlas', 'living', 'territory']], ['state', 'State', ['sovereignty', 'government', 'budget', 'federation']], ['power', 'Power', ['standing', 'crown', 'military', 'diplomacy']], ['progress', 'Progress', ['technology', 'space']]];
+  var REALM_GROUPS = [['land', 'Land', ['map', 'atlas', 'living', 'territory']], ['state', 'State', ['sovereignty', 'government', 'budget', 'federation']], ['power', 'Power', ['standing', 'crown', 'military', 'diplomacy']], ['progress', 'Progress', ['ages', 'technology', 'space']]];
   var REALM_LOCKS = {
     federation: { from: 1800, name: 'Federations', text: 'Countries can unite with allies into a federation. It needs trade, peace and alliance agreements, high trust and stable governments.' },
-    technology: { from: 1450, name: 'Technology', text: 'The first discoveries arrive in the fifteenth century. Research then improves related careers.' },
-    space: { from: 1950, name: 'Space', text: 'A national space agency can be founded once orbital rocketry has been discovered. Missions follow from 1957.' }
+    technology: { from: 1450, name: 'Technology', text: 'The first discoveries arrive with the printing press. Research then improves related careers.' },
+    space: { from: 1950, name: 'Space', text: 'A national space agency can be founded once orbital rocketry has been discovered. Missions follow a few years later.' }
   };
   var realmLast = {};
-  function realmLock(id) { var l = REALM_LOCKS[id]; return l && S && H.dy(S) < l.from ? l : null; }
+  /* ---- 0.7: Ages of the world. Shows this save's own development clock: where the dynasty's country stands, what comes next, and every country by age. ---- */
+  function worldCodeOf(s){var t=((s.epoch&&s.epoch.seed)>>>0).toString(36).toUpperCase();return ('000000'+t).slice(-6).replace(/(...)(...)/,'$1-$2');}
+  function eraShort(d){return H.ERAS[H.eraIdx(d)];}
+  function agesPanel(){
+    var e=H.eraOf(S),own=!!(H.epoch&&H.epoch.unique(S)),i=H.eraIdx(H.dy(S)),next=H.ERAS[i+1];
+    if(!own){
+      return '<section class="card"><h2 class="sh">Ages of the world</h2><p><b>'+h(e.name)+'</b> · '+S.year+'</p><div style="margin-top:10px">'+timeline(H.dy(S))+'</div><p class="small muted" style="margin-top:6px">'+(S.geography?'This dynasty follows recorded history: every age arrives in the year of the history books, in every country alike.':'Aldermere keeps its own classic calendar.')+(next?' Next: '+h(next.name)+', '+next.from+'.':'')+'</p><p class="small muted">New games can be played in a world of its own, where ages arrive earlier or later and countries lead or lag.</p></section>';
+    }
+    var d=H.epoch.describe(S),home=S.epoch.home,began=H.epoch.cal(S,e.from),diff=began-e.from,rank=H.epoch.ranking(S),top=rank[0].dev,low=rank[rank.length-1].dev,spanDev=Math.max(1,top-low);
+    var pace=d.recent>=1.25?'racing ahead':d.recent>=1.08?'moving quickly':d.recent>.92?'keeping a steady pace':d.recent>.75?'moving slowly':'almost standing still';
+    var out='<section class="card"><h2 class="sh">Ages of the world</h2><p><b>'+h(home)+'</b> lives in <b>'+h(e.name)+'</b>.</p><div style="margin-top:10px">'+timeline(H.dy(S))+'</div>'+
+      '<dl class="kv" style="margin-top:8px"><dt>This age began here</dt><dd>'+began+(e.from>1000?' · '+(diff===0?'as in the history books':Math.abs(diff)+' years '+(diff<0?'earlier':'later')+' than in the history books ('+e.from+')'):'')+'</dd>'+
+      (next?'<dt>Next age</dt><dd>'+h(next.name)+' · '+h(H.whenText(S,next.from))+'</dd>':'')+
+      '<dt>Place among countries</dt><dd>'+d.place+' of '+d.of+(d.place===1?' · the most advanced':d.place===d.of?' · the furthest behind':'')+'</dd>'+
+      '<dt>The world lately</dt><dd>'+pace+'</dd><dt>World</dt><dd>'+worldCodeOf(S)+'</dd></dl>'+
+      '<p class="small muted">This world keeps its own pace: ages arrive earlier or later than in the history books, and a prosperous country at peace advances a little faster. Fictional pacing for an alternate history.</p></section>';
+    out+='<section class="card"><h2 class="sh">Countries by age</h2><p class="small muted">Most advanced first. The bar compares each country with the most and the least advanced.</p><div class="ages-list">'+rank.map(function(r,k){
+      var er=eraShort(r.dev),gap=r.dev-H.dy(S);
+      return '<div class="ages-row'+(r.home?' is-home':'')+'"><span class="ages-n">'+(k+1)+'</span><span class="ages-c">'+h(r.name)+(r.home?' <small>(you)</small>':'')+'<small>'+h(er.short)+(r.home?'':gap===0?' · level with you':' · '+Math.abs(gap)+' years '+(gap>0?'ahead':'behind'))+'</small></span><span class="ages-bar era-'+er.id+'" aria-hidden="true"><i style="width:'+Math.round(8+92*(r.dev-low)/spanDev)+'%"></i></span></div>';
+    }).join('')+'</div></section>';
+    return out;
+  }
+  function realmLock(id) { var l = REALM_LOCKS[id]; return l && S && (id === 'technology' && H.technology && H.epoch && H.epoch.unique(S) ? H.technology.frontier(S) : H.dy(S)) < l.from ? l : null; }
   function realmLockedCard(id) {
     var l = REALM_LOCKS[id], own = !!(H.epoch && H.epoch.unique(S)), n = (own ? H.epoch.cal(S, l.from) : l.from) - S.year;
     return '<section class="card realm-locked"><h2 class="sh">' + h(l.name) + '</h2><p><b>Available from ' + H.whenText(S, l.from) + '.</b> That is ' + (own ? 'about ' : '') + n + (n === 1 ? ' year' : ' years') + ' away in your timeline.</p><p class="muted">' + h(l.text) + '</p></section>';
@@ -666,7 +713,7 @@ function modernPortraitEra(p){
     }).join('');
     return '<div class="realm-groups" role="group" aria-label="Realm sections">' + groups + '</div><div class="v5-subnav k7-nav realm-sub" role="group" aria-label="' + h(cur[1]) + '">' + subs + '</div>';
   }
-  function k7Realm(p){var parts=v5Parts(realmHTML()),nav=[['map','Settlements'],['atlas','World atlas'],['living','Living world'],['territory','Territories'],['sovereignty','Sovereignty'],['government','Government'],['budget','State budget'],['federation','Federations'],['technology','Technology'],['space','Space'],['standing','Standing'],['diplomacy','Diplomacy'],['crown','Crown'],['military','Military']];var take=function(t){return v5Sections(parts,function(x){return t.indexOf(x.title)>=0;});},actions=function(ids){return '<div class="k7-actionlist">'+ids.map(function(id){return k7Button(id);}).join('')+'</div>';},content='';if(realmLock(p))content=realmLockedCard(p);else if(p==='military'&&H.dy(S)>=1900&&S.betaWorld)content=modernMilitaryPanel()+(S.realm.war?take(['Your lands and court'])+actions(['army','war','campaign','claim']):'');else if(p==='living')content=v8Fold(livingPanel(),function(t){return t==='Regional development'?{note:foldCount('.kv','locality','localities')}:t==='World population'?{note:foldCount('div[style]','state','states')}:t==='Development chronicle'?{note:'latest 20'}:null;});else if(p==='sovereignty')content=sovereigntyPanel()||'<section class="card"><p>Available for real-world dynasties.</p></section>';else if(p==='government')content=governmentPanel();else if(p==='budget')content=stateBudgetPanel();else if(p==='federation')content=federationPanel();else if(p==='technology')content=technologyPanel();else if(p==='space')content=spacePanel();else if(p==='diplomacy'&&H.globalPower.ensure(S))content=internationalPanel();else if(p==='atlas')content=worldReference()||'<section class="card"><p>World atlas is available in real-world dynasties.</p></section>';else if(p==='map')content='<section class="card"><h2 class="sh">'+h(H.geo.normalize(S.geography)?H.geo.countryName(S.geography)+' · Settlement map':'The kingdom of Aldermere')+'</h2>'+(H.geo.normalize(S.geography)?mapSVG():k7Terrain(mapSVG(),false))+'<p class="k7-panelnote">'+(H.geo.normalize(S.geography)?'Real relative positions and straight-line distances. Travel costs and political rules still use the original simulation.':'Tap a settlement to inspect trade and travel options. Road distances are in leagues.')+'</p></section>'+(H.geo.normalize(S.geography)?'<section class="card"><h2 class="sh">Every locality of '+h(H.geo.countryName(S.geography))+'</h2>'+countryMap()+'</section>':'')+k7Places()+v5Sections(parts,function(x){return x.title===H.eraOf(S).name;});else if(p==='territory'&&H.world.model(S.geography))content=v8Fold(worldTerritoryPanel(),function(t,i){return i>=2?{note:foldCount('[data-a="prov"]','territory','territories')}:null;})+actions(['fief','governor']);else if(p==='territory')content=H.realmActive(S)?'<section class="card"><h2 class="sh">The continent</h2>'+k7Terrain(provMapSVG(),true)+'<div class="legend small"><span><i class="p-me"></i>Yours</span><span><i class="p-crown"></i>Crown</span><span><i class="p-valdrenne"></i>Valdrenne</span><span><i class="p-korvath"></i>Korvath</span><span><i class="p-ostmar"></i>Ostmar</span></div><p class="k7-panelnote">Select a province to inspect ownership, taxes and available actions.</p></section>'+actions(['fief','governor']):'<section class="card"><h3>Territories are not yet available</h3><p class="muted">Rise to Gentry or acquire a county to unlock the continental map.</p></section>'+actions(['fief']);else if((p==='crown'||p==='military'||p==='diplomacy')&&!H.politics.allowsFeudal(S))content='<section class="card"><h2 class="sh">'+h(p==='crown'?'Constitutional powers':p==='military'?'National defence':'Foreign affairs')+'</h2><p class="muted">Feudal powers are unavailable under this regime. Use Government for political decisions; modern national military institutions remain in development.</p><button class="primary" data-a="v5pane" data-v="government">Open Government</button></section>';else if(p==='standing')content=take(['Houses of the region','Social rank','Offices'])+v5ActionPanel('Standing');else if(p==='diplomacy')content=take(['Foreign courts'])+actions(['diplomacy','intel','treat','alliance','intrigue'])||'';else if(p==='military')content=take(['Your lands and court'])+actions(['army','war','campaign','claim']);else content=take(['Your lands and court'])+v5ActionPanel('Crown');if((p==='diplomacy'||p==='military')&&!content.replace(/<[^>]+>/g,'').trim())content='<section class="card"><p class="muted">No available decisions at your current rank or era.</p></section>';return '<main class="pad stack v5-other">'+v5PageTitle('The Realm','Explore, govern and build your legacy.')+realmNav(nav,p)+content+'</main>';}
+  function k7Realm(p){var parts=v5Parts(realmHTML()),nav=[['map','Settlements'],['atlas','World atlas'],['living','Living world'],['territory','Territories'],['sovereignty','Sovereignty'],['government','Government'],['budget','State budget'],['federation','Federations'],['ages','Ages of the world'],['technology','Technology'],['space','Space'],['standing','Standing'],['diplomacy','Diplomacy'],['crown','Crown'],['military','Military']];var take=function(t){return v5Sections(parts,function(x){return t.indexOf(x.title)>=0;});},actions=function(ids){return '<div class="k7-actionlist">'+ids.map(function(id){return k7Button(id);}).join('')+'</div>';},content='';if(realmLock(p))content=realmLockedCard(p);else if(p==='military'&&H.dy(S)>=1900&&S.betaWorld)content=modernMilitaryPanel()+(S.realm.war?take(['Your lands and court'])+actions(['army','war','campaign','claim']):'');else if(p==='living')content=v8Fold(livingPanel(),function(t){return t==='Regional development'?{note:foldCount('.kv','locality','localities')}:t==='World population'?{note:foldCount('div[style]','state','states')}:t==='Development chronicle'?{note:'latest 20'}:null;});else if(p==='sovereignty')content=sovereigntyPanel()||'<section class="card"><p>Available for real-world dynasties.</p></section>';else if(p==='government')content=governmentPanel();else if(p==='budget')content=stateBudgetPanel();else if(p==='federation')content=federationPanel();else if(p==='ages')content=agesPanel();else if(p==='technology')content=technologyPanel();else if(p==='space')content=spacePanel();else if(p==='diplomacy'&&H.globalPower.ensure(S))content=internationalPanel();else if(p==='atlas')content=worldReference()||'<section class="card"><p>World atlas is available in real-world dynasties.</p></section>';else if(p==='map')content='<section class="card"><h2 class="sh">'+h(H.geo.normalize(S.geography)?H.geo.countryName(S.geography)+' · Settlement map':'The kingdom of Aldermere')+'</h2>'+(H.geo.normalize(S.geography)?mapSVG():k7Terrain(mapSVG(),false))+'<p class="k7-panelnote">'+(H.geo.normalize(S.geography)?'Real relative positions and straight-line distances. Travel costs and political rules still use the original simulation.':'Tap a settlement to inspect trade and travel options. Road distances are in leagues.')+'</p></section>'+(H.geo.normalize(S.geography)?'<section class="card"><h2 class="sh">Every locality of '+h(H.geo.countryName(S.geography))+'</h2>'+countryMap()+'</section>':'')+k7Places()+v5Sections(parts,function(x){return x.title===H.eraOf(S).name;});else if(p==='territory'&&H.world.model(S.geography))content=v8Fold(worldTerritoryPanel(),function(t,i){return i>=2?{note:foldCount('[data-a="prov"]','territory','territories')}:null;})+actions(['fief','governor']);else if(p==='territory')content=H.realmActive(S)?'<section class="card"><h2 class="sh">The continent</h2>'+k7Terrain(provMapSVG(),true)+'<div class="legend small"><span><i class="p-me"></i>Yours</span><span><i class="p-crown"></i>Crown</span><span><i class="p-valdrenne"></i>Valdrenne</span><span><i class="p-korvath"></i>Korvath</span><span><i class="p-ostmar"></i>Ostmar</span></div><p class="k7-panelnote">Select a province to inspect ownership, taxes and available actions.</p></section>'+actions(['fief','governor']):'<section class="card"><h3>Territories are not yet available</h3><p class="muted">Rise to Gentry or acquire a county to unlock the continental map.</p></section>'+actions(['fief']);else if((p==='crown'||p==='military'||p==='diplomacy')&&!H.politics.allowsFeudal(S))content='<section class="card"><h2 class="sh">'+h(p==='crown'?'Constitutional powers':p==='military'?'National defence':'Foreign affairs')+'</h2><p class="muted">Feudal powers are unavailable under this regime. Use Government for political decisions; modern national military institutions remain in development.</p><button class="primary" data-a="v5pane" data-v="government">Open Government</button></section>';else if(p==='standing')content=take(['Houses of the region','Social rank','Offices'])+v5ActionPanel('Standing');else if(p==='diplomacy')content=take(['Foreign courts'])+actions(['diplomacy','intel','treat','alliance','intrigue'])||'';else if(p==='military')content=take(['Your lands and court'])+actions(['army','war','campaign','claim']);else content=take(['Your lands and court'])+v5ActionPanel('Crown');if((p==='diplomacy'||p==='military')&&!content.replace(/<[^>]+>/g,'').trim())content='<section class="card"><p class="muted">No available decisions at your current rank or era.</p></section>';return '<main class="pad stack v5-other">'+v5PageTitle('The Realm','Explore, govern and build your legacy.')+realmNav(nav,p)+content+'</main>';}
   /* 0.4.3: when a Confirm button is disabled, say why next to it */
   function confirmWhy(a,o){if(a.on&&o.on)return '';return '<p class="form-error" id="confirm-why" role="status">'+h(S.acts<=0?'No actions left this year.':((o.why||a.why||'This is not available right now.')))+'</p>';}
   function k7Confirm(){var a=H.listActions(S).find(function(a){return a.id===sheet.id;}),o=a&&a.choice&&a.choice.find(function(o){return String(o.arg)===String(sheet.arg);});if(!o)return '<h2 id="sheet-title">Decision unavailable</h2>'+closeBtn();return '<h2 id="sheet-title">'+h(o.name)+'</h2><div class="card"><p>'+h(o.det)+'</p><p class="small muted">'+h(o.note||'')+'</p>'+confirmWhy(a,o)+'<button class="primary" data-a="pick" data-v="'+h(o.arg)+'"'+(a.on&&o.on?'':' disabled aria-describedby="confirm-why"')+'>Confirm · 1 action</button></div>'+closeBtn('Cancel');}
@@ -1017,7 +1064,7 @@ function modernPortraitEra(p){
     out += '<section class="card"><h2 class="sh">The kingdom of Aldermere</h2>' + mapSVG() + '<p class="small muted" style="margin-top:4px">Tap a town. Distances are in leagues; the longer the road, the dearer to move and the riskier to carry goods.</p></section>';
     if (H.realmActive(S)) out += '<section class="card"><h2 class="sh">The continent</h2>' + provMapSVG() + '<div class="legend small"><span><i class="p-me"></i>Yours</span><span><i class="p-crown"></i>Crown</span><span><i class="p-valdrenne"></i>Valdrenne</span><span><i class="p-korvath"></i>Korvath</span><span><i class="p-ostmar"></i>Ostmar</span></div><p class="small muted" style="margin-top:4px">Tap a province. Counties of Aldermere can be bought from the crown. Foreign provinces on your border can be taken in war.</p></section>' + crownCard() + (H.dipOpen(S) ? dipCard() : '');
     out += '<section class="card"><h3>' + h(e.name) + '</h3><p class="small muted">' + h(e.text) + '</p><div style="margin-top:10px">' + timeline(H.dy(S)) + '</div>' +
-      '<p class="small muted" style="margin-top:4px">' + H.START_YEAR + ' to ' + H.END_YEAR + '</p></section>';
+      '<p class="small muted" style="margin-top:4px">' + (H.epoch && H.epoch.unique(S) ? 'The ages of history, at this world\'s own pace' : H.START_YEAR + ' to ' + H.END_YEAR) + '</p></section>';
     out += '<section class="sec"><h2 class="sh">Houses of the region</h2><div class="list">' + H.standings(S).map(function (r, i) {
       var rel = r.you ? 'Your house' : ((r.temper ? r.temper + ' ' : '') + H.RIVAL_KINDS[r.kind].label + ' · ' + (r.rel >= 2 ? 'ally' : r.rel <= -2 ? 'feud' : r.rel > 0 ? 'friendly' : r.rel < 0 ? 'cool' : 'neutral'));
       return '<div class="stand' + (r.you ? ' you' : '') + '"><span class="pos">' + (i + 1) + '</span><span class="nm">House ' + h(r.name) + '<small>' + h(rel + (r.pact ? ' · bound by a marriage pact' : '')) + '</small></span><b>' + num(r.prestige) + '</b></div>';
@@ -1160,6 +1207,15 @@ function modernPortraitEra(p){
   }
 
   function noticeSheet(n) {
+    if (n.type === 'world' && H.epoch && H.epoch.unique(S)) {
+      var we = H.ERAS[H.eraIdx(n.devYear)], wd = H.epoch.describe(S), wdiff = n.year - we.from, wr = H.epoch.ranking(S), early = n.devYear === we.from;
+      return '<p class="pre">' + n.year + ' · World ' + worldCodeOf(S) + '</p><h2 id="sheet-title">A world of its own</h2>' + sceneCanvas(we.id) +
+        '<p>In this world <b>' + h(S.epoch.home) + '</b> ' + (early ? 'reaches' : 'is living in') + ' <b>' + h(we.name) + '</b> in <b>' + n.year + '</b>' + (n.devYear > 1000 && n.year !== n.devYear ? ', ' + Math.abs(n.year - n.devYear) + ' years ' + (n.year < n.devYear ? 'earlier' : 'later') + ' than the history books would have it' : '') + '.</p>' +
+        '<ul class="bul"><li>From here on the ages may come faster or slower: no two worlds keep the same pace.</li>' +
+        '<li>Most advanced country today: ' + h(wr[0].name) + ' (' + h(eraShort(wr[0].dev).name) + '). Furthest behind: ' + h(wr[wr.length - 1].name) + ' (' + h(eraShort(wr[wr.length - 1].dev).name) + '). ' + h(S.epoch.home) + ' is ' + wd.place + ' of ' + wd.of + '.</li>' +
+        '<li>Follow it in Realm → Progress → Ages of the world.</li></ul>' +
+        '<button type="button" class="primary" data-a="notice">Begin</button>';
+    }
     if (n.type === 'era') {
       return '<p class="pre">' + n.year + '</p><h2 id="sheet-title">' + h(n.title) + '</h2>' + sceneCanvas(n.era) + '<p>' + h(n.text) + '</p>' +
         '<ul class="bul">' + (n.newTrades.length ? '<li>New trades open: ' + h(n.newTrades.join(', ')) + '.</li>' : '') +
@@ -1259,7 +1315,8 @@ function modernPortraitEra(p){
       '<li>Each year has two seasons, one per action. Each generation sets three goals. Children receive proposals of marriage that you can accept or let lapse.</li>' +
       '<li>Prices of goods rise and fall. Buy cheap goods, store them in a warehouse or carry them between towns, and sell when they are dear or wanted. Build a chapel, library, stable, granary or infirmary on your estate.</li>' +
       '<li>You may scheme against rival houses, though careless plots make enemies. Choose your coat of arms, your starting age and your origin, or play the daily challenge with the same events as everyone else today.</li>' +
-      '<li>The world moves through thirteen simulated eras from 1000 onwards, with sixteen possible starting dates. Prices and wages change; modern careers unlock by year, while modern politics is still in development.</li>' +
+      '<li>The world moves through thirteen simulated ages, with sixteen possible starting ages. Prices and wages change; modern careers unlock as the ages advance, while modern politics is still in development.</li>' +
+      '<li><b>A world of its own.</b> Unless you choose recorded history, every new game has its own pace: ages arrive earlier or later than in the history books, some countries lead and others lag, and a prosperous country at peace advances a little faster. See Realm → Progress → Ages of the world.</li>' +
       '<li>When a line ends, the legacy screen shows your achievements and the family tree. Use Menu, Save and load to keep a copy of your game.</li></ul>' + closeBtn();
   }
 
@@ -1558,6 +1615,7 @@ function modernPortraitEra(p){
     if (a === 'setwill') { H.setWill(S, v); save(); sheet = null; render(); return; }
     if (a === 'newgame') { sheet = { type: 'newgame' }; render(); return; }
     if (a === 'newgame-start') { wipe(); geoCountry='PT';geoBirth='pt-sacavem'; S = null; sheet = null; tab = 'life'; v5Pane={family:'household',estate:'residence',realm:'map',chron:'history'};v5Locked={}; sug = H.suggestion(); nameTouched = false; render(); window.scrollTo(0, 0); return; }
+    if (a === 'worldroll') { worldSeed = rollWorld(); refreshWorld(); var wl = document.getElementById('world-roll'); if (wl) wl.focus(); return; }
     if (a === 'reroll') { sug = H.suggestion(sug.sex); sug.house = document.getElementById('in-house') ? document.getElementById('in-house').value : sug.house; nameTouched = false; render(); return; }
   });
 
@@ -1628,9 +1686,9 @@ function modernPortraitEra(p){
     var opts = { name: name, house: house, sex: sx ? sx.value : sug.sex, arms: sug.arms, hints: true };
     if (daily) { opts.daily = today(); opts.seed = H.hash('heirs-' + today()); H.setRng(H.seeded(opts.seed)); }
     else { opts.origin = og ? og.value : 'serf'; opts.diff = df ? df.value : 'normal'; opts.scenario = sc ? sc.value : 'standard'; opts.career = startCareer; opts.perks = pk.slice(0, H.perkSlots(metaLoad().done.length)); }
-    if(!daily && geoCountry!=='legacy'){opts.geography=H.geo.create(geoCountry,geoBirth);if(!opts.geography){var q=document.getElementById('geo-query');startError(q&&q.value.trim()?'No birthplace matches your search. Clear the search, or pick another country.':'Choose a birthplace for your dynasty first.',q&&q.value.trim()?'geo-query':'geo-birth');return;}}
+    if(!daily && geoCountry!=='legacy'){opts.history=worldHistory;if(worldHistory==='unique')opts.worldSeed=worldSeed;opts.geography=H.geo.create(geoCountry,geoBirth);if(!opts.geography){var q=document.getElementById('geo-query');startError(q&&q.value.trim()?'No birthplace matches your search. Clear the search, or pick another country.':'Choose a birthplace for your dynasty first.',q&&q.value.trim()?'geo-query':'geo-birth');return;}}
     startError('');
-    S = H.newGame(opts);
+    S = H.newGame(opts); worldSeed = rollWorld();
     mark = S.n - 1; tab = 'life';
     save(); render(); window.scrollTo(0, 0);
   });
@@ -1643,12 +1701,13 @@ function modernPortraitEra(p){
   document.addEventListener('change', function (ev) {
     var n = ev.target.name;
     if(n==='geo-country'||n==='geo-birth')startError('');
-    if(n==='geo-country'){geoCountry=ev.target.value;var ps=H.geo.list(geoCountry);geoBirth=ps.length?ps[0].id:'';var sel=document.getElementById('geo-birth');document.getElementById('geo-query').value='';sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);refreshCareers();refreshDynastyPreview();return;}
-    if(n==='geo-birth'){geoBirth=ev.target.value;refreshCareers();refreshDynastyPreview();return;}
+    if(n==='geo-country'){geoCountry=ev.target.value;var ps=H.geo.list(geoCountry);geoBirth=ps.length?ps[0].id:'';var sel=document.getElementById('geo-birth');document.getElementById('geo-query').value='';sel.disabled=!ps.length;sel.innerHTML=geoOptions(ps);refreshCareers();refreshWorld();return;}
+    if(n==='geo-birth'){geoBirth=ev.target.value;refreshCareers();refreshWorld();return;}
+    if(n==='hist'){worldHistory=ev.target.value==='recorded'?'recorded':'unique';refreshWorld();return;}
     if (n === 'career') {startCareer=ev.target.value;return;}
     if (n === 'origin' || n === 'diff') { sug[n] = ev.target.value; refreshCareers(); var sd2 = document.getElementById('fs-diff'); if (sd2) sd2.textContent = (H.DIFF[sug.diff] || H.DIFF.normal).name; return; }
-    if (n === 'scn') { sug.scenario = ev.target.value; refreshCareers(); refreshDynastyPreview(); var sd = document.getElementById('scn-desc'); if (sd) sd.textContent = scnDesc(); return; }
-    if (n === 'mode') { sug.mode = ev.target.value; var fm = document.getElementById('f-start'); if (fm) fm.classList.toggle('daily', sug.mode === 'daily'); refreshDynastyPreview(); return; }
+    if (n === 'scn') { sug.scenario = ev.target.value; refreshCareers(); refreshWorld(); return; }
+    if (n === 'mode') { sug.mode = ev.target.value; var fm = document.getElementById('f-start'); if (fm) fm.classList.toggle('daily', sug.mode === 'daily'); refreshWorld(); return; }
     if (n === 'perk') {
       var slots = H.perkSlots(metaLoad().done.length), on = [].slice.call(document.querySelectorAll('input[name="perk"]:checked'));
       if (on.length > slots) ev.target.checked = false;

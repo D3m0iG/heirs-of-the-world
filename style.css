@@ -806,3 +806,17 @@ body{background:radial-gradient(circle at top,#1d3227 0,#0e1c16 60%,#09120f 100%
 .cmap g[role=button]:focus-visible circle:nth-of-type(2){stroke:var(--focus);stroke-width:2;}
 .cmap-ctl{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-2);}
 .cmap-ctl button{min-width:44px;min-height:44px;}
+
+/* 0.7 ages of the world */
+.ages-list{display:flex;flex-direction:column;gap:var(--sp-2);margin-top:var(--sp-2);}
+.ages-row{display:grid;grid-template-columns:1.6em minmax(0,1.7fr) minmax(0,1fr);gap:var(--sp-2);align-items:center;}
+.ages-row.is-home{font-weight:600;}
+.ages-n{color:var(--ink-2);text-align:right;}
+.ages-c small{display:block;font-weight:400;color:var(--ink-2);}
+.ages-c>small:first-of-type{display:inline;}
+.ages-row:not(.is-home) .ages-c>small:first-of-type{display:block;}
+.ages-bar{display:block;height:10px;border-radius:var(--radius-pill);background:rgba(255,255,255,.08);overflow:hidden;}
+.ages-bar i{display:block;height:100%;border-radius:var(--radius-pill);background:var(--gold);}
+.ages-row.is-home .ages-bar i{background:var(--focus);}
+#world-fields.is-legacy .opts{display:none;}
+#world-roll{margin-top:var(--sp-1);}

@@ -79,7 +79,8 @@
       text: 'Reconstruction and global trade offer new opportunities. Modern institutions and events are still in development.' },
     { id: 'global', name: 'The Global Age', short: 'Global', from: 2000, prices: 4.2,
       mult: { farmer: 0.95, smith: 1.9, merchant: 2.4, mason: 1.8, navigator: 1.7, innkeeper: 1.8, soldier: 1.3, cleric: 0.9, scribe: 2.2, physician: 2.5 },
-      text: 'A connected world and a new millennium. Digital careers, international government and research shape the future.' },
+      text: 'A connected world and a new millennium. Digital careers, international government and research shape the future.',
+      own: 'A connected world. Digital careers, international government and research shape the future.' },
     { id:'automation', name:'The Age of Automation', short:'Automation', from:2050, prices:4.7,
       mult:{farmer:1.0,smith:1.7,merchant:2.4,engineer:1.4,programmer:1.4,robotics_engineer:1.6,ai_specialist:1.6,astronaut:1.2},text:'Advanced automation and space research reshape the economy. Discoveries depend on scientific progress.' },
     { id:'spaceage', name:'The Interplanetary Age', short:'Space', from:2100, prices:5.2,
@@ -146,12 +147,12 @@
     reason:   { year: 1700, name: 'The Age of Reason, 1700', text: 'Learning, medicine and commerce grow in importance.' },
     industrial: { year: 1800, name: 'The Industrial Age, 1800', text: 'An industrial-era start (experimental simulation).' },
     midindustrial: { year: 1850, name: 'Industrial Expansion, 1850', text: 'Begin midway through the Industrial Age (experimental).' },
-    modern:   { year: 1900, name: 'The Modern Age, 1900', text: 'Begin in the twentieth century (experimental).' },
+    modern:   { year: 1900, name: 'The Modern Age, 1900', text: 'Begin in the twentieth century (experimental).', own: 'Begin in an age of mass production and world trade (experimental).' },
     greatwar: { year: 1914, name: 'The Age of Global Conflict, 1914', text: 'Begin in an age of international tension and industrial change. Historical wars are not yet simulated.' },
     reconstruction: { year: 1945, name: 'The Age of Reconstruction, 1945', text: 'Rebuild a family fortune at the dawn of a new international order.' },
-    postwar:  { year: 1950, name: 'The Post-war Age, 1950', text: 'Begin in the mid-twentieth century (experimental).' },
+    postwar:  { year: 1950, name: 'The Post-war Age, 1950', text: 'Begin in the mid-twentieth century (experimental).', own: 'Begin in an age of rebuilding and growing prosperity (experimental).' },
     digital: { year: 1980, name: 'The Digital Revolution, 1980', text: 'Personal computing and emerging technology businesses offer new career and investment opportunities.' },
-    global:   { year: 2000, name: 'The Global Age, 2000', text: 'Begin in the new millennium (experimental).' }
+    global:   { year: 2000, name: 'The Global Age, 2000', text: 'Begin in the new millennium (experimental).', own: 'Begin in a connected, digital world (experimental).' }
   };
   H.SCENARIO_ORDER = ['foundation', 'highmedieval', 'standard', 'plague', 'sail', 'empire', 'crowns', 'reason', 'industrial', 'midindustrial', 'modern', 'greatwar', 'reconstruction', 'postwar', 'digital', 'global'];
   H.ARMS_COLORS = {
@@ -735,6 +736,7 @@
       origin: org, diff: dfc, perks: perks, staff: { steward: false, nanny: false }, faith: null, tips: [], hints: o.hints !== false, cargoTrips: 0, realm: H.newRealm()
     };
     if (EP) s.epoch = EP;
+    if (EP && EP.mode === 'unique') s.notices.push({ type: 'world', title: 'A world of its own', year: CY, devYear: SC.year });
     if (O.trade) { s.p.lv[O.trade] = 1; s.p.trade = O.trade; }
     if(SC.year>=1800&&!o.daily){var available=H.startCareers(SCN,s.place),job=available.indexOf(o.career)>=0?o.career:'laborer';s.rank=Math.max(1,s.rank);s.p.lv[job]=1;s.p.trade=job;}
     perks.forEach(function (id) {
@@ -1458,7 +1460,7 @@
       var from = ERAS[s.eraIdx], to = ERAS[i];
       s.eraIdx = i;
       log(s, 'The ' + to.name + ' begins.', 'era');
-      notice(s, { type: 'era', era: to.id, idx: i, from: from.id, year: H.epoch && H.epoch.unique(s) ? s.year : to.from, title: to.name, text: to.text,
+      notice(s, { type: 'era', era: to.id, idx: i, from: from.id, year: H.epoch && H.epoch.unique(s) ? s.year : to.from, title: to.name, text: H.epoch && H.epoch.unique(s) && to.own || to.text,
         newTrades: H.TRADE_ORDER.filter(function (t) { return TRADES[t].from > from.from && TRADES[t].from <= to.from; }).map(function (t) { return TRADES[t].name; }),
         prices: Math.round((to.prices / from.prices - 1) * 100) });
     }
