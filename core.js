@@ -1565,6 +1565,16 @@
       house: s.houseLvl, rank: s.rank, gen: s.gen, place: s.place, placeName: PLACES[s.place] ? PLACES[s.place].name : undefined, traits: p.traits.slice(), g: p.gen, guild: s.guild ? s.guild.lvl : 0, council: s.council || 0, title: s.realm ? s.realm.title : 0 });
     log(s, p.name + ' died aged ' + p.age + (bonus ? '. The wealth left behind is worth +' + bonus + ' prestige.' : '.'), 'death');
     s.event = null; s.evq = [];
+    /* 0.6 (owner decisions P1 and P2): two last resorts, each at most once per dynasty, only when nobody can inherit.
+       P1: a founder who dies childless before 25 is followed by a cousin. P2: a married head who dies childless leaves a ward,
+       adopted by the surviving spouse at the cost of 30% of the gold and 15 prestige. Adopted heirs inherit no family traits. */
+    if (!listHeirs(s).length) {
+      var L = s.lifeline || (s.lifeline = {}), kin = null, sx = chance(0.5) ? 'm' : 'f';
+      var mk = function (lo, hi) { return { id: s.nextId++, name: newName(sx, familyNames(s)), sex: sx, age: rint(lo, hi), apt: pick(H.TRADE_ORDER.filter(function (t) { return tradeAvailable(s, t); })), traits: [], gen: randomGenome(), lv: {}, destiny: null, spouse: null, found: true }; };
+      if (!L.cousin && s.gen === 1 && p.age < 25) { L.cousin = s.year; kin = mk(16, 20); log(s, 'With no child to follow ' + p.name + ', a cousin, ' + kin.name + ', aged ' + kin.age + ', takes up the name of House ' + s.house + '.', 'milestone'); }
+      else if (!L.ward && s.spouse) { L.ward = s.year; kin = mk(8, 14); var fee = Math.round(Math.max(0, s.gold) * 0.3); s.gold -= fee; addPres(s, -15); log(s, s.spouse.name + ' adopts a ward, ' + kin.name + ', aged ' + kin.age + ', so that House ' + s.house + ' does not end: −' + fee + ' gold, −15 prestige.', 'milestone'); }
+      if (kin) s.kids.push(kin);
+    }
     if (listHeirs(s).length) s.phase = 'death';
     else { s.phase = 'end'; log(s, 'With no heir, House ' + s.house + ' dies out.', 'death'); }
   }

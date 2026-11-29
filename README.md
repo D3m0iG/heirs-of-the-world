@@ -4,4 +4,4 @@ Independent alternate-history dynasty game. Experimental geography pilot, derive
 
 ## Developer handoff
 
-Current documented baseline: Beta 0.6.0 (branch `beta-0.6`, built on `beta-0.5` and `beta-0.4.4`; merged into `main` at the end of the unattended 0.4.4 → 0.5 → 0.6 run only if the full regression passes — check `git log main` and the live title). Before implementing changes, read [Handoff — start here](docs/HANDOFF-START-HERE.md), [next phases](docs/HANDOFF-NEXT-PHASES.md), [verification protocol](docs/HANDOFF-VERIFICATION.md), [changelog](CHANGELOG.md), and all project documentation. Read-only onboarding until explicit owner authorization.
+Current documented baseline: Beta 0.6.1 (branch `beta-0.6.1`, the Living World expansion, built on `main` = Beta 0.6.0; not merged until the owner says so). Before implementing changes, read [Handoff — start here](docs/HANDOFF-START-HERE.md), [next phases](docs/HANDOFF-NEXT-PHASES.md), [verification protocol](docs/HANDOFF-VERIFICATION.md), [changelog](CHANGELOG.md), and all project documentation. Read-only onboarding until explicit owner authorization.

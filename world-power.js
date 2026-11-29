@@ -38,7 +38,10 @@ function closeYear(s){var g=ensure(s);if(!g||g.lastClosed>=s.year)return;
    if(b.treasury<0){b.debt+=-b.treasury;b.treasury=0;}
    if(b.debt>Math.max(1000,l.revenue*20)){b.debt=Math.max(1000,l.revenue*15);c.support=clamp(c.support-8);c.economy=clamp(c.economy-5);}
    if(b.debt&&b.treasury>500&&l.net>0){var repay=Math.min(b.debt,Math.floor(l.net*.4),b.treasury-500);b.debt-=repay;b.treasury-=repay;}
-   b.last=Object.assign({year:s.year},l);
+   /* 0.6 (owner decision P3): a treasury above 15 years of revenue has no use, so half of the excess goes to public works each year
+      (a little more support and health). Never applied to the player's own state while the player governs: those funds are the player's to spend. */
+   var works=0,cap=l.revenue*15;if(b.treasury>cap&&!(n===g.home&&authority(s))){works=Math.ceil((b.treasury-cap)/2);b.treasury-=works;c.support=clamp(c.support+1);var lc=s.living&&s.living.countries[n];if(lc)lc.health=Math.min(98,lc.health+1);}
+   b.last=Object.assign({year:s.year,works:works},l);
    c.support=clamp(c.support+(b.tax>30?-3:b.tax<15?2:0)+(b.spending==='expanded'?2:b.spending==='austerity'?-2:0)-(b.debt>l.revenue*5?3:0));
    c.economy=clamp(c.economy+(b.tax>35?-2:b.tax<20?1:0)+(b.spending==='expanded'?1:0));
  });g.lastClosed=s.year;

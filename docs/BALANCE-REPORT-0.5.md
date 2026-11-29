@@ -185,3 +185,11 @@ No change to wages, prices, rents, upkeep, lesson costs or event rates is propos
 ## 5. What is not proven
 
 Real players (the bots follow fixed rules), real devices, Safari and Firefox, screen readers, whether the economy is fun, and every event path. The numbers describe the engine; they are not a release claim.
+
+## 6. Addendum — what Beta 0.6.1 changed (owner decisions of 2026-11-29)
+
+- P1 (b) and P2 (b) applied, each once per dynasty. Same 576 campaigns re-run (`docs/balance/cohorts-0.6.json`): ended dynasties 43 → 15 (naive 11 → 0, builder 32 → 15); ended in year 0: 2 → 0; median generations unchanged (6); no errors.
+- P3 (b) applied to simulated states only. Three campaigns to 2160 (81 states): median treasury 11 years of revenue, highest 16.3, none above 20 (before: median 18, highest 40, 11 of 27 above 20).
+- P4 unchanged (owner: keep as alternate history for now).
+- P5: `tests/events-all-paths.test.cjs` exercises 154 of 161 events; the 7 not exercised need a realm, colonies or allies.
+- No wage, price, rent, upkeep or event-rate value was changed.

@@ -1,5 +1,5 @@
 'use strict';
-// Checks the settlement map of EVERY locality (128) in headless Chrome: no label may overlap another label or a marker.
+// Checks the settlement map of EVERY locality as birthplace (764 since 0.6.1; takes about 15 minutes) in headless Chrome: no label may overlap another label or a marker.
 // Usage: node tools/qa/map-labels.cjs   Exit 1 if any overlap. Needs Playwright + Chrome (env CHROME_PATH).
 let chromium;try{({chromium}=require('playwright'));}catch(e){console.error('Playwright is not installed: map QA was NOT run.');process.exit(2);}
 const path=require('path');
@@ -9,7 +9,8 @@ const H=load(),CHROME=process.env.CHROME_PATH||'/usr/bin/google-chrome';
  const ctx=await b.newContext({viewport:{width:390,height:844}});const page=await ctx.newPage();
  await page.goto('file://'+path.join(REPO,'index.html'));
  let maps=0;const bad=[];
- for(const c of H.geo.options())for(const pl of H.geo.list(c.id)){
+ const ONLY=(process.argv.find(a=>a.startsWith('--only='))||'').slice(7); // --only=DE checks one country
+ for(const c of H.geo.options().filter(o=>!ONLY||o.id===ONLY))for(const pl of H.geo.list(c.id)){
   H.setRng(H.seeded(7));
   const s=H.newGame({name:'T',house:'B',origin:'serf',scenario:'global',geography:H.geo.create(c.id,pl.id)});
   await page.evaluate(x=>localStorage.setItem('heirs-of-the-world-v1',x),JSON.stringify(s));

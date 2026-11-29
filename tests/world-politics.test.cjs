@@ -16,6 +16,8 @@ function yearCheck(s,ctx){
   const hy=p.history.map(h=>h.year);ok(hy.every((y,i)=>i===0||y>=hy[i-1]),ctx+': political history out of order');
   const g=s.globalPower;
   for(const [name,b] of Object.entries(g.budgets)){ok(b.treasury>=-1e-6||b.debt>0,ctx+' '+name+': negative treasury without debt')}
+  // 0.6 (P3): no simulated state hoards more than 20 years of revenue (the rule aims at 15–16; revenue moves from year to year)
+  for(const [name,b] of Object.entries(g.budgets)){if(name!==g.home&&b.last)ok(b.treasury<=b.last.revenue*20+5,ctx+' '+name+': treasury '+Math.round(b.treasury)+' is '+(b.treasury/b.last.revenue).toFixed(1)+' years of revenue')}
   const q=s.conquest.domains;for(const [name,d] of Object.entries(q)){ok(d.controller!==name,ctx+' '+name+' controls itself');}
   const lv=s.living;if(lv&&lv.countries)for(const [name,c] of Object.entries(lv.countries)){ok(c.population>0,ctx+' '+name+': population '+c.population);ok(c.births>=0&&c.deaths>=0,ctx+' '+name+' births/deaths');}
 }

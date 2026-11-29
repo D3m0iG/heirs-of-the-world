@@ -1,5 +1,20 @@
 # Changelog
 
+## Beta 0.6.1 — 2026-11-29 (branch `beta-0.6.1`, not merged) — Living World expansion
+
+Owner decisions taken on 2026-11-29: D6 (b), D7 (b), D8 (b), D9 table by kind, D10 zoom and clusters, D11 keep, D12 later, D13 no save bump; P1, P2, P3 and P5 as recommended; P4 unchanged; dark theme only; design tokens phase B later.
+
+- **764 localities** (was 128): about 50 per country in all 14 countries, in the new `world-catalog-2.js`. Hand-written, approximate modern reference positions; every new id is frozen in `tests/fixtures/locality-golden.json`.
+- **Settle in any locality** (new action "Settle in another locality", also "Settle here" from the map). The dynasty keeps four known places (one village, one town, one port, one great city); a new place takes the slot of its kind, so trades, prices and cargo follow the kind of place. Cost by real distance; same consequences as "Move away". Ancestors keep the name of the place they lived in. New module `world-localities.js`; `H.geo.settle`, `H.geo.kindLabel`, `H.moveCostKm`.
+- **Living World stores only the places the dynasty touched** (living data version 2). Other localities are derived on demand from the country figures and the save's seed (same save, same answer; nothing stored). A new game stores 4 places (about 6.6 KB of living data); after 20+ moves it stays under 40 KB. Older saves (every catalogue place stored) are kept exactly as they are.
+- **Country map** in Realm → Settlements: every locality, zoom ×1–×64, pan, clusters with a count (tap to zoom; at the last zoom a list), keyboard and screen-reader names, 44 px controls. The four-place map stays above it.
+- **P1**: a founder who dies childless before 25 is followed by a cousin (once per dynasty). **P2**: a married head who dies childless leaves a ward adopted by the spouse for 30% of the gold and 15 prestige (once per dynasty). Measured on the same 576 seeded campaigns: dynasties ended 43 → 15; ended in year 0: 2 → 0 (`docs/balance/cohorts-0.6.json`).
+- **P3**: a simulated state with more than 15 years of revenue in the treasury spends half of the excess on public works each year (+1 support, +1 health); never the player's own state while the player governs. Measured (3 campaigns to 2160, 81 states): median 11 years of revenue, highest 16.3 (was 18 and 40).
+- **P5**: new test `events-all-paths`: 154 of 161 events run through every enabled option in real and controlled states (78,937 choices) with no crash, stuck screen or invalid save. Not exercised: `realm.invasion`, `realm.plot`, `realm.revolt`, `realm.blight`, `dip.call`, `col.pirates`, `col.revolt` (need a realm, colonies or allies).
+- Tests: 24 files (new: `localities`, `succession-lifeline`, `events-all-paths`; `living-accounting`, `locality-registry` and `world-politics` extended). New browser tool `tools/qa/country-map.cjs`: all 764 localities reachable by clicking in all 14 countries, no overlapping markers, settle + reload, and a pre-0.6 save.
+- No save-format change (`H.VERSION` 6). New optional save fields: `lifeline`, ancestor `placeName`, living `version: 2`.
+- Version 0.6.1 in `index.html` and `sw.js` (`hotw-beta-0.6.1-painted`).
+
 ## Beta 0.6.0 — 2026-11-28 (branch `beta-0.6`) — Living World groundwork
 
 - **Groundwork only.** No new places, rules, events or balance values, and no save-format change (`H.VERSION` stays 6). Gameplay expansion needs the owner's decisions D6–D13 in `docs/DESIGN-0.6-LIVING-WORLD.md`.

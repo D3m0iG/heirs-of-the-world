@@ -1,6 +1,6 @@
 # Beta 0.6 — Living World: design and groundwork
 
-Status: **groundwork delivered, gameplay expansion waiting for owner approval** (written 2026-11-28, unattended run).
+Status: groundwork delivered in 0.6.0; **expansion implemented in 0.6.1** after the owner accepted every recommendation on 2026-11-29 (see section 7).
 
 0.6 is about turning the four visitable places into a living world of many localities. This document says what exists, what was added in this run, what was measured, and which decisions the owner must take before the gameplay part is built. Nothing here changes a save format or a balance value.
 
@@ -60,3 +60,18 @@ Until these are answered, 0.6 adds no new places, no new rules and no save-forma
 - Phone-class timing of the living pass (only Node was measured).
 - The map with more than 10 places (no such data exists yet).
 - Any real GeoNames data (the import list is empty).
+
+## 7. What 0.6.1 implemented (owner accepted all recommendations, 2026-11-29)
+
+| Decision | Chosen | How it was built |
+|---|---|---|
+| D6 | about 50–100 curated places per country | 764 places (51–59 per country) in `world-catalog-2.js`; hand-written approximate coordinates; checked against country bounding boxes, duplicate rules and a same-region distance outlier scan, **not** against an external gazetteer |
+| D7 | store only touched places | living data version 2: the four known places plus any place the dynasty settled in are stored; `H.living.view` derives the others (deterministic from the seed and the country figures, scaled to the stored places) |
+| D8 | live anywhere | action `resettle` / "Settle here": the new place replaces the known place of its kind |
+| D9 | rules by kind | the existing four rule sets (village, market town, harbour city, capital) apply by kind; no per-place data |
+| D10 | zoom and clusters | country map with zoom ×1–×64, pan buttons, clusters, list at the last zoom |
+| D11 | keep "modern geography, fictional history" | unchanged |
+| D12 | GeoNames later | not imported; the credits requirement stands |
+| D13 | no save bump | `H.VERSION` stays 6; geography stays version 2 (the birthplace may now be outside the four known places) |
+
+Known limits: with 50+ places the share of each place in the urban population is smaller than before, so new games show smaller towns than 0.6.0 did (fictional numbers either way; see P4). "Great city" is a kind, not a claim about the real city. Phone-class timing and real devices are still not measured.

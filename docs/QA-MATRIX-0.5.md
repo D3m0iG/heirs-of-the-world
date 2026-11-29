@@ -24,6 +24,8 @@ What is checked, by what, and what is **not** checked. "Automated" means it runs
 | Offline and update | `tools/qa/offline.cjs` (precache of all files, offline play, update offered not forced, save unchanged, real upgrade from 0.4.3) | Covered in headless Chrome |
 | Pictures identical after the 0.4.4 migration | `tools/migrate/art-snapshot.cjs` + 452 pixel-identical screenshots (`tools/qa/era-shots.cjs`) | Covered (one-off, before/after) |
 | Performance | `tools/perf/measure.cjs` (simulated throttling) | Measured, not a gate |
+| Localities and country map (0.6.1) | `localities` (every catalogue place can be settled from two eras, refusals, derived places, old living data), `locality-registry` (764 ids frozen), `tools/qa/country-map.cjs` (all 764 reachable by clicking, no overlapping markers, settle + reload, pre-0.6 save) | Covered; coordinates not checked against an external source |
+| Succession last resorts, treasuries, all events (0.6.1) | `succession-lifeline`, `world-politics` (treasury ≤ 20 years of revenue), `events-all-paths` (154 of 161 events, every option) | Covered; 7 realm/colony/alliance events not exercised |
 | UI journeys | `tools/qa/journey.cjs` (3 dates, 25 years by clicking only, every tab and sub-section, no console errors, no dialogs) | Covered |
 | Layout at 7 widths, contrast, map labels, Realm, dialogs, tablets | `tools/qa/*` from 0.4.3 | Covered in headless Chrome only |
 

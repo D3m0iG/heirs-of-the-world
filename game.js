@@ -785,9 +785,9 @@ function modernPortraitEra(p){
     ps.forEach(function(p){if(me&&p.slot!==me.slot)out+='<path d="M'+me.x+' '+me.y+'L'+p.x+' '+p.y+'" stroke="#c6a76c" stroke-dasharray="3 4" fill="none" opacity=".85"/>';});
     /* 0.4.3: label placement tries several positions around each marker and avoids other labels and markers. */
     var anyNudged=ps.some(function(p){return p.nudged;});
-    var placed=anyNudged?[{l:4,r:176,t:205,b:218}]:[],marks=ps.map(function(p){return {l:p.x-5,r:p.x+5,t:p.y-5,b:p.y+5};});
+    var placed=anyNudged?[{l:4,r:176,t:205,b:218}]:[],marks=ps.map(function(p){return {l:p.x-6.5,r:p.x+6.5,t:p.y-6.5,b:p.y+6.5};});
     function lhit(a,b){return a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;}
-    function lplace(p){var w=p.name.length*5+6,c=[[0,15],[0,-9],[w/2+9,3],[-w/2-9,3],[0,28],[0,-22],[w/2+9,17],[-w/2-9,17],[w/2+9,-11],[-w/2-9,-11],[0,41],[0,-35]],best=null;
+    function lplace(p){var w=p.name.length*5+6,c=[[0,15],[0,-9],[w/2+9,3],[-w/2-9,3],[0,28],[0,-22],[w/2+9,17],[-w/2-9,17],[w/2+9,-11],[-w/2-9,-11],[0,41],[0,-35],[w/2+9,31],[-w/2-9,31],[w/2+9,-25],[-w/2-9,-25],[w/2+22,3],[-w/2-22,3]],best=null;
       for(var i=0;i<c.length;i++){var lx=Math.max(w/2+2,Math.min(318-w/2,p.x+c[i][0])),ly=Math.max(12,Math.min(214,p.y+c[i][1])),box={l:lx-w/2,r:lx+w/2,t:ly-9,b:ly+3},n=0;
         placed.forEach(function(q){if(lhit(box,q))n+=2;});marks.forEach(function(m){if(lhit(box,m))n+=1;});
         if(!best||n<best.n)best={x:lx,y:ly,n:n,box:box};if(!n)break;}
