@@ -25,10 +25,10 @@ let runs=0;
 for(const [sc,seed] of [['reason',31],['modern',32],['postwar',33],['global',34],['global',35],['digital',36]]){
   const ctx=sc+'/'+seed;H.setRng(H.seeded(seed));
   const s=H.newGame({name:'Pol',house:'Test',origin:'craftsman',scenario:sc,geography:H.geo.create('PT','pt-sacavem')});
-  const stop=H.SCENARIOS[sc].year+(sc==='global'?150:100);let steps=0,last=-1,transitions=0,prev={};
+  const stop=s.start+(sc==='global'?150:100);let steps=0,last=-1,transitions=0,prev={};
   while(s.phase!=='end'&&s.year<stop&&steps++<40000){step(s);if(s.phase==='year'&&s.year!==last){last=s.year;yearCheck(s,ctx+'@'+s.year);for(const c of Object.values(s.politics.countries)){if(prev[c.name]&&prev[c.name]!==c.regime)transitions++;prev[c.name]=c.regime;}}}
   ok(s.phase==='end'||s.year>=stop,ctx+': campaign did not reach the target year');
-  ok(transitions>0,ctx+': in '+(s.year-H.SCENARIOS[sc].year)+' years no country ever changed regime (political simulation inactive?)');
+  ok(transitions>0,ctx+': in '+(s.year-s.start)+' years no country ever changed regime (political simulation inactive?)');
   runs++;
 }
 if(problems.length)console.error(problems.join('\n'));

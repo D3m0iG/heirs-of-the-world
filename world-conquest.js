@@ -30,13 +30,13 @@ function settle(s,w){var a=winner(w);if(!a)return false;var n=a===w.a?w.b:w.a;if
  // Player victories require a negotiated settlement action; other decisive outcomes resolve automatically.
  if(a===s.globalPower.home)return false;
  return acquire(s,a,n);}
-function annual(s){var q=ensure(s);if(!q||q.lastYear>=s.year)return;q.lastYear=s.year;if(s.year<1900)return;
+function annual(s){var q=ensure(s);if(!q||q.lastYear>=s.year)return;q.lastYear=s.year;if(H.dy(s)<1900)return;
  var g=s.globalPower;Object.keys(q.domains).forEach(function(n){var d=q.domains[n],c=s.politics.countries[n],b=g.budgets[d.controller],local=g.budgets[n];
  var expense=cost(s,45+Math.round(d.resistance/4)),paid=Math.min(b.treasury,expense);b.treasury-=paid;b.debt+=expense-paid;
  var transfer=Math.min(local.treasury,cost(s,Math.round(c.economy*(100-d.autonomy)/200)));local.treasury-=transfer;b.treasury+=transfer;
  d.resistance=clamp(d.resistance+(50-d.autonomy)*.10+(50-c.support)*.06-(d.investment>0?4:0),0,100);d.investment=Math.max(0,d.investment-1);
  if(d.resistance>=95)release(s,n,'independence movement');});}
-function choices(s,A){var q=ensure(s);if(!q||s.year<1900)return;var g=s.globalPower;
+function choices(s,A){var q=ensure(s);if(!q||H.dy(s)<1900)return;var g=s.globalPower;
  if(!independent(s,g.home)){var d=q.domains[g.home];A('conquest_self','Politics','Campaign for self-government','Peaceful independence campaign · '+cost(s,20)+' private gold · +10 independence pressure',s.p.age>=18&&s.gold>=cost(s,20),'Requires age 18 and private gold');return;}
  if(!G.authority(s))return;var w=H.beta.homeConflict(s),c=cost(s,160);
  if(w&&winner(w)===g.home){var n=w.a===g.home?w.b:w.a;A('conquest_settle','Politics','Negotiate territorial settlement','Requires decisive advantage, public funds; high initial resistance',w.years>=2&&eligible(s,g.home,n)&&G.funds(s)>=c,'Requires two years of conflict, decisive advantage and public funds');}

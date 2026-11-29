@@ -21,9 +21,11 @@ function makeBot(H){
     }
     throw new Error('unknown phase '+s.phase);
   }
+  // maxYear: a calendar year, or {years:N} to play N years from the start (a world of its own starts in its own calendar year)
   function run(opts,maxYear,seed){
     H.setRng(H.seeded(seed));
     const s=H.newGame(opts);const start=s.year;let steps=0,err=null;
+    if(maxYear&&typeof maxYear==='object')maxYear=start+maxYear.years;
     try{
       while(s.phase!=='end'&&s.year<maxYear&&steps++<20000){
         step(s);

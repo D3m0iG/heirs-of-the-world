@@ -15,6 +15,8 @@ var parties={civic:'Civic Alliance',reform:'Reform Movement',traditional:'Tradit
 var offices={councillor:{name:'Local councillor',age:18,support:18,prestige:0,pay:10},mayor:{name:'Mayor',age:21,support:30,prestige:40,pay:22},deputy:{name:'Member of Parliament',age:23,support:42,prestige:100,pay:36},minister:{name:'Minister',age:25,support:48,prestige:160,pay:50},leader:{name:'National leader',age:30,support:58,prestige:250,pay:75}};
 var order=['councillor','mayor','deputy','minister','leader'];
 function clamp(v){return Math.max(0,Math.min(100,Math.round(v)));}
+/* 0.7: the development year of a country (its own, not the dynasty's) decides which kinds of government it can move to. */
+var EPOCH=null;function devOf(n,y){return H.epoch&&EPOCH?H.epoch.at(EPOCH,n,y):y;}
 function roll(seed,key,year,channel){return H.seeded(H.hash(String(seed)+'|'+key+'|'+year+'|'+channel))();}
 function names(s){return Object.keys(H.world.countries().reduce(function(o,p){o[p.name]=1;return o;},{})).concat(['England','Scotland','Ireland','United States','Canada','Mexico','Brazil','Argentina','Egypt','South Africa','India','China','Japan','Indonesia','Australia','New Zealand']).filter(function(n,i,a){return a.indexOf(n)===i;});}
 function log(s,msg,kind){H.log(s,msg,kind||'milestone');}
@@ -51,11 +53,11 @@ function change(p,c,next,year,s){
  return true;
 }
 function transition(p,c,y,s){
- var age=y-c.since,r=roll(p.seed,c.name,y,'transition'),risk=instability(c),q=roll(p.seed,c.name,y,'direction'),next=null;
+ var age=y-c.since,r=roll(p.seed,c.name,y,'transition'),risk=instability(c),q=roll(p.seed,c.name,y,'direction'),next=null,d=devOf(c.name,y);
  if(age<12)return;
  if(c.regime==='fragmented'&&r<.012+(c.military/100)*.018)next='absolute';
- else if(c.regime==='absolute'&&y>=1600&&r<.001+Math.max(0,risk-35)*.0011){next=y>=1750&&q<.25?'republic':q<.85?'constitutional':'dictatorship';}
- else if(c.regime==='constitutional'&&y>=1750&&r<.001+Math.max(0,risk-42)*.001){next=q<.60?'republic':q<.85?'absolute':'dictatorship';}
+ else if(c.regime==='absolute'&&d>=1600&&r<.001+Math.max(0,risk-35)*.0011){next=d>=1750&&q<.25?'republic':q<.85?'constitutional':'dictatorship';}
+ else if(c.regime==='constitutional'&&d>=1750&&r<.001+Math.max(0,risk-42)*.001){next=q<.60?'republic':q<.85?'absolute':'dictatorship';}
  else if(c.regime==='republic'&&r<.0008+Math.max(0,risk-45)*.0013){next=q<.18?'constitutional':q<.60?'dictatorship':'authoritarian';}
  else if(c.regime==='dictatorship'&&r<.008+Math.max(0,risk-35)*.0015){next=q<.58?'republic':q<.78?'authoritarian':'constitutional';}
  else if(c.regime==='authoritarian'&&r<.006+Math.max(0,risk-40)*.0012){next=q<.70?'republic':q<.87?'dictatorship':'absolute';}
@@ -94,6 +96,7 @@ function simulate(p,y,s){
 }
 function ensure(s,newGame){
  if(!s||!H.geo.normalize(s.geography)||s.daily)return null;
+ EPOCH=s.epoch||null;
  if(s.politics&&s.politics.version===1&&s.politics.countries&&s.politics.countries[s.politics.home]){var existing=s.politics,missing=names(s).filter(function(n){return !existing.countries[n];});if(missing.length){var extra={seed:existing.seed,countries:{},history:[],lastYear:1000};missing.forEach(function(n){extra.countries[n]=initialCountry(existing.seed,n);});for(var y=1001;y<=existing.lastYear;y++)simulate(extra,y,null);Object.assign(existing.countries,extra.countries);}return existing;}
  var name=H.geo.countryName(s.geography),seed=s.seed||Math.floor(H.r()*2147483647)+1;
  var p={version:1,seed:seed,home:name,countries:{},history:[],lastYear:1000,party:null,popularity:15,campaign:0,office:null,candidate:null,termEnd:null,lastElection:null};
@@ -124,9 +127,9 @@ function choices(s,A){
    var policies=[{arg:'economy',name:'Invest in the economy',det:'+12 economy, +3 public support'},{arg:'integrity',name:'Anti-corruption reform',det:'−12 corruption, +4 public support'},{arg:'services',name:'Public services',det:'+12 public support'},{arg:'defence',name:'Defence reform',det:'+12 military loyalty'}];
    var pc=H.globalPower?H.globalPower.policyCost(s):H.esc(s,40),funds=H.globalPower?H.globalPower.funds(s):s.gold;policies.forEach(function(a){a.det+=' · '+pc+' public funds';a.on=funds>=pc;a.why='Insufficient public funds';});
    A('polpolicy','Politics','Set government policy','Manage national indicators',funds>=pc,'Insufficient public funds',{choice:policies,title:'Government policy'});
-   if(s.year>=1600&&c.regime==='absolute')A('polconstitution','Politics','Introduce a constitution','Reform the monarchy voluntarily',true);
+   if(H.dy(s)>=1600&&c.regime==='absolute')A('polconstitution','Politics','Introduce a constitution','Reform the monarchy voluntarily',true);
  }
- if(p.office==='leader'&&s.year>=1750&&c.regime==='republic')A('polrestore','Politics','Propose a constitutional monarchy','Restoration referendum · requires 65 popularity',p.popularity>=65,'Requires 65 popularity');
+ if(p.office==='leader'&&H.dy(s)>=1750&&c.regime==='republic')A('polrestore','Politics','Propose a constitutional monarchy','Restoration referendum · requires 65 popularity',p.popularity>=65,'Requires 65 popularity');
 }
 H.DO.polparty=function(s,id){var p=s.politics;s.gold-=H.esc(s,12);p.party=id;p.popularity=clamp(p.popularity+5);log(s,'Joined '+parties[id]+'.','n');};
 H.DO.polcampaign=function(s){var p=s.politics;s.gold-=H.esc(s,12);p.popularity=clamp(p.popularity+8);p.campaign=clamp(p.campaign+4);log(s,'Public campaign: political popularity increased.','good');};

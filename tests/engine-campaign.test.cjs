@@ -10,7 +10,7 @@ let runs=0;const failures=[];
 H.SCENARIO_ORDER.forEach((sc,si)=>{
   for(let i=0;i<perScenario;i++){
     const c=countries[(i*5+si)%countries.length],places=H.geo.list(c),place=places[i%places.length];
-    const r=bot.run({name:'T',house:'B',origin:['serf','craftsman','gentleman'][i%3],scenario:sc,geography:H.geo.create(c,place.id)},H.SCENARIOS[sc].year+span,1000+i*17+si);
+    const r=bot.run({name:'T',house:'B',origin:['serf','craftsman','gentleman'][i%3],scenario:sc,geography:H.geo.create(c,place.id)},{years:span},1000+i*17+si);
     runs++;
     if(r.err)failures.push(sc+' '+c+'/'+place.id+': '+r.err);
   }

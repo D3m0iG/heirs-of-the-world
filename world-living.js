@@ -11,23 +11,25 @@ function record(s,msg){var q=s.living;q.history.push({year:s.year,text:msg});if(
 function total(q){return Object.values(q.countries).reduce(function(n,c){return n+c.population;},0);}
 function kind(c){return c.population<2500?'Village':c.population<15000?'Town':c.population<100000?'City':c.population<1000000?'Large city':'Metropolis';}
 function metrics(c){var workers=Math.round(c.population*.48);c.unemployment=workers?Math.round(clamp(1-c.jobs/workers,0,.8)*1000)/10:0;c.housingPressure=Math.round(c.population/Math.max(1,c.housing)*100);}
+/* 0.7: each country's births, deaths, health and migration follow its own development year, not the calendar. */
+var EPOCH=null;function dv(n,y){return H.epoch&&EPOCH?H.epoch.at(EPOCH,n,y):y;}
 function national(q,y,s){
- var ns=Object.keys(q.countries).sort();
- ns.forEach(function(n){var c=q.countries[n],eco=s?s.politics.countries[n].economy:55,health=c.health,war=s&&s.betaWorld&&s.betaWorld.conflicts.some(function(w){return w.a===n||w.b===n;});
+ var ns=Object.keys(q.countries).sort(),cy=y;
+ ns.forEach(function(n){var y=dv(n,cy),c=q.countries[n],eco=s?s.politics.countries[n].economy:55,health=c.health,war=s&&s.betaWorld&&s.betaWorld.conflicts.some(function(w){return w.a===n||w.b===n;});
  var birth=y<1750?.031:y<1900?.029:y<1950?.027:y<2000?.024:y<2100?.015:.011;
  var death=y<1500?.030:y<1750?.029:y<1900?.025:y<1950?.020:y<2000?.013:y<2100?.009:.010;
- birth+= (r(q,n+' birth',y)-.5)*.003;death+=(r(q,n+' death',y)-.5)*.003+(50-health)*.000025+(war?.005:0);
+ birth+= (r(q,n+' birth',cy)-.5)*.003;death+=(r(q,n+' death',cy)-.5)*.003+(50-health)*.000025+(war?.005:0);
  var b=Math.round(c.population*Math.max(.005,birth)),d=Math.min(c.population-1,Math.round(c.population*Math.max(.003,death)));
  c.births=b;c.deaths=d;c.netMigration=0;c.population+=b-d;
- c.health=clamp(Math.round(c.health+(y>=1800?.3:.03)+(eco-50)*.025+(r(q,n+' health',y)-.5)*4),15,98);
+ c.health=clamp(Math.round(c.health+(y>=1800?.3:.03)+(eco-50)*.025+(r(q,n+' health',cy)-.5)*4),15,98);
  var desired=c.population*.48*(.89+(eco-50)*.0015);
  c.jobs=Math.max(1,Math.round(c.jobs+(desired-c.jobs)*.18));
  c.housing=Math.max(1,Math.round(c.housing+(c.population*(.98+(eco-50)*.002)-c.housing)*.12));
  metrics(c);
  });
- if(y>=1500){
+ if(dv(q.home,y)>=1500){
  var flows=[];
- ns.forEach(function(n){var c=q.countries[n],pool=ns.filter(function(k){return k!==n&&(y>=1900||G.continent(k)===G.continent(n));});if(!pool.length)return;
+ ns.forEach(function(n){var c=q.countries[n],far=dv(n,y)>=1900,pool=ns.filter(function(k){return k!==n&&(far||G.continent(k)===G.continent(n));});if(!pool.length)return;
  var dst=pool[Math.floor(r(q,n+' destination',y)*pool.length)],d=q.countries[dst],adv=(c.unemployment-d.unemployment)+(d.health-c.health)*.3;
  if(adv>4){var moved=Math.min(Math.floor(c.population*.002),Math.floor(c.population*adv*.00004));if(moved>0)flows.push([n,dst,moved]);}});
  flows.forEach(function(f){var a=q.countries[f[0]],b=q.countries[f[1]],n=Math.min(f[2],a.population-1);a.population-=n;b.population+=n;a.netMigration-=n;b.netMigration+=n;});
@@ -35,7 +37,7 @@ function national(q,y,s){
  }
 }
 function local(q,y,s){
- var home=q.countries[q.home],cs=Object.values(q.places),urban=y<1500?.06:y<1800?.11:y<1900?.25:y<1950?.42:y<2000?.58:.70;
+ var home=q.countries[q.home],cs=Object.values(q.places),urban=urbanShare(dv(q.home,y));
  var attractions=cs.map(function(c){return c.share*clamp(1+(10-c.unemployment)*.025+(100-c.housingPressure)*.012,.45,1.8);}),weight=(attractions.reduce(function(a,b){return a+b;},0)+rest(q))||1;
  cs.forEach(function(c,i){var eco=s?s.politics.countries[q.home].economy:55,desired=home.population*urban*attractions[i]/weight;
  var old=c.population,growth=clamp((desired-old)*.018,-old*.025,old*.045+10);
@@ -57,8 +59,8 @@ function shareOf(s,p){var sum=catalogue(s).reduce(function(n,x){return n+(weight
 function rest(q){if(q.version!==2)return 0;var t=0;Object.keys(q.places).forEach(function(k){t+=q.places[k].share||0;});return Math.max(0,1-t);}
 function derive(s,p,y){var q=s.living,home=q.countries[q.home],share=shareOf(s,p),vary=.8+.4*H.seeded(H.hash(q.seed+'|locality|'+p.id))();
  /* stored places lag behind their long-run size (growth is capped per year); derived places use the same average lag so both are comparable */
- var have=0,want=0;Object.keys(q.places).forEach(function(k){var t=q.places[k];have+=t.population;want+=home.population*urbanShare(q.lastYear)*(t.share||0);});var lag=want>0?clamp(have/want,.05,1.5):1;
- var pop=Math.max(25,Math.round(home.population*urbanShare(y==null?s.year:y)*share*vary*lag));
+ var have=0,want=0;Object.keys(q.places).forEach(function(k){var t=q.places[k];have+=t.population;want+=home.population*urbanShare(dv(q.home,q.lastYear))*(t.share||0);});var lag=want>0?clamp(have/want,.05,1.5):1;
+ var pop=Math.max(25,Math.round(home.population*urbanShare(dv(q.home,y==null?s.year:y))*share*vary*lag));
  var c={id:p.id,name:p.name,region:p.region,share:share,population:pop,jobs:Math.max(1,Math.round(pop*.48*(1-home.unemployment/100))),housing:Math.max(1,Math.round(pop*100/Math.max(50,home.housingPressure))),births:Math.round(pop*home.births/Math.max(1,home.population)),deaths:Math.round(pop*home.deaths/Math.max(1,home.population)),netMigration:0};metrics(c);return c;}
 function find(s,id){return catalogue(s).find(function(p){return p.id===id;})||null;}
 /* Read a locality without storing it: the stored record if the dynasty touched it, otherwise the derived one (flagged). */
@@ -66,6 +68,7 @@ function view(s,id){var q=ensure(s);if(!q)return null;if(q.places[id])return q.p
 /* Start storing a locality (the dynasty settled or invested there). From now on it has its own persistent history. */
 function track(s,id){var q=ensure(s);if(!q)return null;if(q.places[id])return q.places[id];var p=find(s,id);if(!p)return null;q.places[id]=derive(s,p);return q.places[id];}
 function ensure(s){
+ if(s)EPOCH=s.epoch||null;
  if(!s||!s.globalPower||!H.geo.normalize(s.geography))return null;
  if(s.living&&s.living.version===2)return s.living;
  /* version 1 stored every catalogue place: they all stay stored, nothing is recomputed, the save just becomes version 2 */

@@ -19,22 +19,22 @@ function start(s,a,n){var b=ensure(s),g=s.globalPower;if(!b||a===n||(H.conquest&
 function end(s,b,w,reason){b.conflicts=b.conflicts.filter(function(x){return x!==w;});b.ceasefires[key(w.a,w.b)]=s.year+8;var g=s.globalPower;if(w.a===g.home||w.b===g.home){var r=g.relations[other(w,g.home)];r.trust=clamp(r.trust+15);}
  record(s,b,w.a+' and '+w.b+' ended their conflict: '+reason+'.');}
 function annual(s){var b=ensure(s);if(!b||b.lastYear>=s.year)return;var g=s.globalPower,p=s.politics;b.lastYear=s.year;
- if(s.year<1800)return;
+ if(H.dy(s)<1800)return;
  b.cycle=Math.max(-20,Math.min(20,Math.round(b.cycle*.7+(roll(b,'cycle',s.year)-.5)*18)));
  // Independent AI fiscal responses to deficits and domestic pressure.
  Object.keys(g.budgets).forEach(function(n){if(n===g.home&&G.authority(s))return;var a=g.budgets[n],c=p.countries[n];if(a.debt>Math.max(500,a.treasury*2)&&roll(b,n+' fiscal',s.year)<.35){a.tax=Math.min(40,a.tax+5);a.spending='austerity';}else if(a.treasury>cost(s,600)&&c.support<45){a.tax=Math.max(10,a.tax-5);a.spending='expanded';}else if(a.debt===0&&c.support>60)a.spending='balanced';});
  Object.keys(g.relations).forEach(function(n){var r=g.relations[n],c=p.countries[n];if(!r.treaty&&!homeConflict(s)&&!s.realm.war&&r.trust>=65&&roll(b,n+' offer',s.year)<.04){r.treaty=true;record(s,b,n+' proposed and concluded a peace agreement.');}if(!r.trade&&r.trust>=55&&roll(b,n+' trade',s.year)<.06){r.trade=true;record(s,b,n+' opened a trade agreement.');}if(r.treaty&&r.trade&&!r.alliance&&r.trust>=85&&c.support>=45&&roll(b,n+' ally',s.year)<.025){r.alliance=true;record(s,b,n+' joined a defensive alliance.');}});
- if(s.year<1900)return;
+ if(H.dy(s)<1900)return;
  b.conflicts.slice().forEach(function(w){w.years++;[w.a,w.b].forEach(function(n){var a=g.budgets[n],c=p.countries[n],expense=cost(s,n===g.home&&b.defence==='mobilized'?160:90);var paid=Math.min(a.treasury,expense);a.treasury-=paid;a.debt+=expense-paid;c.economy=clamp(c.economy-2);c.support=clamp(c.support-2);});w.pressure=clamp(w.pressure+12+Math.floor(roll(b,key(w.a,w.b),s.year)*8));if(H.conquest)H.conquest.progress(s,w);if(w.years>=8||w.pressure>=90&&w.years>=5||(w.years>=3&&roll(b,key(w.a,w.b)+' peace',s.year)<.12)){var settled=H.conquest&&H.conquest.settle(s,w);end(s,b,w,settled?'territorial settlement':'negotiated ceasefire');}});
  var ns=Object.keys(p.countries).sort();
  if(b.conflicts.length<3&&roll(b,'new crisis',s.year)<.08){var a=ns[Math.floor(roll(b,'a',s.year)*ns.length)],n=ns[Math.floor(roll(b,'b',s.year)*ns.length)];if(G.continent(a)===G.continent(n)&&P.instability(p.countries[a])>=35)start(s,a,n);}
  if(!homeConflict(s)){var threats=Object.keys(g.relations).filter(function(n){return g.relations[n].trust<=25&&G.continent(n)===G.continent(g.home)&&!protectedPair(s,b,g.home,n);});if(threats.length&&roll(b,'home crisis',s.year)<.08)start(s,threats[0],g.home);}
 }
-function multiplier(s){var b=s.betaWorld;if(!b||s.year<1800)return 1;var c=P.home(s);return Math.max(.75,Math.min(1.25,1+(b.cycle||0)/100+(c?(c.economy-50)/300:0)-(homeConflict(s)?.08:0)));}
-function choices(s,A){var b=ensure(s);if(!b||s.year<1900||!G.authority(s))return;var g=s.globalPower,w=homeConflict(s),c=cost(s,80),funds=G.funds(s);
+function multiplier(s){var b=s.betaWorld;if(!b||H.dy(s)<1800)return 1;var c=P.home(s);return Math.max(.75,Math.min(1.25,1+(b.cycle||0)/100+(c?(c.economy-50)/300:0)-(homeConflict(s)?.08:0)));}
+function choices(s,A){var b=ensure(s);if(!b||H.dy(s)<1900||!G.authority(s))return;var g=s.globalPower,w=homeConflict(s),c=cost(s,80),funds=G.funds(s);
  var rows=['standard','mobilized'].filter(function(x){return x!==b.defence;}).map(function(x){return {arg:x,name:x==='standard'?'Standard defence':'Emergency mobilization',det:x==='standard'?'Restore standard costs':'Higher annual conflict expense; +8 military loyalty',on:x==='standard'||funds>=c,why:'Insufficient public funds'};});
  A('modern_defence','Politics','Set defence posture','Current: '+b.defence,true,'',{choice:rows,title:'Defence posture'});
- var targets=Object.keys(g.relations).filter(function(n){return (s.year>=1950||G.continent(n)===G.continent(g.home))&&(!H.conquest||H.conquest.eligible(s,g.home,n))&&!protectedPair(s,b,g.home,n)&&!b.conflicts.some(function(w){return w.a===n||w.b===n;});}).map(function(n){return {arg:n,name:n,det:'Requires trust ≤ 25 · '+c+' public funds · economic and public-support costs',on:!w&&!s.realm.war&&g.relations[n].trust<=25&&funds>=c,why:'Requires low trust, funds and no active conflict or legacy war'};});
+ var targets=Object.keys(g.relations).filter(function(n){return (H.dy(s)>=1950||G.continent(n)===G.continent(g.home))&&(!H.conquest||H.conquest.eligible(s,g.home,n))&&!protectedPair(s,b,g.home,n)&&!b.conflicts.some(function(w){return w.a===n||w.b===n;});}).map(function(n){return {arg:n,name:n,det:'Requires trust ≤ 25 · '+c+' public funds · economic and public-support costs',on:!w&&!s.realm.war&&g.relations[n].trust<=25&&funds>=c,why:'Requires low trust, funds and no active conflict or legacy war'};});
  if(targets.length)A('modern_conflict','Politics','Declare international conflict','Abstract conflict with possible territorial settlement',targets.some(function(x){return x.on;}),'No eligible state',{choice:targets,title:'International conflict'});
  if(w)A('modern_peace','Politics','Negotiate a ceasefire','Ends conflict · '+c+' public funds · eight-year truce',funds>=c,'Insufficient public funds');
 }
@@ -56,10 +56,10 @@ var events=[
  ['automation',2050,9999,'Automation transition','Automation changes the skills demanded by employers.','Retrain for the new economy','Take a short contract',45,20,'career'],
  ['space_industry',2050,9999,'Space industry demand','Research organisations seek new services and skilled suppliers.','Sponsor a research partnership','Accept a support contract',60,40,'business']
 ];
-events.forEach(function(a){H.EVENTS['beta_'+a[0]]={cooldown:5,weight:function(s){return s.geography&&s.year>=a[1]&&s.year<=a[2]?7:0;}};});
+events.forEach(function(a){H.EVENTS['beta_'+a[0]]={cooldown:5,weight:function(s){var d=H.dy(s);return s.geography&&d>=a[1]&&d<=a[2]?7:0;}};});
 events.forEach(function(a){var e=H.EVENTS['beta_'+a[0]];e.make=function(s){var c=cost(s,a[7]),g=cost(s,a[8]);return {title:a[3],text:a[4],data:{cost:c,gain:g},options:[{k:'invest',r:a[5],d:'−'+c+' gold · '+(a[9]==='career'?'+6 skill XP':a[9]==='health'?'+12 health':'+12 prestige'),on:s.gold>=c,why:'Not enough private gold'},{k:'decline',r:a[6],d:g?'+'+g+' gold':'No cost'}]};};e.resolve=function(s,i,d){if(i===0){s.gold-=d.cost;if(a[9]==='career'){H.gainXp(s,s.p.trade,6);}else if(a[9]==='health')H.hurt(s,12);else H.addPres(s,12);H.log(s,a[3]+': investment completed.','good');}else{s.gold+=d.gain;H.log(s,a[3]+': alternative chosen (+'+d.gain+' gold).','n');}};});
 var common=['festival','legacy','robbery','fever','sickChild','fire','lostChild','weddingFeast','gossip','foundling','flood','drought','rivalOffer','rivalTrouble','rivalWedding','nDebtor','nNewcomer','nBadWinter','nNanny','nTwins','nLabourShortage','bank.collector','bank.run'];
-function eventAllowed(s,id){return !s.geography||s.year<1800||id.indexOf('beta_')===0||common.includes(id)||(s.p.trade==='farmer'&&['goodHarvest','badHarvest','fieldBlight'].includes(id));}
+function eventAllowed(s,id){return !s.geography||H.dy(s)<1800||id.indexOf('beta_')===0||common.includes(id)||(s.p.trade==='farmer'&&['goodHarvest','badHarvest','fieldBlight'].includes(id));}
 H.eventCount=Object.keys(H.EVENTS).length;
 var newGame=H.newGame;H.newGame=function(o){var s=newGame(o);ensure(s);return s;};
 H.beta={finishConflict:function(s,w,reason){end(s,ensure(s),w,reason);},ensure:ensure,annual:annual,multiplier:multiplier,conflictExpense:function(s){var b=s.betaWorld;return b&&homeConflict(s)?cost(s,b.defence==='mobilized'?160:90):0;},homeConflict:homeConflict,protectedPair:protectedPair,eventAllowed:eventAllowed,events:events.map(function(a){return 'beta_'+a[0];})};

@@ -34,6 +34,12 @@
   H.START_YEAR = 1000;
   H.LEGACY_START_YEAR = 1250;
   H.END_YEAR = 2100; // dynasty milestone, not a hard end
+  /* 0.7: development year. The year of recorded history that the dynasty's country is living through: it decides which trades, goods,
+     prices, vehicles, events and ages exist. It equals the calendar year unless the save has a world of its own (world-epoch.js).
+     Calendar years (s.year) are still used for ages, dates, durations and the chronicle. */
+  H.dy = function (s) { return s && s.epoch && H.epoch ? H.epoch.dev(s) : s.year; };
+  /* Text for a development-year requirement ("the year 1580"): unchanged in recorded history, this world's own year otherwise. */
+  H.whenText = function (s, devYear) { return s && s.epoch && H.epoch ? H.epoch.label(s, devYear) : String(devYear); };
   H.ACTS_PER_YEAR = 2;
   H.ADULT_AGE = 16;
   H.HERIOT = 0.20;        // share of the estate taken by the lord at death, lowered by a better house
@@ -247,7 +253,7 @@
     ['robotics_lab','Robotics laboratory','robotics laboratories',2050,4800,445,2,75,3]
   ];
   investments.forEach(function(a){H.PROPS.push({id:a[0],name:a[1],plural:a[2],from:a[3],price:a[4],rent:a[5],max:a[6],pres:a[7],rank:a[8]});});
-  H.propertyAvailable=function(s,p){return !p.from||s.year>=p.from;};
+  H.propertyAvailable=function(s,p){return !p.from||H.dy(s)>=p.from;};
   H.VEHICLES=[
     {id:'horse',name:'Riding horse',from:1000,price:45,maintenance:3,discount:.12},
     {id:'carriage',name:'Carriage',from:1500,price:100,maintenance:5,discount:.20},
@@ -257,7 +263,7 @@
     {id:'electric_car',name:'Electric car',from:2000,price:220,maintenance:4,discount:.45},
     {id:'autonomous_car',name:'Autonomous vehicle',from:2050,price:310,maintenance:5,discount:.52}
   ];
-  H.vehicleOf=function(s){return H.VEHICLES.find(function(v){return v.id===s.vehicle&&v.from<=s.year;})||null;};
+  H.vehicleOf=function(s){var d=H.dy(s);return H.VEHICLES.find(function(v){return v.id===s.vehicle&&v.from<=d;})||null;};
   H.vehicleCost=function(s,v){return H.esc(s,v.price);};
   H.vehicleResale=function(s){var v=H.vehicleOf(s);return v?Math.floor(H.vehicleCost(s,v)*.5):0;};
 
@@ -269,7 +275,7 @@
     { id: 'gentry',  name: 'Gentry',   upkeep: 8,  pres: 1, text: 'A knight or squire. May hold manor estates and a great hall.' },
     { id: 'noble',   name: 'Noble',    upkeep: 20, pres: 2, text: 'A lord of the realm. May hold a fortified keep and marry into any house.' }
   ];
-  H.modernSociety=function(s){return !!(s&&s.geography&&s.year>=1800&&H.geo&&H.geo.normalize(s.geography));};
+  H.modernSociety=function(s){return !!(s&&s.geography&&H.dy(s)>=1800&&H.geo&&H.geo.normalize(s.geography));};
   H.rankAt=function(s,i){var r=H.RANKS[i];if(!r||!H.modernSociety(s))return r;
     var labels=['Dependent household','Citizen','Established citizen','Community leader','National elite'],descs=['Limited means and opportunities.','Free to work, relocate and own property.','Established reputation and commercial opportunities.','Influential household with expanded opportunities.','Nationally prominent household; political office remains separate.'];
     return Object.assign({},r,{name:labels[i],text:descs[i]});};
@@ -390,12 +396,12 @@
   'use strict';
   var H = root.Heirs;
   var rint = H.rint, pick = H.pick, chance = H.chance, clamp = H.clamp, r = H.r;
-  var ERAS = H.ERAS, PLACES = H.PLACES, TRADES = H.TRADES, HOUSES = H.HOUSES, PROPS = H.PROPS, RANKS = H.RANKS;
+  var ERAS = H.ERAS, PLACES = H.PLACES, TRADES = H.TRADES, HOUSES = H.HOUSES, PROPS = H.PROPS, RANKS = H.RANKS, dy = H.dy;
 
   /* ---------- small helpers ---------- */
 
   function eraIdx(year) { var i = 0; for (var k = 0; k < ERAS.length; k++) if (year >= ERAS[k].from) i = k; return i; }
-  function eraOf(s) { return ERAS[eraIdx(s.year)]; }
+  function eraOf(s) { return ERAS[eraIdx(dy(s))]; }
   function placeOf(s) { return PLACES[s.place]; }
   function houseOf(s) { return H.houseAt(s,s.houseLvl); }
   function esc(s, v) { return Math.max(1, Math.round(v * eraOf(s).prices * placeOf(s).prices)); }
@@ -480,7 +486,7 @@
 
   function tradeAvailable(s, t) {
     var T = TRADES[t];
-    return !!T && T.from <= s.year && placeOf(s).mult[t] !== undefined;
+    return !!T && T.from <= dy(s) && placeOf(s).mult[t] !== undefined;
   }
   function canTrain(s, t) { return tradeAvailable(s, t) && s.rank >= TRADES[t].minRank; }
   function canWork(s, p, t) { return tradeAvailable(s, t) && (t === 'farmer' || (p.lv[t] || 0) >= 1); }
@@ -509,8 +515,8 @@
   function season(s) { return H.SEASONS[seasonIdx(s)]; }
   function dist(a, b) { var A = PLACES[a], B = PLACES[b]; return Math.round(Math.sqrt(Math.pow(A.x - B.x, 2) + Math.pow(A.y - B.y, 2))); }
   /* 0.6: journey cost for a real distance in km (same formula moveCost uses for real-world dynasties). */
-  function moveCostKm(s, km) { var v=H.vehicleOf(s),d=Math.min(8,km/(s.year>=1900?500:160));return esc(s, Math.max(1,Math.round(H.MOVE_COST * (0.5 + d)*(1-(v?v.discount:0))))); }
-  function moveCost(s, to) { var v=H.vehicleOf(s),d=H.geo&&H.geo.normalize(s.geography)?Math.min(8,H.geo.distance(s.geography,s.place,to)/(s.year>=1900?500:160)):dist(s.place,to)/90;return esc(s, Math.max(1,Math.round(H.MOVE_COST * (0.5 + d)*(1-(v?v.discount:0))))); }
+  function moveCostKm(s, km) { var v=H.vehicleOf(s),d=Math.min(8,km/(dy(s)>=1900?500:160));return esc(s, Math.max(1,Math.round(H.MOVE_COST * (0.5 + d)*(1-(v?v.discount:0))))); }
+  function moveCost(s, to) { var v=H.vehicleOf(s),d=H.geo&&H.geo.normalize(s.geography)?Math.min(8,H.geo.distance(s.geography,s.place,to)/(dy(s)>=1900?500:160)):dist(s.place,to)/90;return esc(s, Math.max(1,Math.round(H.MOVE_COST * (0.5 + d)*(1-(v?v.discount:0))))); }
   function housePrice(s, nh) { return esc(s, nh.price * (perk(s, 'keep') ? 0.9 : 1)*(H.living?H.living.housing(s):1)); }
   function workMult(s, t) { return season(s).mult[t] || 1; }
   function income(s, t, person) {
@@ -670,7 +676,7 @@
     }
   }
   function rivalsTick(s, years) {
-    var era = eraIdx(s.year);
+    var era = eraIdx(dy(s));
     for (var y = 0; y < (years || 1); y++) {
       s.rivals.forEach(function (rv) {
         rv.prestige += Math.round((2.5 + r() * 6.2) * Math.pow(ERAS[era].prices, 1.3) * diff(s).rival);
@@ -713,8 +719,10 @@
     var dfc = H.DIFF[o.diff] ? o.diff : 'normal';
     var SCN = H.SCENARIOS[o.scenario] ? o.scenario : 'standard', SC = H.SCENARIOS[SCN], pscale = ERAS[eraIdx(SC.year)].prices;
     var perks = (o.perks || []).filter(function (id, i, a) { return H.PERKS[id] && a.indexOf(id) === i; }).slice(0, 3);
+    /* 0.7: SC.year is the starting age (development year). In a world of its own the calendar year in which this country reaches that age differs. */
+    var EP = H.epoch ? H.epoch.begin(o, SC.year) : null, CY = EP && EP.mode === 'unique' ? EP.start : SC.year;
     var s = {
-      v: H.VERSION, phase: 'year', year: SC.year, gen: 1, start: SC.year, scenario: SCN,
+      v: H.VERSION, phase: 'year', year: CY, gen: 1, start: CY, scenario: SCN,
       house: (o.house || pick(H.HOUSE_NAMES)).trim().slice(0, 24),
       prestige: O.pres, acts: H.ACTS_PER_YEAR, gold: Math.round(O.gold * pscale) + H.DIFF[dfc].gold, place: O.place, rank: O.rank, houseLvl: 0,
       props: { field: 0, mill: 0, rows: 0, estate: 0 }, vehicle:null, workshop: null, relics: [], will: 'standard',
@@ -726,6 +734,7 @@
       offers: [], goals: [], builds: {}, mkt: {}, stock: [], seed: o.seed || 0, daily: o.daily || null,
       origin: org, diff: dfc, perks: perks, staff: { steward: false, nanny: false }, faith: null, tips: [], hints: o.hints !== false, cargoTrips: 0, realm: H.newRealm()
     };
+    if (EP) s.epoch = EP;
     if (O.trade) { s.p.lv[O.trade] = 1; s.p.trade = O.trade; }
     if(SC.year>=1800&&!o.daily){var available=H.startCareers(SCN,s.place),job=available.indexOf(o.career)>=0?o.career:'laborer';s.rank=Math.max(1,s.rank);s.p.lv[job]=1;s.p.trade=job;}
     perks.forEach(function (id) {
@@ -742,7 +751,7 @@
     });
     makeRivals(s);
     var rivalStart=SC.year>=H.LEGACY_START_YEAR?H.LEGACY_START_YEAR:H.START_YEAR;
-    if (SC.year > rivalStart) { var y0 = s.year; for (var yy = rivalStart; yy < y0; yy++) { s.year = yy; rivalsTick(s, 1); } s.year = y0; s.rivals.forEach(function (rv) { rv.prestige = Math.round(rv.prestige * 0.7); }); }
+    if (SC.year > rivalStart) { var y0 = s.year; for (var yy = (EP && H.epoch ? H.epoch.cal(s, rivalStart) : rivalStart); yy < y0; yy++) { s.year = yy; rivalsTick(s, 1); } s.year = y0; s.rivals.forEach(function (rv) { rv.prestige = Math.round(rv.prestige * 0.7); }); }
     marketInit(s);
     if (perk(s, 'mayor')) s.rivals.forEach(function (rv) { rv.rel = 1; });
     if (perk(s, 'patron') && s.rivals.length) s.rivals[0].rel = 1;
@@ -750,7 +759,7 @@
     if ((SC.year<1800&&!O.trade) || !canWork(s, s.p, s.p.trade)) s.p.trade = bestTrade(s, s.p);
     assignGoals(s);
     var from = org === 'serf' ? 'bound to the lord\'s land' : org === 'craftsman' ? 'a freeman with a smith\'s hands' : 'a gentleman\'s younger child with no land of your own';
-    log(s, s.p.name + ' turns 16 in ' + SC.year + ' and begins life in a rented home in ' + PLACES[s.place].name + ', ' + (SC.year>=1800?'trained as '+TRADES[s.p.trade].name.toLowerCase():from) + ', with ' + s.gold + ' gold.', 'milestone');
+    log(s, s.p.name + ' turns 16 in ' + CY + ' and begins life in a rented home in ' + PLACES[s.place].name + ', ' + (SC.year>=1800?'trained as '+TRADES[s.p.trade].name.toLowerCase():from) + ', with ' + s.gold + ' gold.', 'milestone');
     return s;
   }
   /* Older saves lack newer fields: give them defaults. */
@@ -929,7 +938,7 @@
       var why = master ? 'You are already a master' : rank ? 'Needs rank: ' + RANKS[TRADES[t].minRank].name : 'You need ' + (c - s.gold) + ' more gold';
       return { arg: t, name: TRADES[t].name, det: rank ? 'Needs rank: ' + RANKS[TRADES[t].minRank].name : det, note: TRADES[t].note, on: !master && !rank && s.gold >= c, why: why };
     });
-    A('learn', 'Life', s.year>=1800?'Education & training':'Learn a trade', 'Pay for lessons to gain a level', learn.some(function (o) { return o.on; }), 'No gold for lessons',
+    A('learn', 'Life', dy(s)>=1800?'Education & training':'Learn a trade', 'Pay for lessons to gain a level', learn.some(function (o) { return o.on; }), 'No gold for lessons',
       { choice: learn, title: 'Which trade do you want to learn?', intro: 'A lesson is worth three days of work. To start a new trade you first pay an apprentice\'s entry fee.' });
     A('rest', 'Life', 'Rest', '+' + (12 + h.health + (has(p, 'robust') ? 3 : 0) + 2 * relicTier(s, 'chalice')) + ' health', p.health < 100, 'You are in full health');
     var dc = donationCost(s);
@@ -1003,7 +1012,7 @@
     A('land', 'Property', 'Buy income property', 'Invest in holdings that pay every year', lands.some(function (o) { return o.on; }), 'Nothing you can afford yet',
       { choice: lands, title: 'What do you buy?', intro: 'Holdings pay rent at the end of every year and pass to your heir.' });
 
-    var vo=H.vehicleOf(s),resale=H.vehicleResale(s),vehicles=H.VEHICLES.filter(function(v){return v.from<=s.year&&(!vo||vo.id!==v.id);}).map(function(v){var c=H.vehicleCost(s,v)-resale;return {arg:v.id,name:v.name,det:(c>=0?c+' gold':'Refund '+(-c)+' gold')+' · '+Math.round(v.discount*100)+'% lower relocation base cost · '+esc(s,v.maintenance)+' gold/year maintenance',on:s.rank>=1&&s.gold>=Math.max(0,c),why:s.rank<1?'Requires freedom to travel':'Not enough gold'};});
+    var vo=H.vehicleOf(s),resale=H.vehicleResale(s),vehicles=H.VEHICLES.filter(function(v){return v.from<=dy(s)&&(!vo||vo.id!==v.id);}).map(function(v){var c=H.vehicleCost(s,v)-resale;return {arg:v.id,name:v.name,det:(c>=0?c+' gold':'Refund '+(-c)+' gold')+' · '+Math.round(v.discount*100)+'% lower relocation base cost · '+esc(s,v.maintenance)+' gold/year maintenance',on:s.rank>=1&&s.gold>=Math.max(0,c),why:s.rank<1?'Requires freedom to travel':'Not enough gold'};});
     if(vo)vehicles.push({arg:'sell',name:'Sell '+vo.name,det:'+'+resale+' gold · no maintenance',on:true,why:''});
     A('vehicle','Property',vo?'Manage transport':'Buy transport','One vehicle per dynasty; trade-in included',vehicles.some(function(v){return v.on;}),'No transport affordable',{choice:vehicles,title:'Transport',intro:'Transport reduces relocation costs. Maintenance is included in annual expenses. Vehicles pass to heirs.'});
     var wopts = [];
@@ -1044,7 +1053,7 @@
     A('build', 'Property', 'Build on your estate', 'Chapel, library, stable, granary or infirmary', bo.some(function (o) { return o.on; }), 'Nothing you can build yet',
       { choice: bo, title: 'What do you build?', intro: 'Buildings stay with the house and pass to your heir. Each costs a little to keep. Moving away leaves them behind.' });
     var stockCap = 1 + (s.builds && s.builds.granary ? 1 : 0), stk = s.stock || [], here0 = PLACES[s.place];
-    var sk = here0.make.filter(function (g) { return H.GOODS[g].from <= s.year; }).map(function (g) {
+    var sk = here0.make.filter(function (g) { return H.GOODS[g].from <= dy(s); }).map(function (g) {
       var c = clamp(Math.round(s.gold * 0.4), esc(s, 30), esc(s, 180)), m = s.mkt[g] || 1;
       return { arg: g, name: H.GOODS[g].name.charAt(0).toUpperCase() + H.GOODS[g].name.slice(1) + ' · ' + priceWord(m), det: 'Store a load for ' + c + ' gold. Sell it when the price is dear.', note: 'Stored goods lose about 5% a year. Room for ' + stockCap + ' load' + (stockCap > 1 ? 's' : '') + '.',
         on: s.rank >= 1 && stk.length < stockCap && s.gold >= esc(s, 30), why: s.rank < 1 ? 'Serfs cannot trade' : stk.length >= stockCap ? 'Your warehouse is full' : 'You need ' + (esc(s, 30) - s.gold) + ' more gold' };
@@ -1123,7 +1132,7 @@
     H.PLACE_ORDER.forEach(function (id) {
       if (id === s.place) return;
       var P = PLACES[id], d = dist(s.place, id);
-      var avail = here.make.filter(function (g) { return H.GOODS[g].from <= s.year; });
+      var avail = here.make.filter(function (g) { return H.GOODS[g].from <= dy(s); });
       var hit = avail.filter(function (g) { return P.want.indexOf(g) >= 0; });
       var good = hit.length ? hit[0] : avail[0], matched = hit.length > 0;
       var margin = (matched ? 0.18 + d / 260 : 0.05) + 0.04 * ml + (s.guild && s.guild.trade === 'merchant' ? 0.03 : 0) + (s.builds && s.builds.stable ? 0.03 : 0);
@@ -1438,29 +1447,30 @@
   /* ---------- the year ---------- */
 
   function milestones(s) {
+    if(H.epoch)H.epoch.advance(s);
     if(H.politics)H.politics.advance(s);
     if(H.globalPower)H.globalPower.advance(s);
     if(H.technology)H.technology.advance(s);
     if(H.living)H.living.advance(s);
     if(H.modernSociety(s)&&s.rank===0){s.rank=1;log(s,'Your household is now recognized as free citizens.','milestone');}
-    var i = eraIdx(s.year);
+    var i = eraIdx(dy(s));
     if (i !== s.eraIdx) {
       var from = ERAS[s.eraIdx], to = ERAS[i];
       s.eraIdx = i;
       log(s, 'The ' + to.name + ' begins.', 'era');
-      notice(s, { type: 'era', era: to.id, idx: i, from: from.id, year: to.from, title: to.name, text: to.text,
+      notice(s, { type: 'era', era: to.id, idx: i, from: from.id, year: H.epoch && H.epoch.unique(s) ? s.year : to.from, title: to.name, text: to.text,
         newTrades: H.TRADE_ORDER.filter(function (t) { return TRADES[t].from > from.from && TRADES[t].from <= to.from; }).map(function (t) { return TRADES[t].name; }),
         prices: Math.round((to.prices / from.prices - 1) * 100) });
     }
-    var fresh=H.TRADE_ORDER.filter(function(t){return TRADES[t].modern&&TRADES[t].from===s.year;});
+    var seen=H.epoch&&s.epoch?H.epoch.span(s):[s.year-1,s.year],fresh=H.TRADE_ORDER.filter(function(t){return TRADES[t].modern&&TRADES[t].from>seen[0]&&TRADES[t].from<=seen[1];});
     if(fresh.length)log(s,'New career opportunities: '+fresh.map(function(t){return TRADES[t].name;}).join(', ')+'.','milestone');
-    if (s.year >= H.END_YEAR && !s.won) {
+    if (dy(s) >= H.END_YEAR && !s.won) {
       s.won = true;
-      var pl = myPlace(s), bonus = 100 + (pl === 1 ? 100 : 0);
+      var pl = myPlace(s), bonus = 100 + (pl === 1 ? 100 : 0), own = !!(H.epoch && H.epoch.unique(s)), goal = own ? 'the ' + ERAS[eraIdx(H.END_YEAR)].name.replace(/^The /, '') : H.END_YEAR;
       s.prestige += bonus;
-      log(s, 'House ' + s.house + ' reached ' + H.END_YEAR + ': +' + bonus + ' prestige.', 'milestone');
-      notice(s, { type: 'win', title: 'You reached ' + H.END_YEAR,
-        text: 'House ' + s.house + ' has lasted ' + (H.END_YEAR - (s.start || H.LEGACY_START_YEAR)) + ' years and ' + plural(s.gen, 'generation') + '.' + (pl === 1 ? ' It stands first among the houses of the region.' : ' It stands ' + ['', 'first', 'second', 'third', 'fourth'][pl] + ' among the houses of the region.') + ' This is a dynasty milestone, not the end: keep playing and build your legacy.' });
+      log(s, 'House ' + s.house + ' reached ' + goal + ': +' + bonus + ' prestige.', 'milestone');
+      notice(s, { type: 'win', title: 'You reached ' + goal,
+        text: 'House ' + s.house + ' has lasted ' + ((own ? s.year : H.END_YEAR) - (s.start || H.LEGACY_START_YEAR)) + ' years and ' + plural(s.gen, 'generation') + '.' + (pl === 1 ? ' It stands first among the houses of the region.' : ' It stands ' + ['', 'first', 'second', 'third', 'fourth'][pl] + ' among the houses of the region.') + ' This is a dynasty milestone, not the end: keep playing and build your legacy.' });
     }
   }
 
@@ -1486,8 +1496,8 @@
 
     /* queue this year's events */
     s.evq = [];
-    if (s.year >= 1348 && !s.plagueCame) s.evq.push('plague');
-    if (s.year >= 1755 && !s.quakeDone) s.evq.push('quake');
+    if (dy(s) >= 1348 && !s.plagueCame) s.evq.push('plague');
+    if (dy(s) >= 1755 && !s.quakeDone) s.evq.push('quake');
     var due = s.chains.filter(function (c) { return c.due <= s.year; });
     s.chains = s.chains.filter(function (c) { return c.due > s.year; });
     s.cdata = {};
@@ -1696,7 +1706,7 @@
     var best = s.best || { council: 0, guild: 0 };
     var test = {
       gen3: s.gen >= 3, gen8: s.gen >= 8, noble: maxRank >= 4, keep: maxHouse >= 5, master: maxLv >= 5, rich: maxGold >= 1000,
-      relics: missingRelics(s).length === 0, first: myPlace(s) === 1 && s.year > (s.start || H.LEGACY_START_YEAR) + 40, plague: !!s.plagueCame && s.year > 1352,
+      relics: missingRelics(s).length === 0, first: myPlace(s) === 1 && s.year > (s.start || H.LEGACY_START_YEAR) + 40, plague: !!s.plagueCame && dy(s) > 1352,
       mayor: best.council >= 2, gmaster: best.guild >= 3, long: longest >= 75, end: !!s.won, landed: (s.props.estate || 0) > 0
     };
     H.hooks.ach.forEach(function (f) { f(s, test); });
@@ -1803,7 +1813,7 @@
   function pay(s, c) { s.gold = Math.max(0, s.gold - c); }
   function tr(s) { return s.p.trade; }
   function era(s) { return H.eraOf(s).id; }
-  function eraI(s) { return H.eraIdx(s.year); }
+  function eraI(s) { return H.eraIdx(H.dy(s)); }
   function rivalById(s, id) { return s.rivals.filter(function (x) { return x.id === id; })[0]; }
   function chainActive(s, id) {
     var pre = 'ch.' + id + '.';
@@ -2003,7 +2013,7 @@
     }
   });
   E('plague', {
-    weight: function (s) { return s.year >= 1348 && s.plagueCame ? (era(s) === 'grey' ? 6 : 1.5) : 0; },
+    weight: function (s) { return H.dy(s) >= 1348 && s.plagueCame ? (era(s) === 'grey' ? 6 : 1.5) : 0; },
     make: function (s) {
       var c = esc(s, 25), first = !s.plagueCame;
       return mk(first ? 'The Grey Death' : 'The sickness returns',
@@ -2901,7 +2911,7 @@
   /* ---------- the lord's war: a campaign in four stages ---------- */
   E('levy', {
     cooldown: 60,
-    weight: function (s) { return s.rank >= 1 && s.year >= 1300 && !chainActive(s, 'campaign') ? 3 : 0; },
+    weight: function (s) { return s.rank >= 1 && H.dy(s) >= 1300 && !chainActive(s, 'campaign') ? 3 : 0; },
     make: function (s) {
       var c = esc(s, 40), kids = kidsWhere(s, function (k) { return k.age >= H.ADULT_AGE && (!k.destiny || k.destiny === 'studium'); });
       var canGo = s.p.age <= 50 && s.p.health >= 50, ok = kids.length > 0;
@@ -3293,7 +3303,7 @@
   E('nMarketDay', {
     cooldown: 6,
     weight: function () { return 3; },
-    make: function (s) { var g = pick(Object.keys(H.GOODS).filter(function (x) { return H.GOODS[x].from <= s.year; })), f = chance(0.5) ? 0.75 : 1.35; return mk('News from the market', 'Traders say ' + H.GOODS[g].name + ' is ' + (f < 1 ? 'selling cheap' : 'in short supply') + ' this season.', { g: g, f: f }, [{ k: 'ok', r: 'Continue' }]); },
+    make: function (s) { var g = pick(Object.keys(H.GOODS).filter(function (x) { return H.GOODS[x].from <= H.dy(s); })), f = chance(0.5) ? 0.75 : 1.35; return mk('News from the market', 'Traders say ' + H.GOODS[g].name + ' is ' + (f < 1 ? 'selling cheap' : 'in short supply') + ' this season.', { g: g, f: f }, [{ k: 'ok', r: 'Continue' }]); },
     resolve: function (s, i, d) { H.shock(s, d.g, d.f); log(s, 'The price of ' + H.GOODS[d.g].name + ' ' + (d.f < 1 ? 'fell' : 'rose') + ' at market.', 'n'); }
   });
   E('nDowry', {
@@ -3319,7 +3329,7 @@
   });
   E('nLabourShortage', {
     cooldown: 60,
-    weight: function (s) { return s.year >= 1355 && s.year <= 1380 ? 8 : 0; },
+    weight: function (s) { var d = H.dy(s); return d >= 1355 && d <= 1380 ? 8 : 0; },
     make: function () { return mk('Hands are scarce', 'After the plague there are fewer workers than work. Those who survived can name their price.', {}, [{ k: 'ok', r: 'Continue' }]); },
     resolve: function (s) { var g = esc(s, rint(18, 30)); s.gold += g; log(s, 'Labour was scarce after the plague and wages rose: +' + g + ' gold.', 'good'); }
   });
@@ -3518,7 +3528,7 @@
   function foeBase(s, foe, provId) {
     var K = H.KINGDOMS[foe], lost = 0, W = R(s).war;
     H.PROV_ORDER.forEach(function (id) { if (H.PROV[id].realm === foe && ownerOf(s, id) !== foe) lost++; });
-    var v = K.str * (1 + 0.1 * H.eraIdx(s.year)) * (1 - 0.06 * Math.min(lost, 5)) * H.PROV[provId].def * (1 - 0.05 * Math.min(3, (W && W.weak) || 0));
+    var v = K.str * (1 + 0.1 * H.eraIdx(H.dy(s))) * (1 - 0.06 * Math.min(lost, 5)) * H.PROV[provId].def * (1 - 0.05 * Math.min(3, (W && W.weak) || 0));
     return Math.max(2, v);
   }
   function allied(s) { var n = 0; s.rivals.forEach(function (rv) { if (rv.rel >= 2) n += rv.pact ? 2 : 1; }); return Math.min(4, n + (H.dipAllies ? H.dipAllies(s) : 0)); }
@@ -3678,7 +3688,7 @@
       var nt = H.TITLES[rl.title + 1], c1 = sc(s, nt.cost), need = [];
       if (realmFiefs(s) < nt.fiefs) need.push(plural(nt.fiefs, 'county', 'counties'));
       if (s.prestige < nt.pres) need.push(nt.pres + ' prestige');
-      if (s.year < (nt.year || 0)) need.push('the year ' + nt.year);
+      if (H.dy(s) < (nt.year || 0)) need.push('the year ' + H.whenText(s, nt.year));
       if (rl.army < nt.army) need.push(plural(nt.army, 'banner'));
       A('title', 'Crown', 'Become ' + (nt.m === 'Earl' ? 'an ' : 'a ') + titleName(s, rl.title + 1), need.length ? 'Needs ' + need.join(', ') : c1 + ' gold · +' + nt.gain + ' prestige · +' + sc(s, nt.up) + ' gold a year in court costs', !need.length && s.gold >= c1,
         need.length ? 'Needs ' + need.join(', ') : 'You need ' + (c1 - s.gold) + ' more gold');
@@ -3746,7 +3756,7 @@
       var cc2 = sc(s, 1200), need2 = [];
       if (s.prestige < 7000) need2.push('7000 prestige');
       if (rl.army < 14) need2.push('fourteen banners');
-      if (s.year < 1580) need2.push('the year 1580');
+      if (H.dy(s) < 1580) need2.push('the year ' + H.whenText(s, 1580));
       if (truced(s, 'crown')) need2.push('the crown\'s truce to end');
       A('claim', 'Crown', 'Claim the throne', need2.length ? 'Needs ' + need2.join(', ') : cc2 + ' gold · war on the crown for '+H.PROV.highmarch.name, !need2.length && s.gold >= cc2, need2.length ? 'Needs ' + need2.join(', ') : 'You need ' + (cc2 - s.gold) + ' more gold');
     }
@@ -4010,7 +4020,7 @@
   H.PATRON_ORDER = ['poet', 'scholar', 'window', 'painter', 'academy'];
   function patronActions(s, A) {
     if (s.rank < 2) return;
-    var done = s.patrons || [], list = H.PATRON_ORDER.filter(function (id) { return H.PATRONS[id].from <= s.year; }).map(function (id) {
+    var done = s.patrons || [], list = H.PATRON_ORDER.filter(function (id) { return H.PATRONS[id].from <= H.dy(s); }).map(function (id) {
       var P = H.PATRONS[id], c = esc(s, P.cost), got = done.indexOf(id) >= 0;
       return { arg: id, name: P.name + (got ? ' (done)' : ''), det: got ? 'Once for each master of the house' : c + ' gold · +' + P.gain + ' prestige', note: P.text, on: !got && s.gold >= c, why: got ? 'Already done in this lifetime' : 'You need ' + (c - s.gold) + ' more gold' };
     });
@@ -4114,7 +4124,7 @@
   function epidemic(id, o) {
     EV[id] = {
       cooldown: o.cd,
-      weight: function (s) { return s.year >= o.from && s.year < (o.to || 9999) ? (s.kids.length ? o.w : o.w * 0.5) * (o.town && s.place === 'hollowford' ? 0.4 : 1) : 0; },
+      weight: function (s) { var d = H.dy(s); return d >= o.from && d < (o.to || 9999) ? (s.kids.length ? o.w : o.w * 0.5) * (o.town && s.place === 'hollowford' ? 0.4 : 1) : 0; },
       make: function (s) {
         var c1 = esc(s, 45), c2 = esc(s, 25);
         return mk(o.title, o.text, { c1: c1, c2: c2 }, [
@@ -4136,7 +4146,7 @@
   epidemic('sweat', { cd: 45, from: 1485, to: 1560, w: 1.6, title: 'The sweating sickness', text: 'A man is well at breakfast and dead by supper. The sweat has come from the coast and nobody knows how to stop it.', log: 'The sweating sickness came.', name: 'The sweat', town: false });
   EV.famine = {
     cooldown: 25,
-    weight: function (s) { return s.year >= 1300 ? (H.eraOf(s).id === 'grey' ? 3 : 1.6) : 0; },
+    weight: function (s) { return H.dy(s) >= 1300 ? (H.eraOf(s).id === 'grey' ? 3 : 1.6) : 0; },
     make: function (s) {
       var c = esc(s, 40 + 10 * s.kids.length), granary = !!(s.builds && s.builds.granary);
       var opts = [O('buy', 'Buy grain at the high price', c + ' gold. The family eats', afford(s, c)), O('ration', 'Tighten belts', '−10 health, and the children go thin')];
@@ -4211,7 +4221,7 @@
   function cd(s, id) { return (s.cdata && s.cdata[id]) || {}; }
   function govIds(s) { var g = R(s).gov, o = []; Object.keys(g).forEach(function (k) { o.push(g[k]); }); return o; }
   function pic(id, e) { e.pic = id; return e; }
-  function eraI(s) { return H.eraIdx(s.year); }
+  function eraI(s) { return H.eraIdx(H.dy(s)); }
 
   /* ============================================================
      Children at court: general, diplomat, chaplain, page
@@ -4474,7 +4484,7 @@
   function colInc(s, id) { var c = Cn(s).sites[id], v = sc(s, H.SITES[id].inc) * (0.55 + 0.3 * c.lvl); if (c.unrest >= 50) v *= 0.5; return Math.round(v); }
   function colTotal(s) { var t = 0; Object.keys(Cn(s).sites).forEach(function (id) { t += colInc(s, id) - (Cn(s).sites[id].garrison ? sc(s, 10) : 0); }); return t; }
   function colCount(s) { return s.col ? Object.keys(s.col.sites).length : 0; }
-  function colOpen(s) { return s.rank >= 2 && s.year >= 1415; }
+  function colOpen(s) { return s.rank >= 2 && H.dy(s) >= 1415; }
   H.colCount = colCount;
   H.colState = function (s) { return Cn(s); };
   H.colInc = colInc;
@@ -4485,7 +4495,7 @@
     rows.push({ arg: 'ship', name: 'Build a ship', det: sp + ' gold · ' + shipUp(s) + ' a year to keep · ' + c.ships + ' of ' + maxShips(), note: 'A ship can carry one expedition at a time. Ships can be lost to storms and pirates.', on: c.ships < maxShips() && s.gold >= sp, why: c.ships >= maxShips() ? 'No more than four ships' : 'You need ' + (sp - s.gold) + ' more gold' });
     H.SITE_ORDER.forEach(function (id) {
       var S = H.SITES[id];
-      if (S.from > s.year || c.sites[id]) return;
+      if (S.from > H.dy(s) || c.sites[id]) return;
       var busy = c.voyages.some(function (v) { return v.site === id; }), vc = sc(s, S.cost);
       rows.push({ arg: 'voyage:' + id, name: 'Send an expedition to ' + S.name, det: vc + ' gold · two years at sea · about ' + Math.round(voyageChance(s) * 100) + '% to found a colony', note: S.text, on: !busy && free >= 1 && s.gold >= vc,
         why: busy ? 'A ship is already on the way' : free < 1 ? 'You have no ship free' : 'You need ' + (vc - s.gold) + ' more gold' });
@@ -4589,7 +4599,7 @@
      Banking and loans
      ============================================================ */
   function Bk(s) { if (!s.bank) s.bank = { debt: 0, dep: 0, since: 0 }; return s.bank; }
-  function bankOpen(s) { return s.rank >= 1 && s.year >= 1300 && s.place !== 'hollowford'; }
+  function bankOpen(s) { return s.rank >= 1 && H.dy(s) >= 1300 && s.place !== 'hollowford'; }
   function creditLimit(s) { return Math.min(sc(s, 1500), sc(s, 100 + 80 * s.rank) + Math.round(s.prestige * 0.2)); }
   function loanRate(s) { return 0.11 - (s.p.trade === 'merchant' ? 0.02 : 0) - (s.guild ? 0.01 : 0); }
   function depMax(s) { return sc(s, 2000); }
@@ -4641,7 +4651,7 @@
   };
   EV['bank.run'] = {
     cooldown: 20,
-    weight: function (s) { return s.bank && s.bank.dep > 0 && s.year >= 1415 ? 2 : 0; },
+    weight: function (s) { return s.bank && s.bank.dep > 0 && H.dy(s) >= 1415 ? 2 : 0; },
     make: function (s) {
       var dep = Bk(s).dep; if (dep <= 0) return null;
       return mk('A run on the bank', 'Word is out that the bank has lent too much to the crown. Crowds are at its doors, and your ' + dep + ' gold is inside.', { dep: dep }, [
@@ -4677,7 +4687,7 @@
   /* the peasants' revolt */
   EV['ch.revolt.1'] = {
     cooldown: 80,
-    weight: function (s) { return s.year >= 1352 && s.year <= 1450 && s.rank >= 3 && !done(s).revolt && !chainOn(s, 'revolt') ? 5 : 0; },
+    weight: function (s) { var d = H.dy(s); return d >= 1352 && d <= 1450 && s.rank >= 3 && !done(s).revolt && !chainOn(s, 'revolt') ? 5 : 0; },
     make: function (s) {
       var c1 = sc(s, 60), c2 = sc(s, 90);
       return mk('Murmurs in the villages', 'Since the Grey Death there are too few hands and too many dues. In the alehouses your tenants talk of a free life, and some of them carry knives.', { c1: c1, c2: c2 }, [
@@ -4734,7 +4744,7 @@
   /* the inquisitor */
   EV['ch.inq.1'] = {
     cooldown: 80,
-    weight: function (s) { return s.year >= 1470 && s.year <= 1650 && s.rank >= 1 && !done(s).inq && !chainOn(s, 'inq') ? 4 : 0; },
+    weight: function (s) { var d = H.dy(s); return d >= 1470 && d <= 1650 && s.rank >= 1 && !done(s).inq && !chainOn(s, 'inq') ? 4 : 0; },
     make: function (s) {
       var c = sc(s, 50);
       return pic('inq', mk('The inquisitor comes to town', 'A grey man in black and his clerks have taken rooms at the inn. By evening a widowed herbalist, who once cured your child, is named as a witch.', { c: c }, [
@@ -4779,7 +4789,7 @@
   function crusadeWindow(y) { return (y >= 1250 && y <= 1296) || (y >= 1396 && y <= 1450); }
   EV['ch.crusade.1'] = {
     cooldown: 60,
-    weight: function (s) { return crusadeWindow(s.year) && s.rank >= 1 && !chainOn(s, 'crusade') && !done(s)['crusade' + (s.year < 1350 ? 'a' : 'b')] ? 4 : 0; },
+    weight: function (s) { var d = H.dy(s); return crusadeWindow(d) && s.rank >= 1 && !chainOn(s, 'crusade') && !done(s)['crusade' + (d < 1350 ? 'a' : 'b')] ? 4 : 0; },
     make: function (s) {
       var c1 = sc(s, 160), c2 = sc(s, 100), c3 = sc(s, 60), sons = s.kids.filter(function (k) { return k.age >= H.ADULT_AGE && k.sex === 'm' && !k.destiny && !k.role; }), son = sons[0];
       var me = s.p.age >= 18 && s.p.age <= 48 && s.p.health >= 50;
@@ -4790,7 +4800,7 @@
         O('refuse', 'Decline', s.rank >= 3 ? '−3 prestige' : 'Nothing happens')]));
     },
     resolve: function (s, i, d) {
-      var k = key(d, i); done(s)['crusade' + (s.year < 1350 ? 'a' : 'b')] = 1;
+      var k = key(d, i); done(s)['crusade' + (H.dy(s) < 1350 ? 'a' : 'b')] = 1;
       if (k === 'go') { pay(s, d.c1); log(s, 'You took the cross and left your house in the hands of the steward: −' + d.c1 + ' gold.', 'milestone'); chainNext(s, 'crusade', 2, rint(2, 3), { who: 'me', roll: H.r() }); }
       else if (k === 'send') { pay(s, d.c2); var kid = s.kids.filter(function (x) { return x.id === d.son; })[0]; if (kid) kid.destiny = 'army'; log(s, d.sn + ' took the cross in your place: −' + d.c2 + ' gold.', 'milestone'); chainNext(s, 'crusade', 2, rint(2, 3), { who: 'son', son: d.son, sn: d.sn, roll: H.r() }); }
       else if (k === 'fund') { pay(s, d.c3); var g = addPres(s, 6); log(s, 'You paid for others to take the cross: −' + d.c3 + ' gold, +' + g + ' prestige.', 'good'); }

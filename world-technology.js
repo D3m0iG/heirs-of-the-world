@@ -36,8 +36,11 @@ function tech(t,id){return T.find(function(x){return x.id===id;});}
 function known(t,id){return !!(t&&t.discovered&&Object.prototype.hasOwnProperty.call(t.discovered,id));}
 function available(t,x,y){return y>=x.from&&x.requires.every(function(k){return known(t,k);});}
 function addHistory(s,t,year,msg){t.history.push({year:year,text:msg});if(t.history.length>120)t.history.shift();if(s)H.log(s,msg,'milestone');}
+/* 0.7: discoveries are made by the most advanced country of the world, so a country that lags hears of them before it lives in that age. */
+var EPOCH=null;function front(y){if(!H.epoch||!EPOCH||EPOCH.mode!=='unique')return y;return H.epoch.names().reduce(function(m,n){return Math.max(m,H.epoch.at(EPOCH,n,y));},0);}
 function researchYear(t,y,s){
- T.forEach(function(x){if(known(t,x.id)||!available(t,x,y))return;
+ var fy=front(y);
+ T.forEach(function(x){if(known(t,x.id)||!available(t,x,fy))return;
    var points=(t.progress[x.id]||0)+3+Math.floor(hashRoll(t.seed,x.id,y)*4);
    t.progress[x.id]=Math.min(x.effort,points);
    if(points>=x.effort){t.discovered[x.id]=y;addHistory(s,t,y,x.name+' discovered by the world scientific community.');}
@@ -46,6 +49,7 @@ function researchYear(t,y,s){
 function ensure(s){
  if(!s||s.daily||!H.geo.normalize(s.geography))return null;
  var p=H.politics.ensure(s,false);if(!p)return null;
+ EPOCH=s.epoch||null;
  if(s.technology&&s.technology.version===1)return s.technology;
  var t={version:1,seed:p.seed,lastYear:s.year,discovered:{},progress:{},history:[],program:null};
  // Generate the history up to the selected starting year; do not mutate old careers.
@@ -54,7 +58,7 @@ function ensure(s){
 }
 function bonus(s,trade){var t=s.technology;if(!t)return 1;return 1+Math.min(.5,T.reduce(function(n,x){return n+(known(t,x.id)&&x.trades.includes(trade)?x.bonus:0);},0));}
 function cost(s,base){return Math.round(base*H.eraOf(s).prices);}
-function missionReady(s,t,m){return !!(t.program&&!t.program.active&&!t.program.completed[m.id]&&s.year>=m.from&&m.tech.every(function(id){return known(t,id);})&&(!m.after||t.program.completed[m.after]));}
+function missionReady(s,t,m){return !!(t.program&&!t.program.active&&!t.program.completed[m.id]&&H.dy(s)>=m.from&&m.tech.every(function(id){return known(t,id);})&&(!m.after||t.program.completed[m.after]));}
 function colony(s){return s.technology&&s.technology.program&&s.technology.program.colony||null;}
 function governor(s){var c=colony(s);return !!(c&&c.governor&&c.termEnd>s.year);}
 function capable(s){return H.globalPower.authority(s);}
@@ -84,13 +88,13 @@ function advance(s){var t=ensure(s);if(!t)return;
  t.lastYear=s.year;
 }
 function choices(s,A){var t=ensure(s);if(!t)return;var gov=capable(s),funds=publicMoney(s);
- var rc=cost(s,25),research=T.filter(function(x){return !known(t,x.id)&&available(t,x,s.year);}).map(function(x){return {arg:x.id,name:x.name,det:(t.progress[x.id]||0)+' / '+x.effort+' research · '+rc+' private gold · +15 research',on:s.p.age>=18&&s.gold>=rc,why:'Requires age 18 and private gold'};});
+ var rc=cost(s,25),research=T.filter(function(x){return !known(t,x.id)&&available(t,x,front(s.year));}).map(function(x){return {arg:x.id,name:x.name,det:(t.progress[x.id]||0)+' / '+x.effort+' research · '+rc+' private gold · +15 research',on:s.p.age>=18&&s.gold>=rc,why:'Requires age 18 and private gold'};});
  if(research.length)A('tech_research','Technology','Sponsor research','Accelerate a global discovery',research.some(function(x){return x.on;}),'Insufficient private gold or age below 18',{choice:research,title:'Research projects'});
  if(gov&&research.length){var pub=cost(s,75),rows=research.map(function(x){return {arg:x.arg,name:x.name,det:pub+' public funds · +30 research',on:funds>=pub,why:'Insufficient public funds'};});A('tech_public','Technology','National research programme','Fund science from the treasury',funds>=pub,'Insufficient public funds',{choice:rows,title:'Public research'});}
- if(s.year<1950)return;
+ if(H.dy(s)<1950)return;
  var p=t.program;
  if(!p){var ac=cost(s,250);A('space_agency','Technology','Establish a space agency',ac+' public funds · requires orbital rocketry',gov&&known(t,'rocketry')&&funds>=ac,'Requires national authority, orbital rocketry and public funds');return;}
- var options=M.filter(function(m){return !p.completed[m.id];}).map(function(m){var c=cost(s,m.cost);return {arg:m.id,name:m.name,det:c+' public funds · '+m.years+' years · '+Math.round(Math.min(.97,m.chance+p.safety*.002)*100)+'% success',on:gov&&funds>=c&&missionReady(s,t,m),why:p.active?'Mission in progress':!missionReady(s,t,m)?'Requires year '+m.from+', prerequisite technologies and missions':!gov?'Requires national authority':'Insufficient public funds'};});
+ var options=M.filter(function(m){return !p.completed[m.id];}).map(function(m){var c=cost(s,m.cost);return {arg:m.id,name:m.name,det:c+' public funds · '+m.years+' years · '+Math.round(Math.min(.97,m.chance+p.safety*.002)*100)+'% success',on:gov&&funds>=c&&missionReady(s,t,m),why:p.active?'Mission in progress':!missionReady(s,t,m)?'Requires year '+H.whenText(s,m.from)+', prerequisite technologies and missions':!gov?'Requires national authority':'Insufficient public funds'};});
  if(options.length)A('space_mission','Technology','Launch mission',p.active?'Mission underway until '+p.active.end:'Plan the next expedition',options.some(function(x){return x.on;}),'No available mission',{choice:options,title:'Space missions'});
  var safety=cost(s,100);A('space_safety','Technology','Improve mission reliability',safety+' public funds · +10 reliability',gov&&p.safety<100&&funds>=safety,'Requires authority and public funds');
  var c=p.colony;if(!c)return;
@@ -112,5 +116,5 @@ H.DO.space_expand=function(s){if(H.globalPower.pay(s,cost(s,350))){var c=colony(
 H.hooks.actions.push(choices);
 H.hooks.succeed.push(function(s){var t=ensure(s);if(!t)return;var c=colony(s);if(c&&c.governor){c.governor=false;c.termEnd=null;addHistory(s,t,s.year,'The Martian governorship is not hereditary.');}advance(s);});
 var priorNew=H.newGame;H.newGame=function(o){var s=priorNew(o);ensure(s);return s;};
-H.technology={ensure:ensure,advance:advance,known:known,available:available,bonus:bonus,tree:T,missions:M,cost:cost,colony:colony,governor:governor,missionReady:missionReady};
+H.technology={frontier:function(s,y){EPOCH=s.epoch||null;return front(y===undefined?s.year:y);},ensure:ensure,advance:advance,known:known,available:available,bonus:bonus,tree:T,missions:M,cost:cost,colony:colony,governor:governor,missionReady:missionReady};
 })(typeof window!=='undefined'?window:globalThis);

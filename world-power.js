@@ -69,7 +69,7 @@ function choices(s,A){var g=ensure(s);if(!g)return;reconcile(s);
  A('state_tax','Politics','Set tax rate','Current rate '+b.tax+'%',tax.length>0,'',{choice:tax,title:'National tax rate'});
  var spend=['austerity','balanced','expanded'].filter(function(k){return k!==b.spending;}).map(function(k){return {arg:k,name:k.charAt(0).toUpperCase()+k.slice(1),det:k==='expanded'?'Higher services and public support':k==='austerity'?'Lower expenditure; weaker public support':'Moderate public expenditure',on:true};});
  A('state_spend','Politics','Set spending budget','Current: '+b.spending,true,'',{choice:spend,title:'Public spending'});
- if(s.year<1500)return;
+ if(H.dy(s)<1500)return;
  var dip=[];Object.keys(g.relations).sort().forEach(function(n){var r=g.relations[n],w=s.realm.war,atWar=!!(w&&H.KINGDOMS[w.foe]&&H.KINGDOMS[w.foe].short===n)||!!(H.beta&&H.beta.homeConflict(s)&&[H.beta.homeConflict(s).a,H.beta.homeConflict(s).b].includes(n));
   dip.push({arg:'visit:'+n,name:'Diplomatic mission · '+n,det:cost+' public funds · +15 relations',on:can&&r.trust<100,why:r.trust>=100?'Maximum relations':'Insufficient public funds'});
   if(!r.trade)dip.push({arg:'trade:'+n,name:'Trade agreement · '+n,det:cost+' public funds · requires 45 relations · annual revenue',on:can&&r.trust>=45,why:'Requires 45 relations and public funds'});
@@ -77,13 +77,13 @@ function choices(s,A){var g=ensure(s);if(!g)return;reconcile(s);
   if(!r.alliance)dip.push({arg:'alliance:'+n,name:'Alliance · '+n,det:cost+' public funds · treaty, trade and 70 relations',on:can&&r.trade&&r.treaty&&r.trust>=70,why:'Requires treaty, trade, 70 relations and public funds'});
  });
  A('intl_diplomacy','Politics','International diplomacy','Negotiate with sovereign states',dip.some(function(x){return x.on;}),'No agreement available',{choice:dip,title:'Diplomatic decisions',intro:'Agreements improve relations and trade increases public income. Peace agreements and alliances prevent the modeled international conflicts.'});
- if(s.year<1800)return;
+ if(H.dy(s)<1800)return;
  var f=g.federation,fc=Math.round(180*scale);
  if(!f){var european=continent(g.home)==='Europe',founders=Object.keys(g.relations).filter(function(n){return (!european||continent(n)==='Europe')&&inviteReady(s,n);});
  A('fed_found','Politics',european?'Found European Federation':'Found International Federation','Home country + at least four eligible partners · '+fc+' public funds',founders.length>=4&&b.treasury>=fc,'Requires four eligible partners and public funds');return;}
  var invites=Object.keys(g.relations).filter(function(n){return !f.members.includes(n)&&(f.stage!=='europe'||continent(n)==='Europe');}).map(function(n){return {arg:n,name:'Invite '+n,det:'Treaty, trade, alliance, 75 relations and stable public support · '+cost+' public funds',on:inviteReady(s,n)&&can,why:'Requirements not met'};});
  if(invites.length)A('fed_invite','Politics','Expand federation','Invite sovereign members',invites.some(function(x){return x.on;}),'No eligible partners',{choice:invites,title:'Federation membership'});
- if(f.stage!=='world')A('fed_global','Politics','Open World Federation','Requires eight members and year 1950 · '+fc+' public funds',f.members.length>=8&&s.year>=1950&&b.treasury>=fc,'Requires eight members, year 1950 and public funds');
+ if(f.stage!=='world')A('fed_global','Politics','Open World Federation','Requires eight members and year '+H.whenText(s,1950)+' · '+fc+' public funds',f.members.length>=8&&H.dy(s)>=1950&&b.treasury>=fc,'Requires eight members, year '+H.whenText(s,1950)+' and public funds');
  A('fed_run','Politics',f.player?'Seek federal re-election':'Stand for federal presidency','Next federal vote '+f.nextElection+' · member confidence decides',!f.candidate,'Already registered');
 }
 H.DO.state_tax=function(s,t){budget(s).tax=Number(t);record(s,'National tax rate set to '+t+'%.');};
