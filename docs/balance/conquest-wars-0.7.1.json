@@ -1,0 +1,48 @@
+{
+ "worlds": 42,
+ "games": 42,
+ "offered": 227,
+ "closedForFunds": 0,
+ "byWords": {
+  "You are far stronger": {
+   "wars": 45,
+   "conquered": 27,
+   "peace": 18,
+   "lostCountry": 0,
+   "noFunds": 11,
+   "medianYears": 4
+  },
+  "You are stronger": {
+   "wars": 51,
+   "conquered": 7,
+   "peace": 44,
+   "lostCountry": 0,
+   "noFunds": 0,
+   "medianYears": 6
+  },
+  "An even match": {
+   "wars": 52,
+   "conquered": 0,
+   "peace": 51,
+   "lostCountry": 1,
+   "noFunds": 0,
+   "medianYears": 6
+  },
+  "They are stronger": {
+   "wars": 46,
+   "conquered": 0,
+   "peace": 39,
+   "lostCountry": 7,
+   "noFunds": 0,
+   "medianYears": 6
+  },
+  "They are far stronger": {
+   "wars": 33,
+   "conquered": 0,
+   "peace": 4,
+   "lostCountry": 29,
+   "noFunds": 0,
+   "medianYears": 6
+  }
+ }
+}

@@ -37,7 +37,7 @@ The 16 start choices are now **starting ages**. The game begins in the first cal
 
 - **National fortunes** (`world-politics.js`): prosperity and arms of each country drift around a level that differs per country and per world and that rises and declines over centuries. In recorded history the fortune is always 0 and the old formulas give the same numbers as before.
 - **Empires before the modern age** (`world-conquest.js`): until the dynasty's country reaches 1900 the detailed conflict rules do not run. A light yearly process lets strong, advanced states take weaker ones (same continent, or overseas once they are 50 development years ahead and past 1500) and lets subject countries break free. The same process writes the history of the world before the game starts, so a game that starts in the Global Age already has its own map of empires.
-- Protections: the light process never takes the dynasty's own country nor its three neighbour kingdoms (the old war rules are played against them), and the dynasty's country only expands by itself while the player is not governing it. From 1900 on the existing rules take over unchanged.
+- Protections: the light process never takes the three neighbour kingdoms (the old war rules are played against them), and the dynasty's country only expands by itself while the player is not governing it. From 1900 on the existing rules take over. Since 0.7.1 the dynasty's own country can fall, with the limits of section 11.
 - In war, a country ahead of the world average fights with better arms (up to ±10 strength).
 
 ## 5. Population model 2 (owner decision P4)
@@ -75,5 +75,54 @@ Used by every game started from 0.7 on (both kinds of world). Growth follows eac
 ## 10. Open decisions for the owner
 
 - **How different should worlds be?** Today the slowest and fastest 2% of worlds are about 290 years behind/410 ahead in calendar 2000. (a) keep; (b) narrower (about ±150): safer, less surprising; (c) wider. Recommendation: keep, play a few worlds, then decide.
-- **Should the home country be allowed to fall under foreign rule before 1900?** Today no (it would lock the feudal game). Recommendation: keep.
+- ~~Should the home country be allowed to fall under foreign rule before 1900?~~ Decided on 2026-11-29: yes, with a way to recover it (section 11).
 - **Default for new games**: a world of its own (today) or recorded history. Recommendation: keep the new default; the owner asked for it.
+
+## 11. Foreign rule and the way back (Beta 0.7.1)
+
+Owner decisions of 2026-11-29: the dynasty's country may fall under foreign rule, there must be a way to recover it, and the player must be able to take countries before 1900. Worlds of their own only.
+
+### When the country can fall
+
+- Never in the first 20 years of a game (`H.conquest.grace`), never while it is at war, and not for 10 years after any attack on it or 15 after a liberation (`H.conquest.safeUntil(s)`; the same rule holds from 1900 on for the "home crisis" of the international layer).
+- Before 1900 the attacker comes from the light imperial process (a strong state picks a target within reach). The family does not govern: one roll on the difference of strength. The player governs (`G.authority`): the event `world.invasion` asks. Fight starts a war of the conflict system; tribute costs public funds and buys a 10-year truce; a friendly power (treaty, alliance or trust of 60 or more; it loses 10 trust) gives the war a head start of 25; submitting ends it at once.
+- From 1900 on the existing conflict rules decide, as before.
+
+### Soft occupation (`acquire` for the home country)
+
+Kept: home, trade, gold, property, lands, army, titles up to duke, family, colonies, bank. Lost: the crown (king becomes duke, the crown province leaves), offices of state and candidacies, vassal ties, any private war. Closed while it lasts: claiming the throne, private wars, state actions. `allowsFeudal` stays true so the feudal game goes on. Tribute (`H.conquest.tribute`): `cost(2 + 2 × rank)` plus 25% of `H.realmNet` when positive; it is part of `H.extraNet` and has its own line in the accounts.
+
+Recorded history keeps the hard rule of 0.5 (titles and lands wiped), because that is what the regression guard compares.
+
+### Ways back
+
+| Way | Rule | Measured (private family, bot) |
+|---|---|---|
+| Peaceful campaign | one a year, `cost(20)` gold, +8 pressure; free at 95; pressure starts at 40; yearly wear is never worse than −3 for the home country | free after 4 … 8 … 11 years (minimum … median … 90%) |
+| Armed revolt | `cost(60)` gold, once every 10 years; odds = 12% + pressure/250 + strength difference/80 + banners (up to 12%) + 10% if the ruler is at war + ruler's instability, between 8% and 85%, shown before the choice; failure: −25 pressure, −15 prestige, −15 health, 20% forced move | with a rising whenever allowed: 6 … 11 … 48 years; 5 of 37 liberations by the rising itself |
+| Waiting | pressure wanders with the ruler's weakness; a weak ruler can also simply lose the country | 8 … 25 … 175 years; 10 of 35 never freed before the end of the run |
+
+A fourth way (help from a rival power) is not built.
+
+### Taking countries before 1900
+
+- `conquest_war` (Politics, and Sovereignty pane): governing player, no other war, `cost(80)` public funds, target within reach (`H.conquest.reach`: same continent, or overseas once the home country is past 1500 and 50 development years ahead), not protected by truce, treaty or alliance. In feudal regimes the three neighbour kingdoms are excluded: they are fought county by county with the old rules.
+- The war is one conflict of the conflict system, stepped once a year before 1900 only for the home country (`step` in `world-beta.js`). Decisive advantage at ±45; the player settles with `conquest_settle` from the second year (`cost(160)` public funds); a chance peace is suspended while a governing player holds the decisive advantage; eight years at most.
+- A neighbour kingdom whose last county is taken becomes a domain of the home country (`annexedKingdom`); if it breaks free the counties leave the family (`reverted`).
+- Subject countries are administered with the existing actions (reconstruction, autonomy, restore independence).
+
+### Wars of conquest, measured
+
+`node tools/balance/conquest-wars.cjs --worlds=42`: the family is crowned by hand at the start, every country on offer is attacked on a copy of the game, the player settles as soon as allowed and never mobilises or sues for peace (227 wars).
+
+| Words shown before the choice | Wars | Conquered | Plain peace | Own country lost |
+|---|---|---|---|---|
+| You are far stronger | 45 | 60% | 40% | 0% |
+| You are stronger | 51 | 14% | 86% | 0% |
+| An even match | 52 | 0% | 98% | 2% |
+| They are stronger | 46 | 0% | 85% | 15% |
+| They are far stronger | 33 | 0% | 12% | 88% |
+
+### Not measured
+
+How large an empire a patient governing player can build over a whole reign, and how the invasion event feels to a human. Both need play.

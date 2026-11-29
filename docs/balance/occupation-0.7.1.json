@@ -1,0 +1,70 @@
+{
+ "games": 80,
+ "maxYears": 400,
+ "policies": {
+  "wait": {
+   "years": 23452,
+   "falls": 35,
+   "gamesWithFall": 26,
+   "fallsPer100Years": 0.15,
+   "shareOfYearsOccupied": 0.082,
+   "freed": 25,
+   "stillOccupiedAtEnd": 10,
+   "yearsUnderRule": {
+    "min": 8,
+    "median": 25,
+    "p90": 175,
+    "max": 206
+   },
+   "freedBy": {
+    "independence movement": 22,
+    "the rule of Netherlands weakened": 1,
+    "the rule of France weakened": 1,
+    "the rule of Austria weakened": 1
+   },
+   "dynastiesEnded": 2,
+   "errors": []
+  },
+  "campaign": {
+   "years": 23231,
+   "falls": 41,
+   "gamesWithFall": 26,
+   "fallsPer100Years": 0.18,
+   "shareOfYearsOccupied": 0.013,
+   "freed": 39,
+   "stillOccupiedAtEnd": 2,
+   "yearsUnderRule": {
+    "min": 4,
+    "median": 8,
+    "p90": 11,
+    "max": 19
+   },
+   "freedBy": {
+    "independence movement": 39
+   },
+   "dynastiesEnded": 1,
+   "errors": []
+  },
+  "revolt": {
+   "years": 23487,
+   "falls": 40,
+   "gamesWithFall": 26,
+   "fallsPer100Years": 0.17,
+   "shareOfYearsOccupied": 0.045,
+   "freed": 37,
+   "stillOccupiedAtEnd": 3,
+   "yearsUnderRule": {
+    "min": 6,
+    "median": 11,
+    "p90": 48,
+    "max": 138
+   },
+   "freedBy": {
+    "independence movement": 32,
+    "armed uprising": 5
+   },
+   "dynastiesEnded": 1,
+   "errors": []
+  }
+ }
+}
