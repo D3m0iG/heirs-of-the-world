@@ -801,3 +801,8 @@ body{background:radial-gradient(circle at top,#1d3227 0,#0e1c16 60%,#09120f 100%
 .v9-older>summary{min-height:44px;display:flex;align-items:center;padding:var(--sp-2) var(--sp-4);border:1px dashed #9c7943;border-radius:var(--radius-sm);cursor:pointer;color:#f1d8a2}
 .v9-older[open]>summary{margin-bottom:var(--sp-3)}
 .v10-version{margin:var(--sp-5) 0 var(--sp-3);padding:0;border:0;background:none;box-shadow:none;text-align:center;font-size:var(--fs-80);color:var(--ink-2)}
+
+/* 0.6 country map */
+.cmap g[role=button]:focus-visible circle:nth-of-type(2){stroke:var(--focus);stroke-width:2;}
+.cmap-ctl{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-2);}
+.cmap-ctl button{min-width:44px;min-height:44px;}

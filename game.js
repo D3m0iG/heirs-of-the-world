@@ -663,7 +663,7 @@ function modernPortraitEra(p){
     }).join('');
     return '<div class="realm-groups" role="group" aria-label="Realm sections">' + groups + '</div><div class="v5-subnav k7-nav realm-sub" role="group" aria-label="' + h(cur[1]) + '">' + subs + '</div>';
   }
-  function k7Realm(p){var parts=v5Parts(realmHTML()),nav=[['map','Settlements'],['atlas','World atlas'],['living','Living world'],['territory','Territories'],['sovereignty','Sovereignty'],['government','Government'],['budget','State budget'],['federation','Federations'],['technology','Technology'],['space','Space'],['standing','Standing'],['diplomacy','Diplomacy'],['crown','Crown'],['military','Military']];var take=function(t){return v5Sections(parts,function(x){return t.indexOf(x.title)>=0;});},actions=function(ids){return '<div class="k7-actionlist">'+ids.map(function(id){return k7Button(id);}).join('')+'</div>';},content='';if(realmLock(p))content=realmLockedCard(p);else if(p==='military'&&S.year>=1900&&S.betaWorld)content=modernMilitaryPanel()+(S.realm.war?take(['Your lands and court'])+actions(['army','war','campaign','claim']):'');else if(p==='living')content=v8Fold(livingPanel(),function(t){return t==='Regional development'?{note:foldCount('.kv','locality','localities')}:t==='World population'?{note:foldCount('div[style]','state','states')}:t==='Development chronicle'?{note:'latest 20'}:null;});else if(p==='sovereignty')content=sovereigntyPanel()||'<section class="card"><p>Available for real-world dynasties.</p></section>';else if(p==='government')content=governmentPanel();else if(p==='budget')content=stateBudgetPanel();else if(p==='federation')content=federationPanel();else if(p==='technology')content=technologyPanel();else if(p==='space')content=spacePanel();else if(p==='diplomacy'&&H.globalPower.ensure(S))content=internationalPanel();else if(p==='atlas')content=worldReference()||'<section class="card"><p>World atlas is available in real-world dynasties.</p></section>';else if(p==='map')content='<section class="card"><h2 class="sh">'+h(H.geo.normalize(S.geography)?H.geo.countryName(S.geography)+' · Settlement map':'The kingdom of Aldermere')+'</h2>'+(H.geo.normalize(S.geography)?mapSVG():k7Terrain(mapSVG(),false))+'<p class="k7-panelnote">'+(H.geo.normalize(S.geography)?'Real relative positions and straight-line distances. Travel costs and political rules still use the original simulation.':'Tap a settlement to inspect trade and travel options. Road distances are in leagues.')+'</p></section>'+k7Places()+v5Sections(parts,function(x){return x.title===H.eraOf(S).name;});else if(p==='territory'&&H.world.model(S.geography))content=v8Fold(worldTerritoryPanel(),function(t,i){return i>=2?{note:foldCount('[data-a="prov"]','territory','territories')}:null;})+actions(['fief','governor']);else if(p==='territory')content=H.realmActive(S)?'<section class="card"><h2 class="sh">The continent</h2>'+k7Terrain(provMapSVG(),true)+'<div class="legend small"><span><i class="p-me"></i>Yours</span><span><i class="p-crown"></i>Crown</span><span><i class="p-valdrenne"></i>Valdrenne</span><span><i class="p-korvath"></i>Korvath</span><span><i class="p-ostmar"></i>Ostmar</span></div><p class="k7-panelnote">Select a province to inspect ownership, taxes and available actions.</p></section>'+actions(['fief','governor']):'<section class="card"><h3>Territories are not yet available</h3><p class="muted">Rise to Gentry or acquire a county to unlock the continental map.</p></section>'+actions(['fief']);else if((p==='crown'||p==='military'||p==='diplomacy')&&!H.politics.allowsFeudal(S))content='<section class="card"><h2 class="sh">'+h(p==='crown'?'Constitutional powers':p==='military'?'National defence':'Foreign affairs')+'</h2><p class="muted">Feudal powers are unavailable under this regime. Use Government for political decisions; modern national military institutions remain in development.</p><button class="primary" data-a="v5pane" data-v="government">Open Government</button></section>';else if(p==='standing')content=take(['Houses of the region','Social rank','Offices'])+v5ActionPanel('Standing');else if(p==='diplomacy')content=take(['Foreign courts'])+actions(['diplomacy','intel','treat','alliance','intrigue'])||'';else if(p==='military')content=take(['Your lands and court'])+actions(['army','war','campaign','claim']);else content=take(['Your lands and court'])+v5ActionPanel('Crown');if((p==='diplomacy'||p==='military')&&!content.replace(/<[^>]+>/g,'').trim())content='<section class="card"><p class="muted">No available decisions at your current rank or era.</p></section>';return '<main class="pad stack v5-other">'+v5PageTitle('The Realm','Explore, govern and build your legacy.')+realmNav(nav,p)+content+'</main>';}
+  function k7Realm(p){var parts=v5Parts(realmHTML()),nav=[['map','Settlements'],['atlas','World atlas'],['living','Living world'],['territory','Territories'],['sovereignty','Sovereignty'],['government','Government'],['budget','State budget'],['federation','Federations'],['technology','Technology'],['space','Space'],['standing','Standing'],['diplomacy','Diplomacy'],['crown','Crown'],['military','Military']];var take=function(t){return v5Sections(parts,function(x){return t.indexOf(x.title)>=0;});},actions=function(ids){return '<div class="k7-actionlist">'+ids.map(function(id){return k7Button(id);}).join('')+'</div>';},content='';if(realmLock(p))content=realmLockedCard(p);else if(p==='military'&&S.year>=1900&&S.betaWorld)content=modernMilitaryPanel()+(S.realm.war?take(['Your lands and court'])+actions(['army','war','campaign','claim']):'');else if(p==='living')content=v8Fold(livingPanel(),function(t){return t==='Regional development'?{note:foldCount('.kv','locality','localities')}:t==='World population'?{note:foldCount('div[style]','state','states')}:t==='Development chronicle'?{note:'latest 20'}:null;});else if(p==='sovereignty')content=sovereigntyPanel()||'<section class="card"><p>Available for real-world dynasties.</p></section>';else if(p==='government')content=governmentPanel();else if(p==='budget')content=stateBudgetPanel();else if(p==='federation')content=federationPanel();else if(p==='technology')content=technologyPanel();else if(p==='space')content=spacePanel();else if(p==='diplomacy'&&H.globalPower.ensure(S))content=internationalPanel();else if(p==='atlas')content=worldReference()||'<section class="card"><p>World atlas is available in real-world dynasties.</p></section>';else if(p==='map')content='<section class="card"><h2 class="sh">'+h(H.geo.normalize(S.geography)?H.geo.countryName(S.geography)+' · Settlement map':'The kingdom of Aldermere')+'</h2>'+(H.geo.normalize(S.geography)?mapSVG():k7Terrain(mapSVG(),false))+'<p class="k7-panelnote">'+(H.geo.normalize(S.geography)?'Real relative positions and straight-line distances. Travel costs and political rules still use the original simulation.':'Tap a settlement to inspect trade and travel options. Road distances are in leagues.')+'</p></section>'+(H.geo.normalize(S.geography)?'<section class="card"><h2 class="sh">Every locality of '+h(H.geo.countryName(S.geography))+'</h2>'+countryMap()+'</section>':'')+k7Places()+v5Sections(parts,function(x){return x.title===H.eraOf(S).name;});else if(p==='territory'&&H.world.model(S.geography))content=v8Fold(worldTerritoryPanel(),function(t,i){return i>=2?{note:foldCount('[data-a="prov"]','territory','territories')}:null;})+actions(['fief','governor']);else if(p==='territory')content=H.realmActive(S)?'<section class="card"><h2 class="sh">The continent</h2>'+k7Terrain(provMapSVG(),true)+'<div class="legend small"><span><i class="p-me"></i>Yours</span><span><i class="p-crown"></i>Crown</span><span><i class="p-valdrenne"></i>Valdrenne</span><span><i class="p-korvath"></i>Korvath</span><span><i class="p-ostmar"></i>Ostmar</span></div><p class="k7-panelnote">Select a province to inspect ownership, taxes and available actions.</p></section>'+actions(['fief','governor']):'<section class="card"><h3>Territories are not yet available</h3><p class="muted">Rise to Gentry or acquire a county to unlock the continental map.</p></section>'+actions(['fief']);else if((p==='crown'||p==='military'||p==='diplomacy')&&!H.politics.allowsFeudal(S))content='<section class="card"><h2 class="sh">'+h(p==='crown'?'Constitutional powers':p==='military'?'National defence':'Foreign affairs')+'</h2><p class="muted">Feudal powers are unavailable under this regime. Use Government for political decisions; modern national military institutions remain in development.</p><button class="primary" data-a="v5pane" data-v="government">Open Government</button></section>';else if(p==='standing')content=take(['Houses of the region','Social rank','Offices'])+v5ActionPanel('Standing');else if(p==='diplomacy')content=take(['Foreign courts'])+actions(['diplomacy','intel','treat','alliance','intrigue'])||'';else if(p==='military')content=take(['Your lands and court'])+actions(['army','war','campaign','claim']);else content=take(['Your lands and court'])+v5ActionPanel('Crown');if((p==='diplomacy'||p==='military')&&!content.replace(/<[^>]+>/g,'').trim())content='<section class="card"><p class="muted">No available decisions at your current rank or era.</p></section>';return '<main class="pad stack v5-other">'+v5PageTitle('The Realm','Explore, govern and build your legacy.')+realmNav(nav,p)+content+'</main>';}
   /* 0.4.3: when a Confirm button is disabled, say why next to it */
   function confirmWhy(a,o){if(a.on&&o.on)return '';return '<p class="form-error" id="confirm-why" role="status">'+h(S.acts<=0?'No actions left this year.':((o.why||a.why||'This is not available right now.')))+'</p>';}
   function k7Confirm(){var a=H.listActions(S).find(function(a){return a.id===sheet.id;}),o=a&&a.choice&&a.choice.find(function(o){return String(o.arg)===String(sheet.arg);});if(!o)return '<h2 id="sheet-title">Decision unavailable</h2>'+closeBtn();return '<h2 id="sheet-title">'+h(o.name)+'</h2><div class="card"><p>'+h(o.det)+'</p><p class="small muted">'+h(o.note||'')+'</p>'+confirmWhy(a,o)+'<button class="primary" data-a="pick" data-v="'+h(o.arg)+'"'+(a.on&&o.on?'':' disabled aria-describedby="confirm-why"')+'>Confirm · 1 action</button></div>'+closeBtn('Cancel');}
@@ -797,6 +797,100 @@ function modernPortraitEra(p){
     if(anyNudged)out+='<text x="6" y="214" font-size="7" fill="#b8c4b0">Very close places are drawn slightly apart.</text>';
     out+='<g transform="translate(297 19)" fill="#e1cfa0"><text x="0" y="-3" text-anchor="middle" font-size="9">N</text><path d="M0 0L-4 12L0 9L4 12Z"/></g></svg>';
     return out;
+  }
+  /* ---- 0.6: country map. Every locality of the country, with zoom, pan and clustering. Display only. ---- */
+  var cmap={z:1,cx:160,cy:120,country:null};
+  var CMAP_Z=[1,2,4,8,16,32,64];
+  function cmapPoints(){
+    var g=H.geo.normalize(S.geography),act=H.geo.places(g),all=H.geo.list(g.country).slice();
+    act.forEach(function(p){if(!all.some(function(x){return x.id===p.id;}))all.push(p);});
+    var lat0=all.reduce(function(n,p){return n+p.lat;},0)/all.length,cos=Math.cos(lat0*Math.PI/180);
+    var xs=all.map(function(p){return p.lon*cos;}),ys=all.map(function(p){return p.lat;});
+    var loX=Math.min.apply(null,xs),hiX=Math.max.apply(null,xs),loY=Math.min.apply(null,ys),hiY=Math.max.apply(null,ys);
+    var scale=Math.min(284/Math.max(.001,hiX-loX),204/Math.max(.001,hiY-loY));
+    return all.map(function(p,i){var a=act.find(function(x){return x.id===p.id;});return {p:p,active:!!a,here:!!a&&a.slot===S.place,bx:160+(xs[i]-(loX+hiX)/2)*scale,by:120-(ys[i]-(loY+hiY)/2)*scale};});
+  }
+  function cmapClamp(){var half=160/cmap.z,halfY=120/cmap.z;cmap.cx=Math.max(half,Math.min(320-half,cmap.cx));cmap.cy=Math.max(halfY,Math.min(240-halfY,cmap.cy));}
+  function cmapClusters(){
+    var z=cmap.z,pts=cmapPoints().map(function(q){q.x=(q.bx-cmap.cx)*z+160;q.y=(q.by-cmap.cy)*z+120;return q;});
+    var rank={highcrest:3,merrowport:2,stonebridge:1,hollowford:0};
+    pts.sort(function(a,b){return (b.here-a.here)||(b.active-a.active)||(rank[b.p.slot]-rank[a.p.slot])||(a.p.id<b.p.id?-1:1);});
+    var cl=[],vis=pts.filter(function(q){return !(q.x<-10||q.x>330||q.y<-10||q.y>250);});
+    /* known places first. Very close ones (a suburb and its city) are drawn slightly apart so each can be tapped; zooming in shows the real layout */
+    var act=vis.filter(function(q){return q.active;}).map(function(q){return {x:q.x,y:q.y,bx:q.bx,by:q.by,active:true,here:q.here,items:[q]};});
+    for(var it=0;it<40;it++){var moved=false;for(var i=0;i<act.length;i++)for(var j=i+1;j<act.length;j++){var dx=act[j].x-act[i].x,dy=act[j].y-act[i].y,d=Math.sqrt(dx*dx+dy*dy);if(d>=17.99)continue;if(d<.001){dx=Math.cos(i*2+j);dy=Math.sin(i*2+j);d=1;}var push=(18-d)/2+.05;act[i].x-=dx/d*push;act[i].y-=dy/d*push;act[j].x+=dx/d*push;act[j].y+=dy/d*push;moved=true;}
+      act.forEach(function(c){c.x=Math.max(10,Math.min(310,c.x));c.y=Math.max(12,Math.min(228,c.y));});if(!moved)break;}
+    /* the "+n" badge of a known place sits on the side away from the nearest other known place */
+    act.forEach(function(c){var near=null,nd=1e9;act.forEach(function(o){if(o===c)return;var d=Math.hypot(o.x-c.x,o.y-c.y);if(d<nd){nd=d;near=o;}});
+      var ux=.75,uy=-.66;if(near&&nd<40){ux=(c.x-near.x)/Math.max(.001,nd);uy=(c.y-near.y)/Math.max(.001,nd);}
+      c.badge={x:Math.max(8,Math.min(312,c.x+ux*12)),y:Math.max(8,Math.min(232,c.y+uy*12))};cl.push(c);});
+    vis.forEach(function(q){
+      if(q.active)return;
+      var hit=cl.find(function(c){var dx=c.x-q.x,dy=c.y-q.y;if(c.active)return dx*dx+dy*dy<15*15||Math.hypot(c.badge.x-q.x,c.badge.y-q.y)<15;return dx*dx+dy*dy<19*19;});
+      if(hit)hit.items.push(q);else cl.push({x:q.x,y:q.y,bx:q.bx,by:q.by,active:false,here:false,items:[q]});
+    });
+    return cl;
+  }
+  function countryMap(){
+    var g=H.geo.normalize(S.geography);if(cmap.country!==g.country+'|'+S.seed){cmap={z:1,cx:160,cy:120,country:g.country+'|'+S.seed};}
+    cmapClamp();var cl=cmapClusters(),total=H.geo.list(g.country).length,zi=CMAP_Z.indexOf(cmap.z),maxed=zi===CMAP_Z.length-1;
+    var out='<svg class="kmap cmap" viewBox="0 0 320 240" role="group" aria-label="Map of every locality in '+h(H.geo.countryName(g))+'" style="background:#293e32;border-radius:10px">';
+    for(var x=20;x<320;x+=40)out+='<path d="M'+x+' 0V240" stroke="#607367" stroke-width=".5" opacity=".45"/>';
+    for(var y=20;y<240;y+=40)out+='<path d="M0 '+y+'H320" stroke="#607367" stroke-width=".5" opacity=".45"/>';
+    var placed=[],marks=cl.map(function(c){return c.items.length>1&&!c.active?{l:c.x-9,r:c.x+9,t:c.y-9,b:c.y+9}:{l:c.x-6,r:c.x+6,t:c.y-6,b:c.y+6};});
+    cl.forEach(function(c){if(c.active&&c.items.length>1)placed.push({l:c.badge.x-7,r:c.badge.x+7,t:c.badge.y-7,b:c.badge.y+7});});
+    function lhit(a,b){return a.l<b.r&&a.r>b.l&&a.t<b.b&&a.b>b.t;}
+    function label(c,name,must){var w=name.length*(must?5:4.6)+6,cand=[[0,15],[0,-9],[w/2+9,3],[-w/2-9,3],[0,26],[0,-20],[-w/2-9,14],[w/2+9,14],[-w/2-9,-9],[0,37],[0,-31]],best=null;
+      for(var i=0;i<cand.length;i++){var lx=Math.max(w/2+2,Math.min(318-w/2,c.x+cand[i][0])),ly=Math.max(11,Math.min(236,c.y+cand[i][1])),box={l:lx-w/2,r:lx+w/2,t:ly-8,b:ly+3},n=0;
+        placed.forEach(function(q){if(lhit(box,q))n+=2;});marks.forEach(function(m){if(m!==marks[cl.indexOf(c)]&&lhit(box,m))n+=1;});
+        if(!best||n<best.n)best={x:lx,y:ly,n:n,box:box};if(!n)break;}
+      if(best.n&&!must)return '';placed.push(best.box);
+      return '<text x="'+best.x.toFixed(1)+'" y="'+best.y.toFixed(1)+'" fill="'+(must?'#fff1d2':'#d5dcc8')+'" font-size="'+(must?8.5:7.5)+'" text-anchor="middle" paint-order="stroke" stroke="#293e32" stroke-width="2.2">'+h(name)+'</text>';}
+    var body='';
+    cl.forEach(function(c){
+      var first=c.items[0],n=c.items.length,cx=c.x.toFixed(1),cy=c.y.toFixed(1);
+      if(c.active){
+        body+='<g data-a="town" data-v="'+h(first.p.slot)+'" role="button" tabindex="0" aria-label="'+h(first.p.name+(c.here?', you are here':', one of your known places'))+'"><circle cx="'+cx+'" cy="'+cy+'" r="13" fill="transparent"/><circle cx="'+cx+'" cy="'+cy+'" r="'+(c.here?6:4.5)+'" fill="'+(c.here?'#f0c66b':'#d8dcc2')+'" stroke="#17281d" stroke-width="1.5"/>'+label(c,first.p.name,true)+'</g>';
+        if(n>1)body+='<g data-a="cmapz" data-v="'+c.bx.toFixed(2)+','+c.by.toFixed(2)+'" role="button" tabindex="0" aria-label="'+(n-1)+' more localities near '+h(first.p.name)+(maxed?', list them':', zoom in')+'"><circle cx="'+c.badge.x.toFixed(1)+'" cy="'+c.badge.y.toFixed(1)+'" r="6.5" fill="#3d5a48" stroke="#c6a76c" stroke-width="1"/><text x="'+c.badge.x.toFixed(1)+'" y="'+(c.badge.y+2.6).toFixed(1)+'" font-size="7" fill="#fff1d2" text-anchor="middle">+'+(n-1)+'</text></g>';
+      }else if(n>1){
+        body+='<g data-a="cmapz" data-v="'+c.bx.toFixed(2)+','+c.by.toFixed(2)+'" role="button" tabindex="0" aria-label="'+n+' localities'+(maxed?', list them':', zoom in')+'"><circle cx="'+cx+'" cy="'+cy+'" r="13" fill="transparent"/><circle cx="'+cx+'" cy="'+cy+'" r="8" fill="#3d5a48" stroke="#c6a76c" stroke-width="1.2"/><text x="'+cx+'" y="'+(c.y+2.8).toFixed(1)+'" font-size="8" fill="#fff1d2" text-anchor="middle">'+n+'</text></g>';
+      }else{
+        var big=first.p.slot==='highcrest'||first.p.slot==='merrowport';
+        body+='<g data-a="loc" data-v="'+h(first.p.id)+'" role="button" tabindex="0" aria-label="'+h(first.p.name+', '+H.geo.kindLabel(g,first.p).toLowerCase())+'"><circle cx="'+cx+'" cy="'+cy+'" r="11" fill="transparent"/><circle cx="'+cx+'" cy="'+cy+'" r="'+(big?3.4:2.6)+'" fill="#9fb6a2" stroke="#17281d" stroke-width="1"/>'+label(c,first.p.name,false)+'</g>';
+      }
+    });
+    out+=body+'<g transform="translate(303 17)" fill="#e1cfa0"><text x="0" y="-3" text-anchor="middle" font-size="9">N</text><path d="M0 0L-4 12L0 9L4 12Z"/></g></svg>';
+    var b=function(v,l,aria,off){return '<button type="button" class="ghost small" data-a="cmap" data-v="'+v+'" aria-label="'+aria+'"'+(off?' disabled':'')+'>'+l+'</button>';};
+    out+='<div class="cmap-ctl" role="group" aria-label="Map controls">'+b('in','+','Zoom in',maxed)+b('out','−','Zoom out',zi===0)+b('l','◀','Move west',zi===0)+b('u','▲','Move north',zi===0)+b('d','▼','Move south',zi===0)+b('r','▶','Move east',zi===0)+b('reset','Whole country','Show the whole country',zi===0)+'</div>';
+    out+='<p class="k7-panelnote">'+total+' localities · zoom ×'+cmap.z+'. Gold: where you live. Pale: your known places. Numbers: several localities close together — tap to zoom in.</p>';
+    return out;
+  }
+  function cmapAct(v){
+    var zi=CMAP_Z.indexOf(cmap.z),step=80/cmap.z;
+    if(v==='in'&&zi<CMAP_Z.length-1)cmap.z=CMAP_Z[zi+1];else if(v==='out'&&zi>0)cmap.z=CMAP_Z[zi-1];
+    else if(v==='l')cmap.cx-=step;else if(v==='r')cmap.cx+=step;else if(v==='u')cmap.cy-=step;else if(v==='d')cmap.cy+=step;
+    else if(v==='reset'){cmap.z=1;cmap.cx=160;cmap.cy=120;}
+    cmapClamp();
+  }
+  function cmapZoomTo(v){
+    var q=v.split(','),bx=Number(q[0]),by=Number(q[1]),zi=CMAP_Z.indexOf(cmap.z);
+    if(zi>=CMAP_Z.length-1){cmap.cx=bx;cmap.cy=by;cmapClamp();var c=cmapClusters().find(function(c){return Math.abs(c.bx-bx)<.02&&Math.abs(c.by-by)<.02;});
+      sheet={type:'loclist',ids:c?c.items.filter(function(i){return !i.active;}).map(function(i){return i.p.id;}):[]};return;}
+    cmap.z=CMAP_Z[zi+1];cmap.cx=bx;cmap.cy=by;cmapClamp();
+  }
+  function localitySheet(){
+    var g=H.geo.normalize(S.geography),p=H.geo.resolve(g.country,sheet.id);if(!p)return closeBtn();
+    var era=H.eraOf(S),v=H.living.view(S,p.id),me=H.geo.current(S),lab=H.geo.kindLabel(g,p),T=H.PLACES[p.slot],old=H.geo.places(g).find(function(x){return x.slot===p.slot;});
+    var a=k7Action('resettle'),o=a&&a.choice.find(function(x){return x.arg===p.id;});
+    var out='<h2 id="sheet-title">'+h(p.name)+'</h2><p class="small muted">'+h(lab+' · '+p.region+' · '+Math.round(H.geo.km(me,p))+' km direct from '+me.name)+'</p>'+(window.HOTWVisual?window.HOTWVisual.settlement(era.id,p.slot,v?v.population:undefined,true):'')+'<p class="small muted">Illustrative settlement · architecture and scale reflect the simulated era and population.</p>';
+    if(v)out+='<section class="card"><h3>Local development</h3><dl class="kv"><dt>Settlement type</dt><dd>'+H.living.kind(v)+'</dd><dt>Population</dt><dd>'+num(v.population)+'</dd><dt>Unemployment</dt><dd>'+v.unemployment+'%</dd><dt>Housing pressure</dt><dd>'+v.housingPressure+'%</dd></dl><p class="small muted">'+(v.derived?'Estimated from the national figures; it gets its own history once your family settles here.':'Your family has lived here: this place keeps its own history.')+' Fictional figures, not census data.</p></section>';
+    out+='<div class="card"><dl class="kv"><dt>Life here</dt><dd>Trades and prices of a '+h(T.kind.toLowerCase())+' (prices ×'+T.prices.toFixed(2)+')</dd><dt>If you settle</dt><dd>'+h(p.name)+' becomes your known '+h(lab.toLowerCase())+' instead of '+h(old.name)+'</dd></dl></div>';
+    if(o)out+='<div class="list"><button type="button" class="row" data-a="townact" data-v="resettle:'+h(p.id)+'"'+(o.on&&S.acts>0?'':' disabled')+'><span class="rt"><span class="rn">Settle here</span><span class="rd">'+h(S.acts<=0?'No actions left this year':o.on?o.det:o.why)+'</span></span><span class="go">›</span></button></div><p class="note">Uses one of this year\'s actions. You sell your house for 60% of its price; your workshop, buildings, guild, council seat and rivals stay behind.</p>';
+    return out+closeBtn();
+  }
+  function localityListSheet(){
+    var g=H.geo.normalize(S.geography),me=H.geo.current(S),ps=(sheet.ids||[]).map(function(id){return H.geo.resolve(g.country,id);}).filter(Boolean);
+    return '<h2 id="sheet-title">Localities here</h2><p class="small muted">These places are too close together to draw apart.</p><div class="list">'+ps.map(function(p){return '<button type="button" class="row" data-a="loc" data-v="'+h(p.id)+'"><span class="rt"><span class="rn">'+h(p.name)+'</span><span class="rd">'+h(H.geo.kindLabel(g,p)+' · '+p.region+' · '+Math.round(H.geo.km(me,p))+' km')+'</span></span><span class="go">›</span></button>';}).join('')+'</div>'+closeBtn();
   }
   function distanceLabel(a,b){return S&&H.geo.normalize(S.geography)?H.geo.distance(S.geography,a,b)+' km direct':H.dist(a,b)+' leagues';}
   function mapSVG() {
@@ -1022,6 +1116,8 @@ function modernPortraitEra(p){
     else if (t === 'newgame') o = newGameSheet();
     else if (t === 'legacy') o = legacySheet();
     else if (t === 'town') o = townSheet();
+    else if (t === 'locality') o = localitySheet();
+    else if (t === 'loclist') o = localityListSheet();
     else if (t === 'prov') o = provSheet();
     else if (t === 'goals') o = goalsSheet();
     else if (t === 'armsheet') o = armsSheet();
@@ -1430,6 +1526,9 @@ function modernPortraitEra(p){
     if (a === 'close') { sheet = null; render(); return; }
     if (a === 'talent') { if (H.pickTalent(S, v)) { save(); render(); } return; }
     if (a === 'town') { sheet = { type: 'town', id: v }; render(); return; }
+    if (a === 'loc') { sheet = { type: 'locality', id: v }; render(); return; }
+    if (a === 'cmap') { cmapAct(v); render(); var keep=document.querySelector('[data-a="cmap"][data-v="'+v+'"]'); if(keep&&!keep.disabled)keep.focus(); return; }
+    if (a === 'cmapz') { cmapZoomTo(v); render(); return; }
     if (a === 'prov') { sheet = { type: 'prov', id: v }; render(); return; }
     if (a === 'townact') {
       var ci = v.indexOf(':'), tp = [v.slice(0, ci), v.slice(ci + 1)]; mark = S.n;
@@ -1561,6 +1660,7 @@ function modernPortraitEra(p){
   document.addEventListener('keydown', function (ev) {
     var tg = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-a');
     if ((tg==='town'||tg==='prov') && ev.target.tagName.toLowerCase()==='g' && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); sheet = { type: tg, id: ev.target.getAttribute('data-v') }; render(); return; }
+    if ((tg==='loc'||tg==='cmapz') && ev.target.tagName.toLowerCase()==='g' && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); if(tg==='loc')sheet = { type: 'locality', id: ev.target.getAttribute('data-v') }; else cmapZoomTo(ev.target.getAttribute('data-v')); render(); return; }
     if (veil.hidden) return;
     if (ev.key === 'Escape' && !sheetEl.getAttribute('data-forced')) {
       var n = S && S.notices.length;
