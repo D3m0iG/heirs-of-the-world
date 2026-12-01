@@ -168,7 +168,8 @@ const Wk=await import(pathToFileURL(path.join(__dirname,'..','server','worker.js
   bad('broken JSON','{"verdict":"project",','JSON');
   bad('not an object',[1,2],'not an object');
   bad('an unknown verdict',{verdict:'grant',reply:'Here is your gold.'},'verdict');
-  bad('no reply',{verdict:'refuse',reason:'era'},'reply');
+  ok(W.validate(s,{verdict:'refuse',reason:'era'}).offer.reply.length>10,'a missing reply is replaced by a plain line of the engine (seen once from the real model)');
+  const nr=goodProject();delete nr.reply;ok(W.validate(s,nr).offer.plan,'a project without a reply is still read');
   bad('markup in the reply',{verdict:'refuse',reason:'era',reply:'<script>x</script>'},'reply');
   bad('a link in the reply',{verdict:'refuse',reason:'era',reply:'See https://x.example'},'reply');
   bad('a reply that grants gold',Object.assign(goodProject(),{reply:'Done: you receive 500 gold for the school.'}),'grant');

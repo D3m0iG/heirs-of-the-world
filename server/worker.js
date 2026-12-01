@@ -219,7 +219,7 @@ export function wishSystemPrompt() {
     'Answer with JSON only, one object, no other text:',
     '{',
     `  "verdict": one of ${JSON.stringify(W.verdicts)},`,
-    `  "reply": string, at most ${L.reply} characters, what the game master says to the player, second person ("you"), in plain words that fit the age; never promise gold, prestige, titles or success,`,
+    `  "reply": always present, string, at most ${L.reply} characters, what the game master says to the player, second person ("you"), in plain words that fit the age; never promise gold, prestige, titles or success,`,
     '  "action": only for "action": the "id" of one entry of "actions" in the request,',
     '  "project": only for "project": {',
     `    "title": at most ${L.title} characters, the undertaking, e.g. "A bridge over the river at {place}",`,

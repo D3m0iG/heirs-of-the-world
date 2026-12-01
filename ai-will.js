@@ -226,6 +226,8 @@
     /\d[\d,.\s]*\s*(gold|coins?|ducats?|florins?|crowns?|marks?|pounds?|dollars?|euros?|shillings?|prestige|money|health)\b/i,
     /\b(you|your (house|family|dynasty|household))\b[^.!?]{0,30}\b(now (are|is|have|has|own|owns|rule|rules)|are now|is now|become|becomes|are made|is made|are crowned|is crowned|are granted|is granted|receive|receives|gain|gains|win|wins|are given|is given|are awarded|is awarded)\b[^.!?]{0,30}\b(gold|fortune|riches|wealth|money|prestige|title|throne|crown|king|queen|emperor|empress|duke|duchess|count|countess|earl|baron|baroness|lord|lady|noble|nobility|knight|knighthood|prince|princess|rank|immortal)\b/i
   ];
+  var DEFAULT_REPLY = { action: 'The game already has a way to do that. Its own choices and prices follow.', project: 'A worthy undertaking. It will take money and years; the game decides what it costs and what it brings.',
+    refuse: 'That is not something your family can do in this game.' };
   function grants(t) { return GRANTS.some(function (re) { return re.test(t); }); }
 
   function parse(raw) {
@@ -281,7 +283,9 @@
     var p = parse(raw); if (!p.r) return { why: p.why };
     var r = p.r;
     if (VERDICTS.indexOf(r.verdict) < 0) return { why: 'the answer needs verdict action, project or refuse' };
-    var reply = clean(r.reply, LIMITS.reply, true); if (!reply) return { why: 'the reply is missing or not allowed' };
+    /* a missing reply is not a risk: the engine says something plain instead (a reply that is there but not allowed is still refused) */
+    var reply = r.reply === undefined || r.reply === null || r.reply === '' ? DEFAULT_REPLY[r.verdict] : clean(r.reply, LIMITS.reply, true);
+    if (!reply) return { why: 'the reply is not allowed' };
     var adapted = clean(r.adapted, LIMITS.adapted, false); if (adapted === null) return { why: 'the note on the age is not allowed' };
     var offer = { verdict: r.verdict, reply: reply };
     if (adapted) offer.adapted = adapted;
