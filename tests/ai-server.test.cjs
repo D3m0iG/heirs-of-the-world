@@ -215,6 +215,8 @@ const body=(s,k)=>({v:1,n:k||2,ctx:H.ai.context(s,k||2)});
     ok(seen.messages[0].content.indexOf('"wish"')<0&&seen.messages[0].content.indexOf('"actions"')<0,'an events request never carries a wish');
   }finally{globalThis.fetch=realFetch;}
   ok(W.extractWish('{"title":"T","text":"First paragraph.\n\nSecond paragraph."}').text==='First paragraph.  Second paragraph.','line breaks inside a text (seen from the real model) are read as spaces');
+  {const raw='{"title": "The years of the "great frost"", "text": "Snow lay on {place} and people said "never again".", "summary": "A hard winter."}';ok(W.extractWish(raw)===null,'(straight quotes inside the prose break the JSON)');
+   const v=W.salvageChron(raw);ok(v&&v.title==='The years of the "great frost"'&&v.text.indexOf('never again')>0&&v.summary==='A hard winter.','such a chronicle answer is still read by its keys');ok(W.salvageChron('no keys here')===null&&W.salvageChron('{"title":"only a title"}')===null,'and nothing is made up when the keys are missing');}
   ok(W.extractWish('nothing here')===null&&W.extractWish('{"verdict":')===null&&W.extractWish('[1,2]')===null&&W.extractWish('{"wish":{"verdict":"refuse"}}').verdict==='refuse','an answer to a wish is one object, or nothing');
 }
 // ---------- X: the chronicle (Heirs AI 4.0) ----------
