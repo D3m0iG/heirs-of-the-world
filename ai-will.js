@@ -575,7 +575,7 @@
     var sc = screen(text);
     if (!sc.ok) { log(s, { src: 'screen', ok: false, n: 0, rej: 1, why: 'wish refused before sending: ' + sc.kind }); return Promise.resolve({ ok: false, why: sc.why, local: true, kind: sc.kind }); }
     if (w.asked >= LIMITS.wishes) return Promise.resolve({ ok: false, why: 'Enough wishes for this year. Try again next year.' });
-    if (flight || ai.busy()) return Promise.resolve({ ok: false, why: 'A request is already running.' });
+    if (flight) return Promise.resolve({ ok: false, why: 'A wish is already being read.' });      /* a request for stories may run at the same time: they touch different parts of the save */
     var name = opts.provider || ai.provider, P = ai.providers[name];
     if (P && typeof P.wish !== 'function') P = null;
     if (P && P.paid && ai.budget(s).left <= 0) P = null;

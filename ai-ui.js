@@ -195,7 +195,7 @@
     out += '<section class="v10-menu-section"><h3 class="v10-menu-heading">In your own words</h3><div class="field"><label for="ai-wish">What does your family want to do?</label>' +
       '<textarea id="ai-wish" rows="3" maxlength="' + W.LIMITS.wish[1] + '" placeholder="For example: found a school for the children of the town" autocomplete="off">' + h(draft) + '</textarea>' +
       '<p class="note">' + left + ' of ' + W.LIMITS.wishes + ' wishes left this year. ' + (demo ? 'The demo provider only recognises simple words; the game server reads wishes properly.' : 'What you write is sent to the AI server; the names of your character, house and spouse are left out.') + '</p></div>' +
-      '<button type="button" class="primary" data-a="ai-wish"' + (left && !W.busy() && !AI.busy() ? '' : ' disabled') + '>' + (W.busy() ? 'Asking…' : 'Ask the game master') + '</button>' +
+      '<button type="button" class="primary" data-a="ai-wish"' + (left && !W.busy() ? '' : ' disabled') + '>' + (W.busy() ? 'Asking…' : left ? 'Ask the game master' : 'No wishes left this year') + '</button>' +
       (w.offer ? row('ai-view', 'offer', 'The game master\'s last answer', '“' + w.offer.wish + '”') : '') + '</section>';
     if (w.projects.length) {
       out += section('Projects under way', w.projects.map(function (p) {
