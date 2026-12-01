@@ -1194,7 +1194,7 @@ function modernPortraitEra(p){
   function eventSheet() {
     /* 0.8.1: an event invented by the AI Director says so, and may only use pictures the game already has */
     var e = S.event, ai = e.data && e.data.ai && window.HOTWAI ? window.HOTWAI.art(e.data.art) : null, k=ai?ai.kind:v9Kind(e.title,'',e.id),modern=e.id.indexOf('beta_')===0;
-    return '<p class="pre">' + S.year + ' · ' + h(H.eraOf(S).short) + (ai ? ' · Living World AI' : '') + '</p><h2 id="sheet-title">' + h(e.title) + '</h2>' + (betaEventArt(ai?ai.visual:e.id)||(modern||H.modernSociety(S)?'':v9Picture(k,e.pic))) +
+    return '<p class="pre">' + S.year + (ai && Math.round(H.dy(S)) !== S.year ? ' (development ' + Math.round(H.dy(S)) + ')' : '') + ' · ' + h(H.eraOf(S).short) + (ai ? ' · Living World AI' : '') + '</p><h2 id="sheet-title">' + h(e.title) + '</h2>' + (betaEventArt(ai?ai.visual:e.id)||(modern||H.modernSociety(S)?'':v9Picture(k,e.pic))) +
       (e.text ? '<div class="v9-story">' + h(e.text) + '</div>' : '') +
       '<p class="v9-decision">Choose your response</p><div class="list v9-event-options">' + e.options.map(function (op, i) {
         var on = op.on !== false;

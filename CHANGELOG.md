@@ -1,5 +1,10 @@
 # Changelog
 
+## Beta 0.9.1 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Development year on AI events
+
+- Found in the owner's first game on a phone: an AI event in a world where the calendar year and the development year differ showed only the calendar year (1842) next to stories of the Global Age, which looked like a mistake in the age. An event invented by the AI now shows both when they differ: "1842 (development 2004) · Global · Living World AI". Events of the game itself are unchanged, so with the AI off the game still looks like Beta 0.7.1.
+- Also seen: the same game showed a continuing chapter ("What came of it") from the demo provider, as designed; real chapters come from the model.
+
 ## Beta 0.9.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 1.0: Living Events
 
 - **Stories that continue**: a choice that leaves a note ("remember") now opens a story. The next time the AI is asked for stories it is told which stories are still open (`threads`, with ids) and may write the next chapter of one (`continues`). A story runs at most three chapters, a chapter never appears in the year its story began, it is told before stories that stand alone, and an open story closes after 25 years, when memory is switched off, or when the head of the house changes. The validator refuses a chapter of a story the family does not have and a second chapter for a story that already has one waiting; the engine still rolls every number.
