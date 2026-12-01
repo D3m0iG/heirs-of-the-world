@@ -45,7 +45,6 @@ AI on/off, event frequency (reduced, normal, high, very high), story type (histo
 
 ## Open decisions (owner)
 - AI provider and model (after 0.8.2 tests); spending budget and monthly cap.
-- Where the Cloudflare Pages preview of this branch lives (needs the owner's Cloudflare account).
 - Whether AI is on by default in the AI line.
 - Merge of this line into `main`: never without the owner's word.
 
@@ -58,8 +57,8 @@ AI on/off, event frequency (reduced, normal, high, very high), story type (histo
 - AI is off by default; the player switches it on per dynasty. (Open decision below.)
 
 ## What the next block needs from the owner
-1. A Cloudflare account: a Pages project for this branch (the address where the AI edition is played) and the Worker from `server/` with `PROVIDER=mock` (costs nothing). Claude can do the clicking in the owner's browser once told to.
-2. Then, to hear a real model: which provider to try first, an API key created by the owner, and the first test budget (5 USD proposed) with the monthly cap.
+1. (Done 2026-12-01) Cloudflare: Pages project `heirs-of-the-world-ai` (production branch `ai-director`, no build step) and Worker `heirs-ai` from `server/` (root directory `server`, production branch `ai-director`, `PROVIDER=mock`, KV `heirs-ai-kv`, access code stored as the secret `ACCESS_CODES`).
+2. To hear a real model: which provider to try first, an API key created by the owner, and the first test budget (5 USD proposed) with the monthly cap.
 3. After the first real answers: Heirs AI 1.0 work proper (stories that continue over several events, more kinds of event, prompt tuning against the acceptance gates).
 
 ## Status
@@ -67,8 +66,8 @@ AI on/off, event frequency (reduced, normal, high, very high), story type (histo
 |---|---|
 | 0.8.0 isolation | done, pushed (commit e5af5e1) |
 | 0.8.1 AI Director core, demo provider, settings menu, memory (first form), tests | done 2026-12-01, pushed to `ai-director` |
-| 0.8.2 Cloudflare proxy and real model | code written and tested locally with a mock provider (`server/`, `tests/ai-server.test.cjs`, `tools/qa/ai.cjs`); **not deployed, no real model called, no money spent** |
-| Cloudflare Pages preview of this branch | not created (needs the owner's account) |
+| 0.8.2 Cloudflare proxy and real model | Worker deployed on Cloudflare with the mock provider (`https://heirs-ai.luis-baf0z.workers.dev`); tested end to end from the live game (status, wrong code refused, mock story played). **No real model called, no money spent** |
+| Cloudflare Pages preview of this branch | live at `https://heirs-of-the-world-ai.pages.dev`; every push to `ai-director` redeploys the game and the Worker. Hosting note: Pages redirects `/index.html`, fixed in `sw.js`; `/reset-site.txt` clears site data if a copy ever gets stuck |
 | Heirs AI 1.0 Living Events | not started (single AI events already work end to end with reserve stories) |
 | Heirs AI 2.0 Living Characters | not started |
 | Heirs AI 3.0 Free Will (3a, 3b, 3c) | not started |
