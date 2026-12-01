@@ -46,6 +46,7 @@ async function play(H,s,years,opts){opts=opts||{};const {step}=makeBot(H);const 
   const t=on(H,'empire',5),open=Lg.open(t);
   ok(open.length>=4&&open.every(k=>Lg.KINDS[k.kind]&&k.min<=k.max),'the engine offers its own kinds with ranges ('+open.map(k=>k.kind).join(', ')+')');
   ok(!open.some(k=>k.kind==='county'),'a county is not offered to a craftsman');
+  const rk=open.find(k=>k.kind==='rank');ok(rk&&rk.steps&&rk.steps.length===rk.max-rk.min+1&&rk.steps.every(x=>/rank of/.test(x.aim)),'small ranges carry the words of each target');ok(!open.find(k=>k.kind==='wealth').steps,'money does not');
   t.gold=1000;const w=Lg.KINDS.wealth.range(t);ok(w[0]===1500&&w[1]===4000,'wealth: one and a half to four times the purse');
   let T=Lg.terms(t,'wealth',99999,2);ok(T.n===4000,'a target above the range is brought down to it');
   T=Lg.terms(t,'wealth',10,2);ok(T.n===1500,'and one below it up');
@@ -152,6 +153,8 @@ async function play(H,s,years,opts){opts=opts||{};const {step}=makeBot(H);const 
   const s=on(H,'empire',16);const ctx=H.ai.context(s,1);ctx.legacy={kinds:H.ai.legacy.open(s),current:[],past:[]};
   const clean=W.sanitizeContext(JSON.parse(JSON.stringify(ctx)));ok(clean.legacy.kinds.length===ctx.legacy.kinds.length&&clean.style==='strategy','the server rebuilds the request with the kinds');
   const dirty=W.sanitizeContext({legacy:{kinds:[{kind:'dragons',min:1,max:2},{kind:'rank',min:-5,max:1e12,aim:'x'.repeat(500)}]},style:'chaos'});
+  ok(W.sanitizeContext({legacy:{kinds:[{kind:'rank',min:1,max:2,steps:[{n:1,aim:'Reach the rank of freeman'},{n:2,aim:'x'.repeat(300)},{bad:1}]}]}}).legacy.kinds[0].steps.length===2,'the server keeps the steps, cut to size');
+  ok(/fit the target you choose/.test(p),'and the prompt asks the words to fit the target');
   ok(dirty.legacy.kinds.length===1&&dirty.legacy.kinds[0].min===0&&dirty.legacy.kinds[0].max===1e7&&dirty.legacy.kinds[0].aim.length<=80&&dirty.style==='strategy','and drops what it does not know');
   // the endpoint with the mock provider
   const env={PROVIDER:'mock',ACCESS_CODES:'code-1',HOTW_KV:{m:new Map(),async get(k){return this.m.has(k)?this.m.get(k):null;},async put(k,v){this.m.set(k,v);}},ALLOWED_ORIGINS:'*'};

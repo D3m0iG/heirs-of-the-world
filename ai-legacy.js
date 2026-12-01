@@ -65,7 +65,11 @@
   /* The kinds the engine can offer now (not one already taken), with their ranges: what the chronicler is told. */
   function open(s) {
     var L = state(s), taken = L ? L.list.map(function (x) { return x.kind; }) : [];
-    return ORDER.filter(function (k) { return taken.indexOf(k) < 0 && KINDS[k].ok(s); }).map(function (k) { var r = KINDS[k].range(s); return { kind: k, min: r[0], max: Math.max(r[0], r[1]), aim: KINDS[k].aim(s, KINDS[k].low ? r[0] : r[1]) }; });
+    return ORDER.filter(function (k) { return taken.indexOf(k) < 0 && KINDS[k].ok(s); }).map(function (k) {
+      var K = KINDS[k], r = K.range(s), hi = Math.max(r[0], r[1]), o = { kind: k, min: r[0], max: hi, aim: K.aim(s, K.low ? r[0] : hi) };
+      if (!K.step && hi - r[0] <= 3) { o.steps = []; for (var n = r[0]; n <= hi; n++) o.steps.push({ n: n, aim: K.aim(s, n) }); }      /* what each target means, so the words can fit the one chosen */
+      return o;
+    });
   }
 
   function fresh() { return { v: 1, list: [], offers: null, asked: 0, past: [] }; }
@@ -165,7 +169,7 @@
     if (P && typeof P.legacy !== 'function') P = null;
     if (P && P.paid && ai.budget(s).left <= 0) P = null;
     var ctx = ai.context(s, 1);
-    ctx.legacy = { kinds: open(s).map(function (k) { return { kind: k.kind, min: k.min, max: k.max, aim: k.aim }; }), current: L.list.map(function (x) { return x.title; }), past: L.past.slice(-4).map(function (p) { return p.t; }) };
+    ctx.legacy = { kinds: open(s).map(function (k) { var o = { kind: k.kind, min: k.min, max: k.max, aim: k.aim }; if (k.steps) o.steps = k.steps; return o; }), current: L.list.map(function (x) { return x.title; }), past: L.past.slice(-4).map(function (p) { return p.t; }) };
     L.asked = s.gen; flight = true;
     var src = P ? name : 'fake', job; try { job = Promise.resolve(P ? P.legacy(ctx) : fakeLegacy(ctx)); } catch (e) { job = Promise.reject(e); }
     return job.then(function (res) { return { res: res || {} }; }, function (err) { return { err: err }; }).then(function (x) {

@@ -267,7 +267,7 @@ const body=(s,k)=>({v:1,n:k||2,ctx:H.ai.context(s,k||2)});
   r=await call(e,'POST','/v1/adventure',{body:{v:1,ctx:actx({n:3,of:4})}});ok(r.j.adventure.end===true,'the last scene says it is the end');
   const realFetch=globalThis.fetch;let seen=null;globalThis.fetch=async(u,init)=>{seen=JSON.parse(init.body);return new Response(JSON.stringify({content:[{type:'text',text:JSON.stringify({end:false,scene:{title:'T',text:'X in {place}.',kind:'encounter',options:[{label:'A',effects:[],text:'a'},{label:'B',effects:[],text:'b'}]}})}],usage:{input_tokens:3000,output_tokens:300}}),{status:200,headers:{'content-type':'application/json'}});};
   try{const A=env({PROVIDER:'anthropic',MODEL:'m',ANTHROPIC_API_KEY:'k',PRICE_IN:'0.10',PRICE_OUT:'0.50',PLAYER_DAILY_REQUESTS:'100',MAX_OUTPUT_TOKENS:'6000'});
-    r=await call(A,'POST','/v1/adventure',{body:{v:1,ctx:actx()}});ok(r.status===200&&seen.system===P&&seen.max_tokens===1500&&seen.messages[0].content.indexOf('Zebedee')<0,'its own prompt, 1,500 tokens, no typed names');
+    r=await call(A,'POST','/v1/adventure',{body:{v:1,ctx:actx()}});ok(r.status===200&&seen.system===P&&seen.max_tokens===3000&&seen.messages[0].content.indexOf('Zebedee')<0,'its own prompt, 3,000 tokens, no typed names');
   }finally{globalThis.fetch=realFetch;}
 }
 console.log(n+' assertions passed (prompt and game agree; request rebuilt; doors; mock end to end; limits and costs; Anthropic, OpenAI and Gemini adapters against stubbed answers; wishes; chronicle; adventures)');

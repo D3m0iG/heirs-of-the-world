@@ -334,7 +334,7 @@
     var items = L.offers && L.offers.g === S.gen ? L.offers.items : [];
     if (!items.length) return out + '<p class="small muted">Nothing is proposed right now.</p>' + row('ai-view', 'story', 'Back', '');
     out += '<p class="small muted">' + h(SRC9[L.offers.src] || 'Proposed') + ' · you may hold ' + L9.LIMITS.active + ' aims at a time (now ' + L.list.length + ')</p>';
-    out += items.map(function (x) { return aimHTML(S, x, row('ai-legtake', x.id, 'Take up this aim', '', undefined, L.list.length >= L9.LIMITS.active)); }).join('');
+    out += '<div class="v10-menu">' + section('Proposals', items.map(function (x) { return aimHTML(S, x, row('ai-legtake', x.id, 'Take up this aim', '', undefined, L.list.length >= L9.LIMITS.active)); }).join('')) + '</div>';
     return out + '<div class="sep" style="margin:14px 0"></div>' + row('ai-view', 'story', 'Back', '');
   }
   function dropView(S, sheet) {
