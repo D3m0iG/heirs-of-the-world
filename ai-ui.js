@@ -8,7 +8,7 @@
   var H = window.Heirs, AI = H.ai;
   var api = null;          // { S(), save(), render(), open(sheet), sheet(), h(text), closeBtn(label), key }
   var lastAuto = '';       // one automatic request per game year at most
-  var TIMEOUT = 25000;
+  var TIMEOUT = 45000;
 
   /* ---------- this browser's connection details ---------- */
   function ls(name, value) {

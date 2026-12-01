@@ -23,7 +23,7 @@ const HEALTH = ['poor', 'fair', 'good'];
 const WEALTH = ['poor', 'modest', 'comfortable', 'rich', 'very rich'];
 const MAX_BODY = 20000;          // characters of request body
 const MAX_EVENTS = 8;            // events per request, whatever the game asks for
-const TIMEOUT_MS = 22000;       // default wait for the provider; PROVIDER_TIMEOUT_MS overrides it (a slower model needs more)
+const TIMEOUT_MS = 40000;       // default wait for the provider (one request in a hundred took longer than 22 s in the first real tests); PROVIDER_TIMEOUT_MS overrides it (a slower model needs more)
 
 /* ---------- the prompt (kept next to the rules it describes; tests check it against the game's own tables) ---------- */
 
@@ -81,6 +81,7 @@ export function systemPrompt() {
     '- The game simulates rulers, wars, borders and prices by itself. Never state that a war began or ended, that a ruler died or changed, or that a law passed. Stories happen to the household, against that background.',
     '- Do not use real historical persons or real living people. Invented people only.',
     '- Use "facts" and "people" from the request to continue earlier threads when it is natural. People listed there are alive; never bring back anyone else by name.',
+    '- Use "remember" on options that begin something that could come back later: a promise, a debt, a favour, a rivalry, a stranger who may return. About one event in three should have such an option. Write it as a plain fact in the past tense, e.g. "{name} promised the pedlar a favour". Later events can then carry the story on.',
     '- "threads" lists unfinished stories of this household, each with an id and a note. When it is natural, let one event of the answer carry on a thread: set "continues" to its id and write the next chapter, what the earlier choice has led to. Never give an id that is not listed, and never continue the same thread twice in one answer. A continuing event must still make sense to a reader who has forgotten the details, so say briefly what the matter is. Do not force it: if no thread fits, write new events.',
     '- Do not repeat or closely imitate the titles listed under "avoid". Make the events in one answer different in kind.',
     '- Keep it suitable for a general audience: no graphic violence, no sexual content, nothing hateful.',
