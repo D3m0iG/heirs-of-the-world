@@ -1,4 +1,4 @@
-/* Heirs of the World AI: Free Will (Heirs AI 3.0, Beta 0.11.0). Engine side, no browser APIs, loaded by the tests too.
+/* Heirs of the World AI: Free Will (Heirs AI 3.0, Beta 0.12.0). Engine side, no browser APIs, loaded by the tests too.
 
    The player may now say what the family wants to do, from a menu or in their own words. The rule stays the same: the AI proposes,
    the engine decides.
@@ -180,7 +180,8 @@
     if (!checked || !isObj(a.will) || !checked.has(a.will)) { repair(a); if (checked) checked.add(a.will); }
     return a.will;
   }
-  function newYear(s, w) { if (w.y !== s.year) { w.y = s.year; w.asked = 0; } if (w.offer && w.offer.y !== s.year) w.offer = null; }
+  /* "A year" is ai.time.period(): the same number as the year today, a different span once the engine keeps a calendar (Living Time). */
+  function newYear(s, w) { var per = ai.time.period(s); if (w.y !== per) { w.y = per; w.asked = 0; } if (w.offer && w.offer.y !== per) w.offer = null; }
 
   /* ---------- 3b: what a project costs and gives (numbers only from the tables) ---------- */
 
@@ -210,8 +211,7 @@
     if (w && w.projects.length >= LIMITS.active) needs.push('Your family already has ' + LIMITS.active + ' projects under way');
     if (w && LASTING[p.kind] && w.orgs.length + w.projects.filter(function (x) { return LASTING[x.kind]; }).length >= LIMITS.orgs) needs.push('Your house already runs ' + LIMITS.orgs + ' businesses, works and foundations');
     if (w && w.projects.some(function (x) { return x.title === p.title; })) needs.push('This project is already under way');
-    if (s.phase !== 'year') needs.push('Finish what is happening first');
-    else if (s.acts <= 0) needs.push('You have used this year\'s actions');
+    if (!ai.time.canAct(s)) needs.push(ai.time.actWhy(s).replace(/\.$/, ''));
     return { start: start, step: step, steps: Z.stages * Z.per, stages: Z.stages, years: Z.stages * Z.per, chance: chanceFor(s, p), rank: rank, gives: gives(s, p.kind, p.size), needs: needs, risk: p.risk };
   }
   /* Sizes this plan can take: as many stages as the size needs must have been described. */
@@ -270,6 +270,7 @@
     var all = texts.join(' ');
     if (grants(all)) return 'it claims to grant what only the game can give';
     var era = ai.eraCheck(all, H.dy(s)); if (era) return era;
+    var tc = ai.techCheck ? ai.techCheck(s, all) : ''; if (tc) return tc;           /* 4.0: nothing this world has not discovered */
     var plan = { title: title, goal: goal, kind: x.kind, size: size, risk: risk, trade: trade, stages: stages, org: org, result: result };
     if (sizesFor(plan).indexOf(size) < 0) plan.size = sizesFor(plan).slice(-1)[0];       // fewer stages described than the size needs: the largest size they allow
     return plan;
@@ -408,6 +409,10 @@
     if (!kind) return { verdict: 'refuse', reason: 'unclear', reply: 'The game master could not tell what your family should do. Try naming it plainly: found a school, open a bakery, build a bridge, lead an expedition.' };
     var size = /\b(great|grand|large|huge|vast|biggest|largest|university|cathedral|city|new town|empire)\b/.test(low) ? 'large' : /\b(small|little|modest|tiny|humble)\b/.test(low) ? 'small' : 'medium';
     var later = ai.eraCheck(noun, dev), adapted = '';
+    if (!later && noun && ai.world && Array.isArray(ctx.tech)) {        /* 4.0: something this world's own simulation has not discovered yet */
+      var TW = ai.world.TECH_WORDS;
+      Object.keys(TW).forEach(function (id) { var T = (H.technology && H.technology.tree || []).filter(function (x) { return x.id === id; })[0]; if (T && TW[id].test(noun) && ctx.tech.indexOf(T.name) < 0) later = 'not yet'; });
+    }
     if (noun && (later || /^(new )?(town|village|city|settlement)$/.test(noun))) {
       if (later) { adapted = 'Nobody in ' + dev + ' has heard of ' + article(noun) + ', so the game master offers the nearest thing of the age.'; noun = ''; }
       else noun = noun === 'city' ? 'new town quarter' : 'new ' + noun;
@@ -428,7 +433,7 @@
     if (typeof plan === 'string') { w.offer = null; return 'This plan no longer fits (' + plan + ').'; }
     if (size && sizesFor(plan).indexOf(size) < 0) return 'This plan cannot be that size.';
     var T = terms(s, plan, w); if (T.needs.length) return T.needs[0];
-    s.gold -= T.start; s.acts--;
+    s.gold -= T.start; ai.time.spend(s, 'project');
     var a = s.ai, p = { id: a.seq++, title: plan.title, goal: plan.goal, kind: plan.kind, size: plan.size, risk: plan.risk, trade: plan.trade,
       stages: pickStages(plan.stages, SIZE[plan.size].stages), org: plan.org, result: plan.result, at: 0, step: 0, fails: 0, y0: s.year, last: 0, st: 'active', src: String(o.src || '').slice(0, 12) };
     w.projects.push(p); w.offer = null;
@@ -448,7 +453,7 @@
   function push(s, id) {
     var w = will(s), p = w && projectById(w, id); if (!p || !ai.active(s)) return false;
     var cost = H.esc(s, SIZE[p.size].step), names = namesOf(s), title = ai.fill(p.title, names), Z = SIZE[p.size];
-    s.gold = Math.max(0, s.gold - cost); p.last = s.year;
+    s.gold = Math.max(0, s.gold - cost); p.last = ai.time.period(s);
     if (H.r() < chanceFor(s, p)) {
       p.fails = 0; p.step++;
       if (p.step >= Z.per) { p.step = 0; p.at++; }
@@ -501,7 +506,7 @@
     var w = will(s); if (!w.projects.length) return;
     var names = namesOf(s), cheapest = Infinity;
     var ch = w.projects.map(function (p) {
-      var cost = H.esc(s, SIZE[p.size].step), c = chanceFor(s, p), Z = SIZE[p.size], twice = p.last === s.year;
+      var cost = H.esc(s, SIZE[p.size].step), c = chanceFor(s, p), Z = SIZE[p.size], twice = p.last === ai.time.period(s);
       cheapest = Math.min(cheapest, cost);
       return { arg: p.id, name: ai.fill(p.title, names), det: 'Stage ' + (p.at + 1) + ' of ' + p.stages.length + ': ' + ai.fill(p.stages[p.at].n, names) + (Z.per > 1 ? ' (' + (p.step + 1) + ' of ' + Z.per + ')' : '') + ' · ' + cost + ' gold · about ' + Math.round(c * 100) + '% to make progress',
         note: ai.fill(p.goal, names), on: !twice && s.gold >= cost, why: twice ? 'Already worked on this year' : 'You need ' + (cost - s.gold) + ' more gold' };
@@ -550,7 +555,7 @@
     newYear(s, w);
     var v = vPlan(s, reservePlan(kind, H.dy(s), '', 'medium'));
     if (typeof v === 'string') return v;
-    w.offer = { y: s.year, verdict: 'project', reply: 'Choose how ambitious it should be. The game sets what it costs, how long it takes and what it brings.', plan: v, src: 'menu' };
+    w.offer = { y: ai.time.period(s), verdict: 'project', reply: 'Choose how ambitious it should be. The game sets what it costs, how long it takes and what it brings.', plan: v, src: 'menu' };
     return '';
   }
 
@@ -598,7 +603,7 @@
       if (!offer) {                                     /* the provider failed or broke the rules: the demo reads the wish instead */
         var d = validate(s, interpret(ctx)); offer = d.offer || { verdict: 'refuse', reason: 'unclear', reply: 'The game master could not make sense of it this time.' }; src = 'reserve';
       }
-      offer.y = s.year; offer.wish = sc.text; offer.src = src;
+      offer.y = ai.time.period(s); offer.wish = sc.text; offer.src = src;
       if (offer.verdict === 'project') {
         var T = terms(s, offer.plan, w);
         if (T.needs.length && sizesFor(offer.plan).length > 1) {             /* too ambitious for the family now: offer the largest size it can begin */

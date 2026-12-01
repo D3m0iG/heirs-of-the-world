@@ -1,4 +1,4 @@
-/* Heirs of the World AI: interface for the AI Director (Beta 0.11.1). Browser only.
+/* Heirs of the World AI: interface for the AI Director (Beta 0.12.0). Browser only.
    Draws the Living World AI sheet, keeps the player's connection details in this browser (never in the save, so a save code
    can be shared safely), talks to the game server when one is configured, and asks for new stories in the background.
    game.js calls: HOTWAI.attach(api), HOTWAI.menuRow(S), HOTWAI.lifeRow(S), HOTWAI.sheet(S, sheet), HOTWAI.click(a, v), HOTWAI.saved(S), HOTWAI.art(name). */
@@ -59,6 +59,10 @@
     /* Heirs AI 3.0: one wish, read by the model behind the server */
     wish: function (ctx) {
       return call('/v1/wish', { v: 1, ctx: ctx }).then(function (j) { return { wish: j.wish, usage: j.usage, usd: j.usd, model: j.model }; });
+    },
+    /* Heirs AI 4.0: an entry of the chronicle or a life, written by the model behind the server */
+    chronicle: function (ctx) {
+      return call('/v1/chronicle', { v: 1, ctx: ctx }).then(function (j) { return { chronicle: j.chronicle, usage: j.usage, usd: j.usd, model: j.model }; });
     }
   };
 
@@ -79,10 +83,24 @@
       return r;
     });
   }
+  var lastWriteFail = 0;
+  /* Heirs AI 4.0: entries of the chronicle and lives waiting to be written are written in the background, one at a time. */
+  function writeNext(s) {
+    if (!AI.world || !AI.world.wantsWriting(s) || AI.busy()) return;
+    var name = providerName();
+    if (name === 'server' && Date.now() - lastWriteFail < RETRY) name = 'fake';
+    AI.world.write(s, { provider: name }).then(function (r) {
+      if (name === 'server' && r.src === 'reserve' && !r.refused) lastWriteFail = Date.now();
+      if (!api || api.S() !== s) return;
+      api.save();
+      var sh = api.sheet(); if (sh && sh.type === 'ai' && (sh.view === 'annals' || sh.view === 'lives')) api.render();
+    });
+  }
   function saved(s) {
-    if (!api || !s || !AI.active(s) || !AI.wantsRefill(s)) return;
+    if (!api || !s || !AI.active(s)) return;
+    if (!AI.wantsRefill(s)) { writeNext(s); return; }
     var mark = s.house + ':' + s.gen + ':' + s.year;
-    if (mark === lastAuto) return;
+    if (mark === lastAuto) { writeNext(s); return; }
     lastAuto = mark;
     ask(s);
   }
@@ -125,6 +143,9 @@
       var alive = a.mem.people.filter(function (p) { return !p.gone; }).length;
       out += section('People', row('ai-view', 'people', 'People your family knows', alive ? alive + ' ' + (alive === 1 ? 'person' : 'people') + ' · talk to them, keep your promises' : 'Nobody yet: people appear in AI events'));
       out += section('Free will', row('ai-view', 'will', 'What do you want to do?', willLine(S)));
+      if (AI.world) { var Wd = AI.world.state(S), waiting = AI.world.pending(S);
+        out += section('Living world', row('ai-view', 'annals', 'Chronicle of the world', Wd.annals.length ? Wd.annals.length + ' entries · every ' + AI.world.LIMITS.annalYears + ' years' : 'The first entry is written after ' + AI.world.LIMITS.annalYears + ' years of play') +
+          row('ai-view', 'lives', 'Lives of the house', Wd.lives.length ? Wd.lives.length + ' ' + (Wd.lives.length === 1 ? 'life' : 'lives') + ' written' : 'Written when a head of the house dies') + (waiting ? row('ai-writenow', null, 'Write what is waiting now', waiting + ' waiting · normally written by itself', undefined, AI.world.busy()) : '')); }
       out += section('Spending', '<div class="field"><label for="ai-cap">Monthly AI spending limit</label><select id="ai-cap" name="ai-cap">' + AI.CAPS.map(function (c) { return '<option value="' + c + '"' + (a.set.cap === c ? ' selected' : '') + '>$' + c + '</option>'; }).join('') +
         '</select><p class="note">When the limit is reached the game carries on with its reserve stories. The demo provider costs nothing; its estimate shows what the same requests would cost with a small paid model.</p></div>' +
         row('ai-view', 'log', 'Request log', a.log.length ? a.log.length + ' recent requests' : 'Nothing asked yet') + row('ai-view', 'server', 'Game server', endpoint() ? 'Connected address set' : 'Not set up: the demo provider is used'));
@@ -216,7 +237,7 @@
   }
   function offerView(S, sheet) {
     var h = api.h, w = W.state(S), o = w && w.offer;
-    if (!o || o.y !== S.year) return '<h2 id="sheet-title">No answer waiting</h2>' + row('ai-view', 'will', 'Back', '');
+    if (!o || o.y !== AI.time.period(S)) return '<h2 id="sheet-title">No answer waiting</h2>' + row('ai-view', 'will', 'Back', '');
     var out = '<h2 id="sheet-title">The game master answers</h2>' + (o.wish ? '<p class="small muted">You asked: “' + h(o.wish) + '”</p>' : '') + msg(sheet) + '<p>' + h(fillN(S, o.reply)) + '</p>' +
       (o.adapted ? '<p class="note">Adapted to the age: ' + h(fillN(S, o.adapted)) + '</p>' : '');
     if (o.verdict === 'refuse') return out + '<p class="warn">' + h(REASON_TEXT[o.reason] || 'Not possible') + '</p>' + row('ai-view', 'will', 'Try something else', '');
@@ -241,6 +262,26 @@
     if (!p) return '<h2 id="sheet-title">Nothing to give up</h2>' + row('ai-view', 'will', 'Back', '');
     return '<h2 id="sheet-title">Give up ' + api.h(fillN(S, p.title)) + '?</h2><p>Everything spent on it so far is lost. This cannot be undone.</p>' +
       '<button type="button" class="primary" data-a="ai-drop" data-v="' + p.id + '">Give it up</button><button type="button" class="ghost" data-a="ai-view" data-v="will">Keep going</button>';
+  }
+  /* ---------- the living world (Heirs AI 4.0) ---------- */
+  var SRC_TEXT = { server: 'written by the AI', reserve: 'written by the game (the AI could not)', fake: 'written by the demo provider' };
+  function entryHTML(S, e, life) {
+    var h = api.h, r = AI.world.read(S, e, life);
+    return '<article class="card" style="margin:8px 0"><p class="small muted">' + e.y0 + '\u2013' + e.y1 + ' · ' + h(SRC_TEXT[e.src] || 'written') + '</p><h3>' + h(r.t) + '</h3><p>' + h(r.x || r.sum) + '</p>' + (r.x ? '' : '<p class="small muted">Only the summary is kept of older entries.</p>') + '</article>';
+  }
+  function annalsView(S, sheet) {
+    var h = api.h, w = AI.world.state(S), out = '<h2 id="sheet-title">Chronicle of the world</h2><p class="v10-sheetnote">Every ' + AI.world.LIMITS.annalYears + ' years the AI puts into words what the game recorded: the regimes, treaties and inventions of the world, the rival houses, and your family. It only narrates: the game\'s own simulation decides what happens.</p>' + msg(sheet);
+    if (AI.world.pending(S)) out += '<p class="note">' + AI.world.pending(S) + ' waiting to be written.</p>';
+    out += w.annals.length ? w.annals.slice().reverse().map(function (e) { return entryHTML(S, e, false); }).join('') : '<p class="small muted">Nothing yet. The first entry is written after ' + AI.world.LIMITS.annalYears + ' years of play with the AI on.</p>';
+    var hs = S.rivals.filter(function (r) { return w.houses[r.name]; });
+    if (hs.length) out += '<h3 class="v10-menu-heading" style="margin-top:14px">The rival houses</h3>' + hs.map(function (r) { var x = w.houses[r.name]; return '<p class="entry"><b>House ' + h(r.name) + '</b> · ' + h(x.traits.join(', ')) + '<br><span class="small">Wants ' + h(x.aim.replace(/^to /, 'to ')) + '</span></p>'; }).join('');
+    return out + '<div class="sep" style="margin:14px 0"></div>' + row('ai-view', '', 'Back', '');
+  }
+  function livesView(S, sheet) {
+    var w = AI.world.state(S), out = '<h2 id="sheet-title">Lives of the house</h2><p class="v10-sheetnote">When a head of the house dies, the AI writes their life from the game\'s own record: years, trade, standing, family and what the AI remembers of them.</p>' + msg(sheet);
+    if (AI.world.pending(S)) out += '<p class="note">' + AI.world.pending(S) + ' waiting to be written.</p>';
+    out += w.lives.length ? w.lives.slice().reverse().map(function (e) { return entryHTML(S, e, true); }).join('') : '<p class="small muted">Nothing yet. A life is written when a head of the house dies with the AI on.</p>';
+    return out + '<div class="sep" style="margin:14px 0"></div>' + row('ai-view', '', 'Back', '');
   }
   function forgetView(S) {
     return '<h2 id="sheet-title">Forget everything?</h2><p>The notes, the people your family has met and the stories waiting to appear will be erased. Your settings and the game itself are not touched. This cannot be undone.</p>' +
@@ -272,6 +313,7 @@
   function sheetHTML(S, sheet) {
     if (!api || !S) return '';
     var a = AI.ensure(S), v = a ? sheet.view : '';
+    if (AI.world && (v === 'annals' || v === 'lives')) return v === 'annals' ? annalsView(S, sheet) : livesView(S, sheet);
     if (W && (v === 'will' || v === 'offer' || v === 'drop')) return v === 'will' ? willView(S, sheet) : v === 'offer' ? offerView(S, sheet) : dropView(S, sheet);
     return v === 'people' ? peopleView(S, sheet) : v === 'talk' ? talkView(S, sheet) : v === 'memory' ? memoryView(S, sheet) : v === 'forget' ? forgetView(S) : v === 'log' ? logView(S, sheet) : v === 'server' ? serverView(S, sheet) : mainView(S, sheet);
   }
@@ -292,6 +334,16 @@
         api.save();
         if (r.ok) { api.open(null); return; }      /* the conversation is now the year's event and shows by itself */
         var sh = api.sheet(); if (sh && sh.type === 'ai') open('talk', 'The conversation could not take place (' + r.why + ').', true, pid);
+      });
+      return;
+    }
+    if (a === 'ai-writenow') {
+      if (!AI.world || !AI.world.pending(S)) { open('', 'Nothing is waiting to be written.'); return; }
+      open('annals', 'Writing…');
+      AI.world.write(S, { provider: providerName() }).then(function (r) {
+        if (!api || api.S() !== S) return;
+        api.save(); var sh = api.sheet(); if (!sh || sh.type !== 'ai') return;
+        open(r.kind === 'life' ? 'lives' : 'annals', r.ok ? (r.src === 'reserve' ? 'Written by the game itself: the AI\'s text could not be used' + (r.refused ? ' (' + r.refused + ')' : '') + '.' : 'Written.') : 'Nothing could be written (' + r.why + ').', !r.ok);
       });
       return;
     }

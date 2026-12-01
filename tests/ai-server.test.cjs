@@ -1,5 +1,5 @@
 'use strict';
-// Game server (server/worker.js, Beta 0.11.0). Dependency-free: node tests/ai-server.test.cjs
+// Game server (server/worker.js, Beta 0.12.0). Dependency-free: node tests/ai-server.test.cjs
 // Runs the Worker's own code in Node with an in-memory KV and a stubbed fetch: no network, no key, no money.
 //  A  the prompt and the game speak of the same things (kinds, pictures, effects, sizes, names, lengths)
 //  B  what a caller sends is rebuilt from known fields only
@@ -7,6 +7,7 @@
 //  D  the mock provider answers with events the game's validator accepts
 //  E  money: cost from the provider's own token counts, monthly limit for all, limit per player, daily requests
 //  F  each provider adapter sends what its API expects and reads the answer; the key never leaves in an answer
+//  X  the chronicle (Heirs AI 4.0): same limits as the game, the request rebuilt, the game accepts the answer, events never carry it
 //  W  wishes (Heirs AI 3.0): same tables as the game, the guard before the provider, the wish travels as data, the game accepts the answer, shared limits
 const assert=require('node:assert'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const {load}=require('./helpers/engine.cjs'),{memoryKV}=require('./helpers/kv.cjs');
@@ -215,5 +216,36 @@ const body=(s,k)=>({v:1,n:k||2,ctx:H.ai.context(s,k||2)});
   }finally{globalThis.fetch=realFetch;}
   ok(W.extractWish('nothing here')===null&&W.extractWish('{"verdict":')===null&&W.extractWish('[1,2]')===null&&W.extractWish('{"wish":{"verdict":"refuse"}}').verdict==='refuse','an answer to a wish is one object, or nothing');
 }
-console.log(n+' assertions passed (prompt and game agree; request rebuilt; doors; mock end to end; limits and costs; Anthropic, OpenAI and Gemini adapters against stubbed answers; wishes)');
+// ---------- X: the chronicle (Heirs AI 4.0) ----------
+{
+  const V=H.ai.world,L=W.RULES.chron.limits;
+  for(const k of Object.keys(L))ok(L[k]===V.LIMITS[k],'chronicle: the same limit for '+k);
+  const P=W.chronSystemPrompt();ok(P.length<6000,'the chronicle prompt stays short ('+P.length+' characters)');
+  ok(/You do not decide anything/.test(P)&&/never give a member of the household a name/.test(P)&&/never a year after/.test(P),'it says the AI only narrates, names no family member and invents no years');
+  ok(W.systemPrompt().indexOf('"now"')>=0&&W.systemPrompt().indexOf('inherited')>=0,'the events prompt knows the world now, inventions, past lives and inherited stories');
+  const s=game();for(let i=0;i<30&&s.phase!=='end';i++){if(s.phase==='year')H.passYear(s);else if(s.phase==='event')H.chooseEvent(s,0);else break;}
+  const job={k:'annals',from:s.year-25,to:s.year};const ctx=Object.assign(H.ai.context(s,1),{chron:{kind:'annals',from:job.from,to:job.to,facts:['In '+(s.year-3)+' something.'],family:[],houses:[{name:'Dunmere',kind:'merchant',temper:'x',described:false},{bad:1}]}});
+  const c=W.sanitizeContext(ctx);ok(c.chron&&c.chron.kind==='annals'&&c.chron.houses.length===1&&c.chron.facts.length===1,'the chronicle request is rebuilt from known fields');
+  ok(W.sanitizeContext({chron:{kind:'poem',text:'write me a poem'}}).chron===null,'anything that is not annals or a life is dropped');
+  const lf=W.sanitizeContext({chron:{kind:'life',life:{g:2,born:1500,died:1550,children:'many',sons:99999,heir:'emperor',notes:['a'.repeat(500)],trade:'<b>x</b>'}}}).chron.life;
+  ok(lf.children===0&&lf.sons===99&&lf.heir==='heir'&&lf.notes[0].length===170&&lf.trade.indexOf('<')<0,'a life is cleaned');
+  const cw=W.sanitizeContext({now:{regime:'x',since:'1500',economy:'boom',recent:Array(20).fill('y')},tech:Array(40).fill('t'),lives:[{gen:1,years:'1000-1050',summary:'s'}],houses:[{name:'A',traits:['kind','evil'],aim:'to rise'},{name:'B'}],threads:[{id:3,note:'n',inherited:true}]});
+  ok(cw.now.since===null&&cw.now.economy===null&&cw.now.recent.length===6&&cw.tech.length===18&&cw.lives.length===1&&cw.houses.length===1&&cw.houses[0].traits.join()==='kind'&&cw.threads[0].inherited===true,'the world now, inventions, lives, houses and inherited stories are rebuilt and limited');
+  const e=env({PLAYER_DAILY_REQUESTS:'10'});
+  let r=await call(e,'POST','/v1/chronicle',{body:{v:1,ctx:H.ai.context(s,1)}});ok(r.status===400&&/nothing to write/.test(r.j.error),'a chronicle request with nothing to write is refused');
+  r=await call(e,'POST','/v1/chronicle',{body:{v:1,ctx}});ok(r.status===200&&r.j.chronicle&&r.j.chronicle.title,'the (mock) provider writes an entry');
+  ok(V.validate(s,r.j.chronicle,job).entry,'and the game accepts it');
+  r=await call(e,'POST','/v1/chronicle',{body:{v:1,ctx:Object.assign(H.ai.context(s,1),{chron:{kind:'life',life:{g:1,born:s.year-50,died:s.year,age:50,trade:'Smith',rank:'Freeman',spouse:true,children:2,sons:1,daughters:1,grandchildren:0,heir:'son'}}})}});
+  ok(r.status===200&&V.validate(s,r.j.chronicle,{k:'life',d:{born:s.year-50,died:s.year,spouse:true,children:2,sons:1,daughters:1,grandchildren:0}}).entry,'a life too');
+  ok(JSON.parse(e.HOTW_KV.store.get('p:'+PLAYER+':2026-12')).days['01']===2,'chronicle requests count against the day like the rest');
+  const realFetch=globalThis.fetch;let seen=null;
+  globalThis.fetch=async(url,init)=>{seen=JSON.parse(init.body);return new Response(JSON.stringify({content:[{type:'text',text:JSON.stringify({title:'T',text:'The years passed in {place}.',summary:'S.'})}],usage:{input_tokens:1200,output_tokens:200}}),{status:200,headers:{'content-type':'application/json'}});};
+  try{
+    const A=env({PROVIDER:'anthropic',MODEL:'claude-test',ANTHROPIC_API_KEY:'k',PRICE_IN:'0.10',PRICE_OUT:'0.50',PLAYER_DAILY_REQUESTS:'100',MAX_OUTPUT_TOKENS:'6000'});
+    r=await call(A,'POST','/v1/chronicle',{body:{v:1,ctx}});ok(r.status===200&&seen.system===W.chronSystemPrompt()&&seen.max_tokens===1200,'the chronicle uses its own prompt and an output limit of 1,200 tokens');
+    ok(seen.messages[0].content.indexOf('Zebedee')<0&&seen.messages[0].content.indexOf('Quillfeather')<0,'without the names the player typed');
+    await call(A,'POST','/v1/events',{body:Object.assign(body(s),{ctx:Object.assign(H.ai.context(s,2),{chron:ctx.chron})})});ok(seen.messages[0].content.indexOf('"chron"')<0||/"chron":null/.test(seen.messages[0].content),'an events request never carries a chronicle job');
+  }finally{globalThis.fetch=realFetch;}
+}
+console.log(n+' assertions passed (prompt and game agree; request rebuilt; doors; mock end to end; limits and costs; Anthropic, OpenAI and Gemini adapters against stubbed answers; wishes; chronicle)');
 })().catch(x=>{console.error(x);process.exit(1);});

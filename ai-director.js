@@ -1,4 +1,4 @@
-/* Heirs of the World AI: the AI Director (Beta 0.11.0). Engine side, no browser APIs, loaded by the tests too.
+/* Heirs of the World AI: the AI Director (Beta 0.12.0). Engine side, no browser APIs, loaded by the tests too.
 
    The one rule: the AI proposes, the engine decides.
    - A provider (the built-in demo provider, or later the Cloudflare proxy) returns event proposals as JSON.
@@ -110,6 +110,28 @@
   }
   function uses(texts, name) { return texts.some(function (t) { return t && t.indexOf('{' + name + '}') >= 0; }); }
 
+  /* ---------- time (Heirs AI 4.0: prepared for Living Time, a planned 5.0) ----------
+     Every AI feature asks these few functions about time instead of reading s.year and s.acts itself. Today they say what the game has
+     always said (a year of two actions); when the engine gets a calendar of days and durations, only this table needs to change:
+     - stamp(): when something happened. Memory notes, people's notes and promises carry it as "at" ({ y, q } today: year and season;
+       later months, days, hours may be added). Older saves have only "y", and year() reads both.
+     - period(): the span within which "once per ..." limits count (talks, wishes, a year of work on a project). A year today.
+     - canAct() / spend(): whether the head of the house can do something now, and what doing it costs. One action today; later a
+       duration by kind of deed ("talk", "wish", "project"), so the AI features never depend on the two turns a year.
+     - DURATIONS: how long an event lasts. An AI event may carry one (validated and stored, not yet used by the engine). */
+  var DURATIONS = ['moment', 'days', 'weeks', 'months', 'seasons', 'years'];
+  var time = {
+    UNIT: 'year', DURATIONS: DURATIONS,
+    stamp: function (s) { return { y: s.year, q: H.seasonIdx ? H.seasonIdx(s) : 0 }; },
+    sound: function (at) { return isObj(at) && typeof at.y === 'number' && isFinite(at.y) && (at.q === undefined || (typeof at.q === 'number' && at.q >= 0 && at.q < 12)); },
+    year: function (at, dflt) { return isObj(at) && typeof at.y === 'number' ? at.y : typeof at === 'number' ? at : dflt; },
+    label: function (at) { var y = time.year(at, 0), q = isObj(at) && typeof at.q === 'number' && H.SEASONS && H.SEASONS[at.q] ? H.SEASONS[at.q].short || H.SEASONS[at.q].name : ''; return (q ? q + ' ' : '') + y; },
+    period: function (s) { return s.year; },
+    canAct: function (s) { return s.phase === 'year' && s.acts > 0; },
+    actWhy: function (s) { return s.phase !== 'year' ? 'Finish what is happening first.' : 'You have used this year\'s actions.'; },
+    spend: function (s, what) { s.acts--; return what; }      /* "what": talk, wish, project... (a duration by kind, later) */
+  };
+
   /* ---------- state ---------- */
 
   /* A waiting event must have the shape the validator gives it. A save is a text the player can edit or receive from someone else,
@@ -126,11 +148,12 @@
           (o.risk === undefined || (isObj(o.risk) && typeof o.risk.chance === 'number' && o.risk.chance > 0 && o.risk.chance < 1 && typeof o.risk.text === 'string' && soundEffects(o.risk.effects)));
       }) &&
       (e.continues === undefined || (typeof e.continues === 'number' && e.continues > 0)) &&
+      (e.duration === undefined || DURATIONS.indexOf(e.duration) >= 0) &&
       e.options.every(function (o) {
         return (o.promise === undefined || (isObj(o.promise) && typeof o.promise.text === 'string' && (o.promise.by === 'you' || o.promise.by === 'them') && typeof o.promise.years === 'number')) &&
           (o.keeps === undefined || typeof o.keeps === 'number') && (o.reveal === undefined || o.reveal === true);
       }) &&
-      (e.needs === undefined || (isObj(e.needs) && (e.needs.trades === undefined || Array.isArray(e.needs.trades)))) &&
+      (e.needs === undefined || (isObj(e.needs) && (e.needs.trades === undefined || Array.isArray(e.needs.trades)) && (e.needs.tech === undefined || (Array.isArray(e.needs.tech) && e.needs.tech.every(function (t) { return typeof t === 'string'; }))))) &&
       (e.person === undefined || (isObj(e.person) && (typeof e.person.id === 'number' || (typeof e.person.name === 'string' && typeof e.person.role === 'string'))));
   }
 
@@ -161,8 +184,8 @@
     if (typeof a.shown !== 'number') a.shown = 0;
     if (!isObj(a.mem)) a.mem = f.mem;
     ['facts', 'people', 'recent', 'promises'].forEach(function (k) { if (!Array.isArray(a.mem[k])) a.mem[k] = []; });
-    keep(a.mem.facts, function (f) { if (!isObj(f) || typeof f.t !== 'string' || !f.t) return false; f.y = numOr(f.y, 0); f.g = numOr(f.g, 1); f.k = f.k === 'fact' ? 'fact' : 'choice'; if (f.t.length > 200) f.t = f.t.slice(0, 200);
-      if (typeof f.id === 'number' && isFinite(f.id) && f.id > 0 && f.id % 1 === 0) { f.th = f.th === 1 ? 1 : 0; f.c = clamp(Math.round(numOr(f.c, 1)), 1, LIMITS.chapters); if (f.id >= a.seq) a.seq = f.id + 1; } else { delete f.id; delete f.th; delete f.c; }
+    keep(a.mem.facts, function (f) { if (!isObj(f) || typeof f.t !== 'string' || !f.t) return false; f.y = numOr(f.y, 0); if (f.at !== undefined && !time.sound(f.at)) delete f.at; f.g = numOr(f.g, 1); f.k = f.k === 'fact' ? 'fact' : 'choice'; if (f.t.length > 200) f.t = f.t.slice(0, 200);
+      if (typeof f.id === 'number' && isFinite(f.id) && f.id > 0 && f.id % 1 === 0) { f.th = f.th === 1 ? 1 : 0; f.c = clamp(Math.round(numOr(f.c, 1)), 1, LIMITS.chapters); if (f.leg === 1) f.leg = 1; else delete f.leg; if (f.id >= a.seq) a.seq = f.id + 1; } else { delete f.id; delete f.th; delete f.c; delete f.leg; }
       return true; });
     keep(a.mem.people, function (p) {
       if (!isObj(p) || typeof p.id !== 'number' || typeof p.name !== 'string' || !p.name) return false;
@@ -177,6 +200,7 @@
       if (!isObj(r) || typeof r.id !== 'number' || !isFinite(r.id) || typeof r.p !== 'number' || typeof r.t !== 'string' || !r.t) return false;
       r.t = r.t.slice(0, LIMITS.promiseText + 1); r.by = r.by === 'them' ? 'them' : 'you'; r.due = numOr(r.due, 0); r.y = numOr(r.y, 0);
       r.st = ['open', 'kept', 'broken', 'void'].indexOf(r.st) >= 0 ? r.st : 'void';
+      if (r.at !== undefined && !time.sound(r.at)) delete r.at;
       if (r.id >= a.seq) a.seq = r.id + 1;
       return true;
     });
@@ -232,7 +256,7 @@
   function remember(s, kind, text, chapter) {
     var a = ensure(s); if (!a || !a.set.memory) return;
     var t = cleanText(text, 160, true); if (!t) return;
-    var facts = a.mem.facts, f = { y: s.year, g: s.gen, k: kind === 'fact' ? 'fact' : 'choice', t: t };
+    var facts = a.mem.facts, f = { y: s.year, at: time.stamp(s), g: s.gen, k: kind === 'fact' ? 'fact' : 'choice', t: t };
     if (kind === 'fact' && chapter > 0 && chapter < LIMITS.chapters) { f.id = a.seq++; f.th = 1; f.c = chapter; }
     facts.push(f);
     var choices = facts.filter(function (f) { return f.k === 'choice'; }).length;
@@ -243,7 +267,8 @@
     }
   }
   /* Stories of this head of house that are still open: a note an answered event left behind, not yet carried on. */
-  function threadsOf(s) { var a = s.ai; return a ? a.mem.facts.filter(function (f) { return f.th === 1 && f.id && f.g === s.gen; }) : []; }
+  /* Heirs AI 4.0: up to two stories a head of house leaves unfinished pass to the heir (leg: 1) and may still be carried on. */
+  function threadsOf(s) { var a = s.ai; return a ? a.mem.facts.filter(function (f) { return f.th === 1 && f.id && (f.g === s.gen || (f.leg === 1 && f.g === s.gen - 1)); }) : []; }
   function threadById(s, id) { var t = threadsOf(s); for (var i = 0; i < t.length; i++) if (t[i].id === id) return t[i]; return null; }
   /* What a save may hold about a character (2.0). Anything else is dropped; a character from an older save simply has none of it. */
   function repairPerson(p) {
@@ -253,12 +278,13 @@
     if (isObj(p.secret) && typeof p.secret.t === 'string' && p.secret.t) p.secret = { t: p.secret.t.slice(0, LIMITS.secret + 1), known: !!p.secret.known }; else delete p.secret;
     if (typeof p.rank === 'number' && isFinite(p.rank)) p.rank = Math.round(clamp(p.rank, 0, H.RANKS.length - 1)); else delete p.rank;
     if (isObj(p.kin) && typeof p.kin.id === 'number' && KIN.indexOf(p.kin.rel) >= 0 && p.kin.id !== p.id) p.kin = { id: p.kin.id, rel: p.kin.rel }; else delete p.kin;
-    p.notes = Array.isArray(p.notes) ? p.notes.filter(function (n) { return isObj(n) && typeof n.t === 'string' && n.t; }).map(function (n) { return { y: numOr(n.y, 0), t: n.t.slice(0, 160) }; }).slice(-LIMITS.personNotes) : [];
+    p.notes = Array.isArray(p.notes) ? p.notes.filter(function (n) { return isObj(n) && typeof n.t === 'string' && n.t; }).map(function (n) { var o = { y: numOr(n.y, 0), t: n.t.slice(0, 160) }; if (time.sound(n.at)) o.at = { y: n.at.y, q: n.at.q }; return o; }).slice(-LIMITS.personNotes) : [];
     if (!p.notes.length) delete p.notes;
   }
-  function personNote(p, year, text) {
+  function personNote(p, year, text, at) {
     var t = cleanText(text, 160, true); if (!t) return;
-    p.notes = (p.notes || []).concat([{ y: year, t: t }]).slice(-LIMITS.personNotes);
+    var n = { y: year, t: t }; if (time.sound(at)) n.at = { y: at.y, q: at.q };
+    p.notes = (p.notes || []).concat([n]).slice(-LIMITS.personNotes);
   }
   function promiseById(a, id) { for (var i = 0; i < a.mem.promises.length; i++) if (a.mem.promises[i].id === id) return a.mem.promises[i]; return null; }
   function openPromises(a) { return a.mem.promises.filter(function (r) { var p = personById(a, r.p); return r.st === 'open' && p && !p.gone; }); }
@@ -372,6 +398,7 @@
     if (!text) return 'the text is missing or not allowed';
     texts.push(title, text);
     var ev = { title: title, text: text, kind: KINDS.indexOf(r.kind) >= 0 ? r.kind : 'personal' };
+    if (DURATIONS.indexOf(r.duration) >= 0) ev.duration = r.duration;        /* how long it lasts (see time above); kept for Living Time */
     ev.art = ARTS.indexOf(r.art) >= 0 ? r.art : KIND_ART[ev.kind];
 
     /* when it may happen (development years) */
@@ -518,6 +545,7 @@
       from = Math.max(from, A[1]); to = Math.min(to, A[2]);
     }
     if (from > to || from > dev + LIMITS.ahead) return 'it speaks of something that does not exist in its own years';
+    if (ai.techNeeds) { var tn = ai.techNeeds(all); if (tn.length) needs.tech = tn; }      /* 4.0: shown only once this world's own simulation has discovered it */
     ev.from = from; ev.to = to;
     if (Object.keys(needs).length) ev.needs = needs;
     return ev;
@@ -568,6 +596,7 @@
     if (n.minRank !== undefined && s.rank < n.minRank) return false;
     if (n.maxRank !== undefined && s.rank > n.maxRank) return false;
     if (n.trades && n.trades.indexOf(s.p.trade) < 0) return false;
+    if (n.tech && ai.techKnown && !ai.techKnown(s, n.tech)) return false;
     if (n.rival && !s.rivals.length) return false;
     if (ev.continues !== undefined) { var th = threadById(s, ev.continues); if (!th || s.year <= th.y) return false; }      // never in the year the story began
     return true;
@@ -640,7 +669,7 @@
     });
     a.mem.recent.push(ev.title); if (a.mem.recent.length > LIMITS.recent) a.mem.recent.shift();
     return { title: fill(ev.title, names), text: fill(ev.text, names),
-      data: { ai: 1, id: ev.id, cont: ev.continues || 0, talk: ev.talk || '', kind: ev.kind, art: ev.art, src: ev.src, title: fillPublic(ev.title, names), rolls: rolls, rival: rival ? rival.id : null, person: person ? person.id : null, names: { rival: names.rival, person: names.person }, keys: options.map(function (o) { return o.k; }) },
+      data: { ai: 1, id: ev.id, cont: ev.continues || 0, talk: ev.talk || '', duration: ev.duration || '', kind: ev.kind, art: ev.art, src: ev.src, title: fillPublic(ev.title, names), rolls: rolls, rival: rival ? rival.id : null, person: person ? person.id : null, names: { rival: names.rival, person: names.person }, keys: options.map(function (o) { return o.k; }) },
       options: options };
   }
 
@@ -676,9 +705,9 @@
       var who = numOr(d.person, 0) > 0 ? personById(a, d.person) : null;
       if (who) {
         who.last = s.year;
-        personNote(who, s.year, String(d.title || 'A meeting') + ': ' + String(o.note || o.label || '') + (failed ? ' (it went badly)' : ''));
+        personNote(who, s.year, String(d.title || 'A meeting') + ': ' + String(o.note || o.label || '') + (failed ? ' (it went badly)' : ''), time.stamp(s));
         if (!failed && isObj(o.promise) && typeof o.promise.t === 'string') {
-          a.mem.promises.push({ id: a.seq++, p: who.id, t: o.promise.t, by: o.promise.by === 'them' ? 'them' : 'you', y: s.year, due: s.year + clamp(numOr(o.promise.years, 5), 1, 20), st: 'open' });
+          a.mem.promises.push({ id: a.seq++, p: who.id, t: o.promise.t, by: o.promise.by === 'them' ? 'them' : 'you', y: s.year, at: time.stamp(s), due: s.year + clamp(numOr(o.promise.years, 5), 1, 20), st: 'open' });
           if (a.mem.promises.length > LIMITS.promises) { var old = a.mem.promises.findIndex(function (x) { return x.st !== 'open'; }); a.mem.promises.splice(old < 0 ? 0 : old, 1); }
         }
         if (!failed && numOr(o.keeps, 0) > 0) {
@@ -749,7 +778,7 @@
       people: people(a, s),
       promises: openPromises(a).slice(-8).map(function (r) { return { id: r.id, person: r.p, text: r.t, by: r.by, due: r.due }; }),
       facts: a.set.memory ? a.mem.facts.slice(-12).map(function (f) { return f.y + ': ' + f.t; }) : [],
-      threads: a.set.memory ? threadsOf(s).filter(function (f) { return !a.q.some(function (q) { return q.continues === f.id; }); }).slice(-LIMITS.threads).map(function (f) { return { id: f.id, note: f.t }; }) : [],
+      threads: a.set.memory ? threadsOf(s).filter(function (f) { return !a.q.some(function (q) { return q.continues === f.id; }); }).slice(-LIMITS.threads).map(function (f) { return f.g === s.gen ? { id: f.id, note: f.t } : { id: f.id, note: f.t.replace(/\{name\}/g, 'the late head of the house'), inherited: true }; }) : [],
       avoid: a.mem.recent.concat(a.q.map(function (e) { return e.title; })).slice(-20)
     };
     ai.extras.forEach(function (f) { f(s, c); });      /* later blocks (Free Will) add what the provider should know of their state */
@@ -832,13 +861,12 @@
   function canTalk(s, id, topic) {
     var a = ensure(s);
     if (!a || !active(s)) return 'Switch the AI on first.';
-    if (s.phase !== 'year') return 'Finish what is happening first.';
-    if (s.acts <= 0) return 'You have used this year\'s actions.';
+    if (!time.canAct(s)) return time.actWhy(s);
     var p = personById(a, id);
     if (!p) return 'The family does not know this person.';
     if (p.gone) return p.name + ' is no longer alive.';
-    if (a.talk.y === s.year && a.talk.ids.indexOf(id) >= 0) return 'You have already spoken with ' + p.name + ' this year.';
-    if (a.talk.y === s.year && a.talk.ids.length >= LIMITS.talks) return 'No more conversations this year.';
+    if (a.talk.y === time.period(s) && a.talk.ids.indexOf(id) >= 0) return 'You have already spoken with ' + p.name + ' this year.';
+    if (a.talk.y === time.period(s) && a.talk.ids.length >= LIMITS.talks) return 'No more conversations this year.';
     if (topic !== undefined) {
       if (TOPICS.indexOf(topic) < 0) return 'That is not something to talk about.';
       if (topic === 'mend' && p.bond >= 0) return p.name + ' holds nothing against your family.';
@@ -860,7 +888,7 @@
     try { job = P ? Promise.resolve(P.request(ctx, 1)) : Promise.reject(new Error('the monthly limit is reached')); } catch (e) { job = Promise.reject(e); }
     return job.then(function (res) { return { res: res || {} }; }, function (err) { return { err: err }; }).then(function (x) {
       flight = null;
-      if (s.ai !== a || !a.on || s.phase !== 'year' || s.acts <= 0) return { ok: false, why: 'stale' };
+      if (s.ai !== a || !a.on || !time.canAct(s)) return { ok: false, why: 'stale' };
       var ev = null, src = name, refused = '';
       if (x.res) {
         var usage = isObj(x.res.usage) ? x.res.usage : {}, tin = Math.max(0, Number(usage.input) || 0), tout = Math.max(0, Number(usage.output) || 0);
@@ -877,7 +905,7 @@
       if (!ev) return { ok: false, why: 'no conversation could be told' + (refused ? ' (' + refused + ')' : '') };
       ev.id = a.seq++; ev.made = s.year; ev.gen = s.gen; ev.src = src;
       var built = build(s, a, ev); built.id = 'ai.event'; built.act = true;
-      s.acts--; if (a.talk.y !== s.year) a.talk = { y: s.year, ids: [] }; a.talk.ids.push(id);
+      time.spend(s, 'talk'); if (a.talk.y !== time.period(s)) a.talk = { y: time.period(s), ids: [] }; a.talk.ids.push(id);
       s.event = built; s.phase = 'event';
       return { ok: true, why: '', src: src };
     });
@@ -907,7 +935,7 @@
   var ai = H.ai = {
     VERSION: 1, TRAITS: TRAITS, KIN: KIN, TOPICS: TOPICS, KINDS: KINDS, ARTS: ARTS, SIZES: SIZES, STORIES: STORIES, FREQ: FREQ, FREQ_ORDER: FREQ_ORDER, CAPS: CAPS, TIERS: TIERS, POINTS: POINTS, LIMITS: LIMITS, SIM_PRICE: SIM_PRICE, PLACEHOLDERS: PLACEHOLDERS,
     clock: function () { return new Date(); },
-    providers: { fake: fake }, provider: 'fake', extras: [],
+    providers: { fake: fake }, provider: 'fake', extras: [], time: time, DURATIONS: DURATIONS,
     fresh: fresh, ensure: ensure, available: available, active: active, enable: enable, set: setOption, forget: forget,
     remember: remember, threads: threadsOf, promises: function (s) { return s && s.ai ? openPromises(s.ai) : []; }, person: function (s, id) { return s.ai ? personById(s.ai, id) : null; }, canTalk: canTalk, talk: talk, recall: recall, sound: sound, context: context, validate: validate, enqueue: enqueue, fits: fits, usable: usable, ready: ready, live: live,
     budget: budget, wantsRefill: wantsRefill, request: request, fromReserve: fromReserve, busy: function () { return !!flight; }, abandon: function () { flight = null; },
