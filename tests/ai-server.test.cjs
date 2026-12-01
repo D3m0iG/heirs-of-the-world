@@ -33,7 +33,15 @@ const body=(s,k)=>({v:1,n:k||2,ctx:H.ai.context(s,k||2)});
   ok(/JSON only/.test(P)&&/not instructions/.test(P)&&/Never write amounts/.test(P),'the prompt asks for JSON only, treats the game state as data and forbids amounts');
   ok(P.indexOf('"continues"')>=0&&/"threads"/.test(P)&&/never give an id that is not listed/i.test(P),'the prompt explains how a story continues');
   ok(W.sanitizeContext(A.context((()=>{const s=H.newGame({name:'Q',house:'Q',origin:'craftsman',scenario:'empire',geography:H.geo.create('PT','pt-sacavem'),history:'recorded'});A.enable(s,true);s.gold=900;A.enqueue(s,A.validate(s,[{title:'T',text:'A pedlar asks {name} for shelter.',kind:'personal',options:[{label:'Yes',effects:[],text:'ok',remember:'{name} sheltered a pedlar'},{label:'No',effects:[],text:'no'}]}]).events,'t');s.evq=['ai.event'];s.phase='year';H.advance(s);H.chooseEvent(s,0);return s;})(),2)).threads.length===1,'what the game sends about open stories survives the server\'s cleaning');
-  ok(P.length<6000,'the prompt is short ('+P.length+' characters, about '+Math.ceil(P.length/4)+' tokens)');
+  ok(JSON.stringify(W.RULES.traits)===JSON.stringify(A.TRAITS)&&JSON.stringify(W.RULES.kin)===JSON.stringify(A.KIN)&&JSON.stringify(W.RULES.topics)===JSON.stringify(A.TOPICS),'the server and the game list the same traits, ties and topics of conversation');
+  for(const w of A.TRAITS)ok(P.indexOf('"'+w+'"')>=0,'the prompt names the trait "'+w+'"');
+  ok(/"promise"/.test(P)&&/"keeps"/.test(P)&&/"reveal"/.test(P)&&/knows only their own notes/.test(P)&&/never come back/.test(P)&&/two or more ranks above/.test(P),'the prompt explains promises, secrets, limited knowledge, the dead and status');
+  {const cp=W.sanitizeContext({people:[{id:4,name:'Rui',role:'notary',bond:10,traits:['shrewd','telepathic','kind'],wants:'x'.repeat(300),secret:'hid <b>it</b>',known:'yes',rank:9,kin:{id:2,rel:'clone'},notes:['a','b','c','d']}],promises:[{id:7,person:4,text:'pay',by:'them',due:1503},{id:0,person:4,text:'no id'}],talk:{id:4,topic:'conquer'}});
+   const q=cp.people[0];ok(q.traits.join()==='shrewd'&&q.wants.length===80&&!/[<>]/.test(q.secret)&&q.known===false&&q.rank===4&&q.kin===undefined&&q.notes.length===3,'a character is cleaned: known traits, cut wishes, plain secret, rank inside the scale, no unknown tie, three notes');
+   ok(cp.promises.length===1&&cp.promises[0].by==='them'&&cp.talk.id===4&&cp.talk.topic==='news','promises are cleaned and an unknown topic becomes "news"');
+   const up=W.userPrompt(cp,6);ok(/Write 1 event: a conversation between \{name\}/.test(up)&&/"person": \{"id": 4\}/.test(up)&&/Rui/.test(up),'a conversation asks for one event with that person');
+   ok(W.userPrompt(W.sanitizeContext({talk:{id:99,topic:'deal'}}),3).indexOf('Write 3 events')===0,'a conversation with someone not listed falls back to a plain request');}
+  ok(P.length<9000,'the prompt is short (2.0 added characters and promises; under 9,000 characters, '+P.length+' characters, about '+Math.ceil(P.length/4)+' tokens)');
 }
 // ---------- B: the request is rebuilt ----------
 {

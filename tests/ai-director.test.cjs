@@ -298,5 +298,84 @@ const good=()=>({title:'A quiet offer',text:'A neighbour in {place} offers House
   const es=fresh(H,'empire',26);H.ai.enable(es,true);const ve=H.ai.validate(es,[early]).events;ok(ve.length===1&&ve[0].to===1799,'a story about serfs is limited to the ages that had them');
   const late=fresh(H,'modern',27);H.ai.enable(late,true);const e2=clone(ve[0]);e2.made=late.year;ok(H.ai.fits(late,e2)===false&&H.ai.usable(late,e2)===false,'and is never shown in the modern age, even from a save that carries it');
 }
-console.log(n+' assertions passed (AI off = same game; validator; engine-owned numbers; six demo campaigns; memory; spending; privacy; stories that continue)');
+
+// ---------- I: living characters (Heirs AI 2.0) ----------
+{
+  const H=load();H.ai.clock=CLOCK;const LM=H.ai.LIMITS;
+  const show=(s,ev,idx)=>{const v=H.ai.validate(s,[ev]);if(!v.events.length)return v.rejected[0].why;H.ai.enqueue(s,v.events,'test');s.evq=['ai.event'];s.phase='year';H.advance(s);if(s.phase!=='event')return 'not shown';const ev2=s.event;H.chooseEvent(s,idx||0);return ev2;};
+  const notary=()=>({title:'The notary at the door',text:'{person} offers to draw up papers for {name}.',kind:'encounter',
+    person:{name:'Rui Paz',role:'notary',traits:['shrewd','greedy'],wants:'a seat on the town council',secret:'he forged a will',rank:1},
+    options:[{label:'Promise him your support',effects:[e('bond',G,'small')],text:'He smiled',promise:{text:'support Rui for the council',by:'you',years:3}},{label:'Decline',effects:[],text:'He shrugged'}]});
+  const s=fresh(H,'empire',31);H.ai.enable(s,true);s.gold=2000;
+  // personality, wishes, secrets, kin
+  const shown=show(s,notary());ok(typeof shown==='object'&&shown.options[0].d.indexOf('You promise: support Rui for the council (within 3 years)')>=0,'a promise is shown to the player before choosing');
+  const rui=s.ai.mem.people[0];ok(rui.name==='Rui Paz'&&rui.traits.join()==='shrewd,greedy'&&rui.wants==='a seat on the town council'&&rui.secret.t==='he forged a will'&&rui.secret.known===false&&rui.rank===1,'a new person keeps a nature, a wish, a hidden secret and a standing');
+  ok(rui.notes.length===1&&/Promise him your support/.test(rui.notes[0].t),'the person remembers what happened between you');
+  const pr=H.ai.promises(s);ok(pr.length===1&&pr[0].by==='you'&&pr[0].p===rui.id&&pr[0].due===s.ai.mem.promises[0].y+3,'the promise is stored with whom, by whom and by when');
+  const c=H.ai.context(s,2),cp=c.people[0];
+  ok(cp.traits.join()==='shrewd,greedy'&&cp.wants&&cp.secret==='he forged a will'&&cp.known===false&&cp.notes.length===1&&c.promises.length===1&&c.promises[0].person===rui.id,'the provider is told the person\'s nature, memories, secret (marked unknown) and the open promise');
+  ok(JSON.stringify(c).indexOf('Zebedee')<0&&JSON.stringify(c).indexOf('Quillfeather')<0,'and still never the names the player typed');
+  const sis=notary();sis.title='The notary\'s sister';sis.person={name:'Ana Paz',role:'seamstress',traits:['kind'],kin:{id:rui.id,rel:'sibling'}};delete sis.options[0].promise;
+  ok(typeof show(s,sis,1)==='object'&&s.ai.mem.people[1].kin.id===rui.id&&s.ai.mem.people[1].kin.rel==='sibling','a new person can be tied to someone the family knows');
+  // the validator
+  const refuse=(r,why,m)=>{const v=H.ai.validate(s,[r]);ok(v.events.length===0&&v.rejected[0]&&v.rejected[0].why.indexOf(why)>=0,m+(v.rejected[0]?' — '+v.rejected[0].why:' — accepted'));};
+  const base=()=>{const r=notary();r.title='Another visit';r.person={id:rui.id};delete r.options[0].promise;return r;};
+  refuse(Object.assign(notary(),{title:'X1',person:{name:'Bo',role:'x',traits:['telepathic']}}),'traits the game does not know','an unknown trait is refused');
+  refuse(Object.assign(notary(),{title:'X2',person:{name:'Bo',role:'x',kin:{id:9999,rel:'sibling'}}}),'never met','kin with a stranger is refused');
+  refuse(Object.assign(notary(),{title:'X3',person:{name:'Bo',role:'x',kin:{id:rui.id,rel:'clone'}}}),'kind of tie','an unknown kind of kinship is refused');
+  const np=base();np.person=undefined;np.text='A visitor.';np.options[0].promise={text:'pay',by:'you',years:2};refuse(np,'promise needs a person','a promise with nobody to make it to is refused');
+  const bp=base();bp.options[0].promise={text:'pay',by:'everyone'};refuse(bp,'"you" or "them"','a promise must be made by one side');
+  const kp=base();kp.options[0].keeps=9999;refuse(kp,'does not have','settling a promise that does not exist is refused');
+  const rv=base();rv.options[0].reveal=true;ok(H.ai.validate(s,[rv]).events.length===1,'a secret the family does not know can be revealed');
+  const rv2=base();rv2.person={id:s.ai.mem.people[1].id};rv2.options[0].reveal=true;refuse(rv2,'secret nobody keeps','revealing a secret that does not exist is refused');
+  // status and feelings
+  rui.rank=4;const big=base();big.options[0]={label:'Ask for his help',cost:'small',effects:[e('gold',G,'large')],text:'He helped'};refuse(big,'far above','a person far above the family grants no large gain');rui.rank=1;
+  rui.bond=-50;const fav=base();fav.options[0]={label:'Ask kindly',effects:[e('prestige',G,'small')],text:'He agreed'};refuse(fav,'grudge','someone who bears a grudge grants nothing for free');
+  const paid=base();paid.options[0]={label:'Pay him',cost:'small',effects:[e('prestige',G,'small')],text:'He agreed'};ok(H.ai.validate(s,[paid]).events.length===1,'but a paid exchange is still possible');rui.bond=10;
+  // conversations
+  ok(H.ai.canTalk(s,rui.id,'news')==='','the head of the house can talk to a person the family knows');
+  ok(/holds nothing/.test(H.ai.canTalk(s,rui.id,'mend'))&&/owes your family no promise/.test(H.ai.canTalk(s,rui.id,'remind')),'topics that make no sense are not offered');
+  const y=s.year,acts=s.acts;let r=await H.ai.talk(s,rui.id,'deal');
+  ok(r.ok&&s.phase==='event'&&s.event.id==='ai.event'&&s.event.act===true&&s.event.data.talk==='deal'&&s.event.data.person===rui.id,'a conversation is shown at once, as a deed of the year, with that person');
+  ok(s.acts===acts-1,'it uses one of the year\'s actions');
+  H.chooseEvent(s,0);ok(s.phase==='year'&&s.year===y,'answering it does not end the year');
+  ok(/already spoken/.test(H.ai.canTalk(s,rui.id,'news')),'one conversation with the same person a year');
+  const dealBad={title:'A deal',text:'{person} names a price.',kind:'encounter',person:{id:rui.id},options:[{label:'Take it',effects:[e('gold',G,'small')],text:'ok'},{label:'Leave',effects:[],text:'no'}]};
+  let v=H.ai.validate(s,[dealBad],{id:rui.id,topic:'deal'});ok(!v.events.length&&/given in return/.test(v.rejected[0].why),'a bargain where nothing is given in return is refused');
+  v=H.ai.validate(s,[Object.assign({},dealBad,{person:{id:s.ai.mem.people[1].id}})],{id:rui.id,topic:'deal'});ok(!v.events.length&&/person spoken to/.test(v.rejected[0].why),'a conversation must be with the person spoken to');
+  // a paid model that breaks the rules: the demo tells the conversation instead
+  H.ai.providers.badtalk={paid:true,request:()=>Promise.resolve({text:JSON.stringify({events:[dealBad]}),usage:{input:100,output:50},usd:0.0001})};
+  s.year++;s.acts=2;r=await H.ai.talk(s,rui.id,'deal',{provider:'badtalk'});ok(r.ok&&r.src==='reserve'&&s.ai.spent.usd>0,'when the model\'s conversation breaks the rules the demo tells it, and the cost is still counted');H.chooseEvent(s,0);
+  H.ai.providers.down={paid:true,request:()=>Promise.reject(new Error('offline'))};
+  s.year++;s.acts=2;r=await H.ai.talk(s,rui.id,'news',{provider:'down'});ok(r.ok&&r.src==='reserve','when the server is down the demo tells it');H.chooseEvent(s,0);
+  ok(s.ai.log.some(l=>/conversation: offline/.test(l.why)),'and the failure is in the request log');
+  // promises kept and broken
+  s.year++;s.acts=2;const keep={title:'Rui stands for the council',text:'{person} asks for the support you promised.',kind:'politics',person:{id:rui.id},options:[{label:'Speak for him',keeps:pr[0].id,effects:[e('prestige',L,'small')],text:'You spoke for him'},{label:'Stay silent',effects:[],text:'You said nothing'}]};
+  const b0=rui.bond;show(s,keep,0);ok(s.ai.mem.promises[0].st==='kept'&&rui.bond===b0+10&&s.log.some(l=>/kept your word to Rui Paz/.test(l.t)),'a promise kept is settled and earns trust');
+  const t=fresh(H,'empire',32);H.ai.enable(t,true);t.gold=2000;show(t,notary());const tr=t.ai.mem.people[0];const b1=tr.bond;
+  t.year+=2;H.hooks.events.forEach(f=>f(t));ok(H.ai.promises(t).length===1,'a promise is not broken before its year');
+  t.year+=3;H.hooks.events.forEach(f=>f(t));ok(t.ai.mem.promises[0].st==='broken'&&tr.bond===b1-20&&t.log.some(l=>/did not keep your word/.test(l.t))&&tr.notes.some(n=>/broke its word/.test(n.t)),'a promise not kept in time is broken: the person loses trust and remembers it');
+  const th={title:'A loan',text:'{person} borrows a little.',kind:'trade',person:{id:tr.id},options:[{label:'Lend it',cost:'small',effects:[],text:'You lent it',promise:{text:'repay the loan',by:'them',years:2}},{label:'Refuse',effects:[],text:'You refused'}]};
+  t.year++;t.acts=2;show(t,th,0);ok(H.ai.canTalk(t,tr.id,'remind')==='','a person who owes the family a promise can be reminded of it');
+  r=await H.ai.talk(t,tr.id,'remind');ok(r.ok&&s.event!==t.event&&t.event.options.some((o,i)=>t.event.data.rolls[i].keeps),'the reminder lets the family settle it');H.chooseEvent(t,1);ok(H.ai.promises(t).length===0,'and settling it closes the promise');
+  // dead characters
+  const g=fresh(H,'empire',33);H.ai.enable(g,true);g.gold=2000;show(g,notary());const gp=g.ai.mem.people[0];g.year+=LM.personLife+1;H.hooks.events.forEach(f=>f(g));
+  ok(gp.gone&&/no longer alive/.test(H.ai.canTalk(g,gp.id,'news')),'nobody talks to a person who is no longer alive');
+  ok(!H.ai.context(g,2).people.length&&!H.ai.context(g,2).promises.length,'the dead are not offered to the provider, nor their promises');
+  ok(g.ai.mem.promises[0].st==='void','a promise to the dead no longer matters');
+  const back=base();back.person={id:gp.id};const vg=H.ai.validate(g,[back]);ok(!vg.events.length&&/no longer alive/.test(vg.rejected[0].why),'a dead person cannot be brought back');
+  const kin2=notary();kin2.title='A cousin';kin2.person={name:'Zé',role:'x',kin:{id:gp.id,rel:'cousin'}};const vk=H.ai.validate(g,[kin2]);ok(!vk.events.length&&/no longer alive/.test(vk.rejected[0].why),'nor tied to a new person');
+  // era limits in conversation
+  const era={title:'News by telephone',text:'{person} rings you on the telephone.',kind:'encounter',person:{id:rui.id},options:[{label:'Listen',effects:[],text:'ok'},{label:'Hang up',effects:[],text:'no'}]};
+  v=H.ai.validate(s,[era],{id:rui.id,topic:'news'});ok(!v.events.length&&/age|own years/.test(v.rejected[0].why),'a conversation that speaks of a telephone in 1500 is refused');
+  // saves
+  const z=clone(s);z.ai.mem.people[0].traits=['x','kind','kind',7];z.ai.mem.people[0].secret='bare';z.ai.mem.people[0].kin={id:'1',rel:'x'};z.ai.mem.promises.push({id:'q'},{id:500,p:rui.id,t:'x',st:'weird',by:'?'});z.ai.talk='nonsense';H.ai.ensure(z);
+  const zp=z.ai.mem.people[0];ok(zp.traits.join()==='kind'&&zp.secret===undefined&&zp.kin===undefined,'doctored characters are cleaned when the save is read');
+  ok(z.ai.mem.promises.every(r=>typeof r.id==='number')&&z.ai.mem.promises.slice(-1)[0].st==='void'&&z.ai.seq>500&&Array.isArray(z.ai.talk.ids),'doctored promises are cleaned and new ids never collide');
+  const old=clone(s);old.ai.mem.people.forEach(p=>{delete p.traits;delete p.wants;delete p.secret;delete p.rank;delete p.kin;delete p.notes;});delete old.ai.mem.promises;delete old.ai.talk;H.ai.ensure(old);
+  ok(Array.isArray(old.ai.mem.promises)&&old.ai.talk.y===0&&!H.checkImport(clone(old)),'a save from before characters loads');
+  const upg=base();upg.title='Getting to know Rui';upg.person={id:old.ai.mem.people[0].id,traits:['pious']};show(old,upg,1);ok(old.ai.mem.people[0].traits.join()==='pious','a character from an older save is given a nature once');
+  ok(H.valid(clone(s))&&!H.checkImport(clone(s)),'the save is valid with characters, promises and a conversation history');
+}
+console.log(n+' assertions passed (AI off = same game; validator; engine-owned numbers; six demo campaigns; memory; spending; privacy; stories that continue; living characters)');
 })().catch(x=>{console.error(x);process.exit(1);});

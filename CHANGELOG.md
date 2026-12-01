@@ -1,5 +1,15 @@
 # Changelog
 
+## Beta 0.10.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 2.0: Living Characters
+
+- **Characters with a nature**: people the AI brings in now have up to two traits (from a fixed list of 14), often a wish, sometimes a secret, a standing (rank) and a tie to someone the family already knows (sibling, cousin, rival…). Each remembers what happened between them and the family (up to six notes, written by the engine). The provider is told each person's nature, wish, standing, tie, secret (marked unknown until revealed) and, for the six the family dealt with most recently, their last memories. The prompt tells the model that a person knows only their own notes and what is common talk.
+- **Promises**: an option may make a promise ("you" or "them", within 1 to 20 years). The player sees it before choosing. The engine keeps it; keeping your word earns trust, breaking it (letting the year pass) costs trust, is written in the chronicle and remembered by the person and the family. A promise to someone who is gone no longer matters. An option may settle an open promise ("keeps") or reveal a secret ("reveal").
+- **Conversations**: Menu → Living World AI → People your family knows: each person, with nature, wish, ties and promises, and **Talk to…** with five topics (catch up, ask a favour, propose a bargain, make peace, remind them of a promise). A conversation is one event shown at once; it uses one of the year's actions, once per person per year, at most three a year. If the server fails or its answer breaks the rules, the demo tells a plain conversation, so a deed is never lost.
+- **Rules the engine enforces** (the AI still only proposes): a person two or more ranks above the household grants no large gain; a person who bears a grudge (bond below −30) grants nothing for free; a bargain must give something in return; a conversation must be with the person spoken to; unknown traits or ties, promises with nobody, settling a promise that does not exist, revealing a secret nobody keeps, and anyone no longer alive (as a person, a tie or a speaker) are refused; words from another age are refused in conversations as in events.
+- **Saves**: everything new is optional; saves from 0.9.x load, doctored characters and promises are cleaned when a save is read.
+- **Server**: the prompt (about 1,900 tokens now) and the context carry characters, promises and the conversation request; a conversation always asks for one event.
+- **Tests**: `tests/ai-director.test.cjs` 1,990 assertions (46 new), `tests/ai-server.test.cjs` 161 (23 new).
+
 ## Beta 0.9.1 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Development year on AI events
 
 - Found in the owner's first game on a phone: an AI event in a world where the calendar year and the development year differ showed only the calendar year (1842) next to stories of the Global Age, which looked like a mistake in the age. An event invented by the AI now shows both when they differ: "1842 (development 2004) · Global · Living World AI". Events of the game itself are unchanged, so with the AI off the game still looks like Beta 0.7.1.

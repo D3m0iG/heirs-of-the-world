@@ -1,4 +1,4 @@
-/* Heirs of the World AI: reserve stories (Beta 0.9.0).
+/* Heirs of the World AI: reserve stories (Beta 0.10.0).
 
    Hand-written story patterns used (1) by the built-in demo provider, which answers the way a model would, and (2) whenever the real
    provider cannot be reached or its monthly limit is spent, so the game never waits on the network.
@@ -251,5 +251,45 @@
     return out;
   }
 
-  H.ai.reserve = { BANDS: BANDS, WORDS: WORDS, PATTERNS: PATTERNS, bandOf: bandOf, tell: tell, make: make };
+  /* Conversations (2.0) when no provider can answer: one plain scene per topic, with the person spoken to. Free options that give something
+     are left out when the person bears a grudge, and large gains never appear, so the scene passes the same checks as a model's. */
+  var G = 'gain', L = 'loss', fx = function (what, dir, size) { return { what: what, dir: dir, size: size }; };
+  var TALK = {
+    news: { title: 'A word with {person}', text: 'You sit with {person} for an hour in {place}. Between other talk they mention what they have seen lately, and a chance that others seem to have missed.',
+      options: [{ label: 'Act on what you heard', cost: 'small', effects: [fx('gold', G, 'medium')], text: 'The tip from {person} proved sound', risk: { chance: 0.3, effects: [fx('gold', L, 'small')], text: 'The tip came to nothing' } },
+        { label: 'Thank them and part as friends', effects: [fx('bond', G, 'small')], text: 'You parted on warm terms' }] },
+    favour: { title: 'Asking {person} for a favour', text: '{person} listens while you explain what you need. They do not say no, but they do not say yes yet either.',
+      options: [{ label: 'Ask plainly', effects: [fx('prestige', G, 'small')], text: '{person} agreed, and word of it did you credit', risk: { chance: 0.4, effects: [fx('bond', L, 'small')], text: '{person} refused, and was put out to be asked' }, free: true },
+        { label: 'Offer a gift with the request', cost: 'small', effects: [fx('prestige', G, 'small'), fx('bond', G, 'small')], text: '{person} accepted the gift and did as you asked' },
+        { label: 'Think better of it', effects: [], text: 'You kept the request to yourself' }] },
+    deal: { title: 'Striking a bargain with {person}', text: '{person} has goods and needs, and so do you. Over a long table you weigh what each side could give.',
+      options: [{ label: 'Pay for their goods', cost: 'small', effects: [fx('gold', G, 'medium')], text: 'You resold the goods at a profit' },
+        { label: 'Offer your labour in exchange', effects: [fx('health', L, 'small'), fx('gold', G, 'small')], text: 'Hard days of work paid off the bargain' },
+        { label: 'Walk away', effects: [], text: 'No bargain was struck' }] },
+    mend: { title: 'Making peace with {person}', text: 'There has been bad blood between your family and {person}. You go to them to see whether it can be put right.',
+      options: [{ label: 'Apologise openly', effects: [fx('prestige', L, 'small'), fx('bond', G, 'medium')], text: 'The apology cost you face, but {person} softened' },
+        { label: 'Send a generous gift', cost: 'medium', effects: [fx('bond', G, 'large')], text: '{person} accepted the gift and the quarrel faded' },
+        { label: 'Leave things as they are', effects: [], text: 'Nothing changed between you' }] },
+    remind: { title: '{person} is reminded of a promise', text: 'You remind {person} of what they once promised your family. They shift on their feet; they have not forgotten.',
+      options: [{ label: 'Hold them to their word', keeps: true, effects: [fx('prestige', G, 'small')], text: '{person} kept their word, if not gladly', risk: { chance: 0.3, effects: [fx('bond', L, 'small')], text: '{person} kept it, but resents being pressed' } },
+        { label: 'Release them from it', keeps: true, effects: [fx('bond', G, 'medium')], text: '{person} was grateful to be released' }] }
+  };
+  function talk(ctx, rnd) {
+    var t = ctx.talk, T = t && TALK[t.topic]; if (!T) return null;
+    var who = (ctx.people || []).filter(function (p) { return p.id === t.id; })[0]; if (!who) return null;
+    var owed = (ctx.promises || []).filter(function (r) { return r.person === t.id && r.by === 'them'; })[0];
+    var grudge = who.bond < H.ai.LIMITS.grudge;
+    var options = T.options.filter(function (o) { return !(o.free && grudge); }).map(function (o) {
+      var x = { label: o.label, effects: JSON.parse(JSON.stringify(o.effects)), text: o.text };
+      if (o.cost) x.cost = o.cost;
+      if (o.risk) x.risk = JSON.parse(JSON.stringify(o.risk));
+      if (o.keeps) { if (!owed) return null; x.keeps = owed.id; }
+      if (grudge && !o.cost && !o.keeps && o.effects.some(function (e) { return e.dir === 'gain' && e.what !== 'bond'; })) return null;
+      return x;
+    }).filter(Boolean);
+    if (options.length < 2) return null;
+    return { title: T.title, text: T.text, kind: 'encounter', person: { id: t.id }, from: ctx.dev, to: ctx.dev + 5, options: options };
+  }
+
+  H.ai.reserve = { BANDS: BANDS, WORDS: WORDS, PATTERNS: PATTERNS, bandOf: bandOf, tell: tell, make: make, talk: talk };
 })(typeof window !== 'undefined' ? window : globalThis);

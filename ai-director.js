@@ -1,4 +1,4 @@
-/* Heirs of the World AI: the AI Director (Beta 0.9.0). Engine side, no browser APIs, loaded by the tests too.
+/* Heirs of the World AI: the AI Director (Beta 0.10.0). Engine side, no browser APIs, loaded by the tests too.
 
    The one rule: the AI proposes, the engine decides.
    - A provider (the built-in demo provider, or later the Cloudflare proxy) returns event proposals as JSON.
@@ -21,6 +21,10 @@
      (a coronation is the wrong picture for a visit from the tax assessor). */
   var KIND_ART = { personal: 'general', work: 'general', trade: 'trade', family: 'general', disaster: 'general', politics: 'general', proposal: 'marriage', encounter: 'general', discovery: 'general' };
   var SIZES = ['small', 'medium', 'large'];
+  /* Heirs AI 2.0: what a character may be like, how two characters may be tied, and what the head of the house may talk about. */
+  var TRAITS = ['honest', 'cunning', 'proud', 'generous', 'greedy', 'pious', 'ambitious', 'loyal', 'fearful', 'hot-tempered', 'kind', 'jealous', 'shrewd', 'reckless'];
+  var KIN = ['parent', 'child', 'sibling', 'spouse', 'cousin', 'friend', 'rival', 'servant', 'master'];
+  var TOPICS = ['news', 'favour', 'deal', 'mend', 'remind'];
   var STORIES = ['historical', 'alternative', 'fictional', 'free'];
   /* p: chance a year brings an AI event (when one is ready); gap: quiet years after one */
   var FREQ = { reduced: { p: 0.12, gap: 4 }, normal: { p: 0.22, gap: 2 }, high: { p: 0.38, gap: 1 }, veryhigh: { p: 0.55, gap: 0 } };
@@ -51,6 +55,10 @@
     ahead: 80,            // an event may not start further ahead than this (development years)
     facts: 40, choices: 24, people: 16, personLife: 45, recent: 12, log: 30,
     threads: 4,           // unfinished stories offered to the provider
+    traits: 2, wants: 80, secret: 120, personNotes: 6, promises: 12, promiseText: 100, promiseYears: [1, 20],
+    talks: 3,             // conversations per year (each also uses one of the year's actions)
+    grudge: -30,          // below this bond a person grants nothing for free
+    above: 2,             // a person this many ranks above the household grants no large gain
     chapters: 3,          // a story may run this many events at most (the first, then up to two more)
     threadLife: 25,       // calendar years an unfinished story stays open
 
@@ -116,6 +124,10 @@
           (o.risk === undefined || (isObj(o.risk) && typeof o.risk.chance === 'number' && o.risk.chance > 0 && o.risk.chance < 1 && typeof o.risk.text === 'string' && soundEffects(o.risk.effects)));
       }) &&
       (e.continues === undefined || (typeof e.continues === 'number' && e.continues > 0)) &&
+      e.options.every(function (o) {
+        return (o.promise === undefined || (isObj(o.promise) && typeof o.promise.text === 'string' && (o.promise.by === 'you' || o.promise.by === 'them') && typeof o.promise.years === 'number')) &&
+          (o.keeps === undefined || typeof o.keeps === 'number') && (o.reveal === undefined || o.reveal === true);
+      }) &&
       (e.needs === undefined || (isObj(e.needs) && (e.needs.trades === undefined || Array.isArray(e.needs.trades)))) &&
       (e.person === undefined || (isObj(e.person) && (typeof e.person.id === 'number' || (typeof e.person.name === 'string' && typeof e.person.role === 'string'))));
   }
@@ -125,7 +137,7 @@
       v: 1, on: true,
       set: { freq: 'normal', story: 'alternative', memory: true, cap: 5 },
       q: [], seq: 1, last: null, shown: 0,
-      mem: { facts: [], people: [], recent: [] },
+      mem: { facts: [], people: [], recent: [], promises: [] }, talk: { y: 0, ids: [] },
       log: [], spent: { m: monthOf(now()), usd: 0, sim: 0, calls: 0, all: 0 }
     };
   }
@@ -146,7 +158,7 @@
     if (typeof a.last !== 'number') a.last = null;
     if (typeof a.shown !== 'number') a.shown = 0;
     if (!isObj(a.mem)) a.mem = f.mem;
-    ['facts', 'people', 'recent'].forEach(function (k) { if (!Array.isArray(a.mem[k])) a.mem[k] = []; });
+    ['facts', 'people', 'recent', 'promises'].forEach(function (k) { if (!Array.isArray(a.mem[k])) a.mem[k] = []; });
     keep(a.mem.facts, function (f) { if (!isObj(f) || typeof f.t !== 'string' || !f.t) return false; f.y = numOr(f.y, 0); f.g = numOr(f.g, 1); f.k = f.k === 'fact' ? 'fact' : 'choice'; if (f.t.length > 200) f.t = f.t.slice(0, 200);
       if (typeof f.id === 'number' && isFinite(f.id) && f.id > 0 && f.id % 1 === 0) { f.th = f.th === 1 ? 1 : 0; f.c = clamp(Math.round(numOr(f.c, 1)), 1, LIMITS.chapters); if (f.id >= a.seq) a.seq = f.id + 1; } else { delete f.id; delete f.th; delete f.c; }
       return true; });
@@ -155,8 +167,20 @@
       if (p.name.length > 40) p.name = p.name.slice(0, 40);
       p.role = typeof p.role === 'string' ? p.role.slice(0, 60) : ''; p.bond = clamp(numOr(p.bond, 0), -100, 100); p.met = numOr(p.met, 0); p.last = numOr(p.last, p.met);
       if (p.gone !== undefined) p.gone = !!p.gone;
+      repairPerson(p);
+      if (p.id >= a.seq) a.seq = p.id + 1;
       return true;
     });
+    keep(a.mem.promises, function (r) {
+      if (!isObj(r) || typeof r.id !== 'number' || !isFinite(r.id) || typeof r.p !== 'number' || typeof r.t !== 'string' || !r.t) return false;
+      r.t = r.t.slice(0, LIMITS.promiseText + 1); r.by = r.by === 'them' ? 'them' : 'you'; r.due = numOr(r.due, 0); r.y = numOr(r.y, 0);
+      r.st = ['open', 'kept', 'broken', 'void'].indexOf(r.st) >= 0 ? r.st : 'void';
+      if (r.id >= a.seq) a.seq = r.id + 1;
+      return true;
+    });
+    if (a.mem.promises.length > LIMITS.promises) a.mem.promises.splice(0, a.mem.promises.length - LIMITS.promises);
+    if (!isObj(a.talk) || typeof a.talk.y !== 'number' || !Array.isArray(a.talk.ids)) a.talk = { y: 0, ids: [] };
+    a.talk.ids = a.talk.ids.filter(function (x) { return typeof x === 'number'; }).slice(0, LIMITS.talks);
     keep(a.mem.recent, function (t) { return typeof t === 'string'; });
     if (!Array.isArray(a.log)) a.log = [];
     keep(a.log, function (r) {
@@ -197,7 +221,7 @@
     return true;
   }
   /* Forget what the AI remembers and what it had prepared; settings and the spending record stay. */
-  function forget(s) { var a = ensure(s); if (!a) return false; a.q = []; a.mem = { facts: [], people: [], recent: [] }; return true; }
+  function forget(s) { var a = ensure(s); if (!a) return false; a.q = []; a.mem = { facts: [], people: [], recent: [], promises: [] }; return true; }
 
   /* ---------- memory: plain facts written by the engine, never by the AI directly ---------- */
 
@@ -219,11 +243,33 @@
   /* Stories of this head of house that are still open: a note an answered event left behind, not yet carried on. */
   function threadsOf(s) { var a = s.ai; return a ? a.mem.facts.filter(function (f) { return f.th === 1 && f.id && f.g === s.gen; }) : []; }
   function threadById(s, id) { var t = threadsOf(s); for (var i = 0; i < t.length; i++) if (t[i].id === id) return t[i]; return null; }
+  /* What a save may hold about a character (2.0). Anything else is dropped; a character from an older save simply has none of it. */
+  function repairPerson(p) {
+    p.traits = Array.isArray(p.traits) ? p.traits.filter(function (t, i, l) { return TRAITS.indexOf(t) >= 0 && l.indexOf(t) === i; }).slice(0, LIMITS.traits) : [];
+    if (!p.traits.length) delete p.traits;
+    if (typeof p.wants === 'string' && p.wants) p.wants = p.wants.slice(0, LIMITS.wants + 1); else delete p.wants;
+    if (isObj(p.secret) && typeof p.secret.t === 'string' && p.secret.t) p.secret = { t: p.secret.t.slice(0, LIMITS.secret + 1), known: !!p.secret.known }; else delete p.secret;
+    if (typeof p.rank === 'number' && isFinite(p.rank)) p.rank = Math.round(clamp(p.rank, 0, H.RANKS.length - 1)); else delete p.rank;
+    if (isObj(p.kin) && typeof p.kin.id === 'number' && KIN.indexOf(p.kin.rel) >= 0 && p.kin.id !== p.id) p.kin = { id: p.kin.id, rel: p.kin.rel }; else delete p.kin;
+    p.notes = Array.isArray(p.notes) ? p.notes.filter(function (n) { return isObj(n) && typeof n.t === 'string' && n.t; }).map(function (n) { return { y: numOr(n.y, 0), t: n.t.slice(0, 160) }; }).slice(-LIMITS.personNotes) : [];
+    if (!p.notes.length) delete p.notes;
+  }
+  function personNote(p, year, text) {
+    var t = cleanText(text, 160, true); if (!t) return;
+    p.notes = (p.notes || []).concat([{ y: year, t: t }]).slice(-LIMITS.personNotes);
+  }
+  function promiseById(a, id) { for (var i = 0; i < a.mem.promises.length; i++) if (a.mem.promises[i].id === id) return a.mem.promises[i]; return null; }
+  function openPromises(a) { return a.mem.promises.filter(function (r) { var p = personById(a, r.p); return r.st === 'open' && p && !p.gone; }); }
   function personById(a, id) { for (var i = 0; i < a.mem.people.length; i++) if (a.mem.people[i].id === id) return a.mem.people[i]; return null; }
-  function addPerson(s, name, role) {
+  function addPerson(s, name, role, more) {
     var a = s.ai, people = a.mem.people;
     for (var i = 0; i < people.length; i++) if (people[i].name === name && !people[i].gone) { people[i].last = s.year; return people[i]; }
     var p = { id: a.seq++, name: name, role: role, bond: 0, met: s.year, last: s.year };
+    if (more) {
+      if (more.traits) p.traits = more.traits.slice(); if (more.wants) p.wants = more.wants; if (more.secret) p.secret = { t: more.secret, known: false };
+      if (typeof more.rank === 'number') p.rank = more.rank;
+      if (more.kin) { var k = personById(a, more.kin.id); if (k && !k.gone) p.kin = { id: k.id, rel: more.kin.rel }; }
+    }
     people.push(p);
     if (people.length > LIMITS.people) {
       /* make room: someone no longer alive first, otherwise whoever the family has not dealt with for longest (never the newcomer) */
@@ -242,6 +288,24 @@
     var a = s.ai;
     a.mem.people.forEach(function (p) { if (!p.gone && s.year - p.met > LIMITS.personLife) p.gone = true; });
     a.mem.facts.forEach(function (f) { if (f.th === 1 && s.year - f.y > LIMITS.threadLife) f.th = 0; });
+    /* promises: a person who is gone takes the promise with them; a promise past its year is broken, and a broken word of the family costs trust */
+    a.mem.promises.forEach(function (r) {
+      if (r.st !== 'open') return;
+      var p = personById(a, r.p);
+      if (!p || p.gone) { r.st = 'void'; return; }
+      if (s.year <= r.due) return;
+      r.st = 'broken';
+      if (r.by === 'you') {
+        p.bond = clamp(p.bond - TIERS.bond.medium[0], -100, 100);
+        personNote(p, s.year, 'The family broke its word: ' + r.t);
+        H.log(s, 'You did not keep your word to ' + p.name + ' (' + r.t.replace(/[.\s]+$/, '') + '). Trust is lost.', 'bad');
+        remember(s, 'fact', '{name} broke a promise to ' + p.name + ': ' + r.t);
+      } else {
+        personNote(p, s.year, p.name + ' did not keep their word: ' + r.t);
+        H.log(s, p.name + ' did not keep their word (' + r.t.replace(/[.\s]+$/, '') + ').', 'n');
+        remember(s, 'fact', p.name + ' broke a promise to {name}: ' + r.t);
+      }
+    });
     a.q = a.q.filter(function (e) { return usable(s, e); });
   }
   function usable(s, e) {
@@ -291,7 +355,14 @@
   function worth(effects) { return effects.reduce(function (t, e) { return t + (e.dir === 'gain' ? 1 : -1) * POINTS[e.what][e.size]; }, 0); }
   function losses(effects) { return effects.reduce(function (t, e) { return t + (e.dir === 'loss' ? POINTS[e.what][e.size] : 0); }, 0); }
 
-  function vEvent(s, r, used) {
+  function vTraits(list) {
+    if (list === undefined || list === null) return [];
+    if (!Array.isArray(list)) return 'traits must be a list';
+    var out = list.filter(function (t, i) { return TRAITS.indexOf(t) >= 0 && list.indexOf(t) === i; }).slice(0, LIMITS.traits);
+    if (list.length && !out.length) return 'it gives a person traits the game does not know';
+    return out;
+  }
+  function vEvent(s, r, used, talk) {
     if (!isObj(r)) return 'not an object';
     var a = s.ai, dev = H.dy(s), texts = [];
     var title = cleanText(r.title, LIMITS.title, true), text = cleanText(r.text, LIMITS.text, true);
@@ -318,13 +389,31 @@
         if (!known) return 'it names a person the family never met';
         if (known.gone) return 'it brings back a person who is no longer alive';
         person = { id: known.id };
+        if (!known.traits) { var kt = vTraits(r.person.traits); if (typeof kt !== 'string' && kt.length) person.traits = kt; }   /* a character from before 2.0 may be given a nature once */
       } else {
         var pn = cleanText(r.person.name, LIMITS.personName, true), pr = cleanText(r.person.role, LIMITS.personRole, true);
         if (!pn || !pr || /[{}]/.test(pn + pr)) return 'the person needs a plain name and a role';
         person = { name: pn, role: pr };
+        var tr = vTraits(r.person.traits); if (typeof tr === 'string') return tr; if (tr.length) person.traits = tr;
+        var wants = cleanText(r.person.wants, LIMITS.wants, false); if (wants === null) return 'what the person wants is not allowed'; if (wants) { person.wants = wants; texts.push(wants); }
+        if (r.person.secret !== undefined && r.person.secret !== null) { var sec = cleanText(r.person.secret, LIMITS.secret, true); if (!sec) return 'the secret is not allowed'; person.secret = sec; texts.push(sec); }
+        if (typeof r.person.rank === 'number' && isFinite(r.person.rank)) person.rank = Math.round(clamp(r.person.rank, 0, H.RANKS.length - 1));
+        if (r.person.kin !== undefined && r.person.kin !== null) {
+          if (!isObj(r.person.kin)) return 'kin must be an object';
+          var kp = typeof r.person.kin.id === 'number' ? personById(a, r.person.kin.id) : null;
+          if (!kp) return 'it ties a person to someone the family never met';
+          if (kp.gone) return 'it ties a person to someone who is no longer alive';
+          if (KIN.indexOf(r.person.kin.rel) < 0) return 'it names a kind of tie the game does not know';
+          person.kin = { id: kp.id, rel: r.person.kin.rel };
+        }
       }
     }
     if (person) ev.person = person;
+    var who = person && person.id ? personById(a, person.id) : null, whoRank = who ? who.rank : person ? person.rank : undefined;
+    if (talk) {
+      if (!who || who.id !== talk.id) return 'a conversation must be with the person spoken to';
+      ev.talk = talk.topic;
+    }
 
     /* a later chapter of a story the family has begun */
     if (r.continues !== undefined && r.continues !== null) {
@@ -362,6 +451,26 @@
       var eff = vEffects(o.effects, !!person, flags); if (typeof eff === 'string') return eff;
       var opt = { label: label, cost: cost, effects: eff, text: outcome };
       if (mem) opt.remember = mem;
+      if (o.promise !== undefined && o.promise !== null) {
+        if (!person) return 'a promise needs a person';
+        if (!isObj(o.promise)) return 'a promise is not an object';
+        var pt = cleanText(o.promise.text, LIMITS.promiseText, true); if (!pt) return 'a promise does not say what is promised';
+        if (o.promise.by !== 'you' && o.promise.by !== 'them') return 'a promise must be made by "you" or "them"';
+        var py = typeof o.promise.years === 'number' && isFinite(o.promise.years) ? o.promise.years : 5;
+        opt.promise = { text: pt, by: o.promise.by, years: Math.round(clamp(py, LIMITS.promiseYears[0], LIMITS.promiseYears[1])) }; texts.push(pt);
+      }
+      if (o.keeps !== undefined && o.keeps !== null) {
+        var kr = typeof o.keeps === 'number' ? promiseById(a, o.keeps) : null;
+        if (!kr || kr.st !== 'open') return 'it settles a promise the family does not have';
+        if (!who || kr.p !== who.id) return 'a promise can only be settled with the person it concerns';
+        opt.keeps = kr.id;
+      }
+      if (o.reveal !== undefined && o.reveal !== null && o.reveal !== false) {
+        if (o.reveal !== true) return 'reveal must be true';
+        var hidden = who ? !!(who.secret && !who.secret.known) : !!(person && person.secret);
+        if (!hidden) return 'it reveals a secret nobody keeps';
+        opt.reveal = true;
+      }
       var value = worth(eff), sureLoss = losses(eff) + (cost ? POINTS.gold[cost] : 0), bigGain = eff.some(function (e) { return e.dir === 'gain' && e.size === 'large' && POINTS[e.what].large >= 3; });
       if (o.risk !== undefined && o.risk !== null) {
         if (!isObj(o.risk)) return 'a risk is not an object';
@@ -379,17 +488,25 @@
       if (sureLoss > LIMITS.maxLoss) return 'an outcome takes too much away';
       if (value > LIMITS.maxValue) return 'an option gives too much for what it costs';
       if (bigGain && !cost && losses(eff) < 1 && !(opt.risk && opt.risk.chance >= 0.25 && worth(opt.risk.effects) < 0)) return 'a large reward needs a cost or a real risk';
+      if (whoRank !== undefined && whoRank - s.rank >= LIMITS.above && opt.effects.concat(opt.risk ? opt.risk.effects : []).some(function (x) { return x.dir === 'gain' && x.size === 'large' && x.what !== 'bond'; }))
+        return 'a person far above the family does not grant large gains';
+      if (who && who.bond < LIMITS.grudge && !cost && value > 0 && !opt.keeps) return 'someone who bears the family a grudge grants nothing for free';
       if (!cost) free = true;
+      opt.value = value;
       options.push(opt);
     }
     if (!free) return 'every option costs gold, so a poor family could not answer';
+    if (talk && talk.topic === 'deal' && !options.some(function (x) { return x.cost || losses(x.effects) > 0 || (x.risk && worth(x.risk.effects) < 0); }))
+      return 'a deal needs something given in return';
+    if (talk && talk.topic === 'remind' && !options.some(function (x) { return x.keeps; })) return 'a reminder of a promise must let the family settle it';
+    options.forEach(function (x) { delete x.value; });
     ev.options = options;
 
     /* names the engine fills in, and what they require */
     if (uses(texts, 'person') && !person) return 'it mentions a person it does not define';
     if (uses(texts, 'spouse')) { if (needs.spouse === false) return 'it mentions a spouse it says must not exist'; needs.spouse = true; }
     if (uses(texts, 'rival') || flags.rival) needs.rival = true;
-    ev.bound = ['personal', 'work', 'family', 'proposal'].indexOf(ev.kind) >= 0 || uses(texts, 'name') || uses(texts, 'spouse') || !!needs.trades || ev.continues !== undefined;
+    ev.bound = ['personal', 'work', 'family', 'proposal'].indexOf(ev.kind) >= 0 || uses(texts, 'name') || uses(texts, 'spouse') || !!needs.trades || ev.continues !== undefined || options.some(function (x) { return x.keeps; });
 
     /* words from the wrong age */
     var all = texts.join(' ');
@@ -405,16 +522,17 @@
   }
 
   /* Checks a provider's answer. Returns the clean events and the list of refusals; changes nothing in the save. */
-  function validate(s, raw) {
+  /* talk: { id, topic } when the answer is a conversation the player asked for (one event, with that person). */
+  function validate(s, raw, talk) {
     var a = ensure(s), out = { events: [], rejected: [] };
     if (!a) { out.rejected.push({ i: -1, why: 'the AI is not set up in this game' }); return out; }
     var p = parse(raw);
     if (!p.list) { out.rejected.push({ i: -1, why: p.why }); return out; }
     var taken = a.q.map(function (e) { return e.title.toLowerCase(); }).concat(a.mem.recent.map(function (t) { return String(t).toLowerCase(); })), used = [];
     p.list.slice(0, LIMITS.batch).forEach(function (r, i) {
-      var ev; try { ev = vEvent(s, r, used); } catch (e) { ev = 'it could not be read'; }
+      var ev; try { ev = vEvent(s, r, used, talk); } catch (e) { ev = 'it could not be read'; }
       if (typeof ev === 'string') { out.rejected.push({ i: i, why: ev }); return; }
-      if (taken.indexOf(ev.title.toLowerCase()) >= 0) { out.rejected.push({ i: i, why: 'the family has already seen this story' }); return; }
+      if (!talk && taken.indexOf(ev.title.toLowerCase()) >= 0) { out.rejected.push({ i: i, why: 'the family has already seen this story' }); return; }
       taken.push(ev.title.toLowerCase());
       if (ev.continues !== undefined) used.push(ev.continues);
       out.events.push(ev);
@@ -493,7 +611,8 @@
     try { return build(s, a, ev); } catch (e) { return null; }      /* a story that cannot be told is dropped, never a stuck game */
   }
   function build(s, a, ev) {
-    var person = ev.person ? (ev.person.id ? personById(a, ev.person.id) : addPerson(s, ev.person.name, ev.person.role)) : null;
+    var person = ev.person ? (ev.person.id ? personById(a, ev.person.id) : addPerson(s, ev.person.name, ev.person.role, ev.person)) : null;
+    if (person && ev.person.id && !person.traits && ev.person.traits) person.traits = ev.person.traits.slice();
     var rival = ev.needs && ev.needs.rival ? H.pick(s.rivals) : null;
     var loc = H.geo && s.geography ? H.geo.current(s) : null;
     var names = { name: s.p.name, house: s.house, spouse: s.spouse ? s.spouse.name : '', place: loc ? loc.name : H.PLACES[s.place].name,
@@ -509,6 +628,9 @@
         parts.push('Risk (about ' + Math.round(o.risk.chance * 100) + '%): ' + (w.length ? w.join(', ') : 'it comes to nothing'));
       }
       if (o.remember) r.remember = fillPublic(o.remember, names);
+      if (o.promise) { r.promise = { t: fillPublic(o.promise.text, names), by: o.promise.by, years: o.promise.years }; parts.push((o.promise.by === 'you' ? 'You promise: ' : names.person + ' promises: ') + fill(o.promise.text, names) + ' (within ' + o.promise.years + ' year' + (o.promise.years === 1 ? '' : 's') + ')'); }
+      if (o.keeps) { r.keeps = o.keeps; parts.push('Settles a promise'); }
+      if (o.reveal) { r.reveal = true; }
       rolls.push(r);
       var opt = { k: 'o' + k, r: r.label, d: parts.join(' · ') };
       if (cost > s.gold) { opt.on = false; opt.why = 'Not enough gold (' + cost + ' needed)'; }
@@ -516,7 +638,7 @@
     });
     a.mem.recent.push(ev.title); if (a.mem.recent.length > LIMITS.recent) a.mem.recent.shift();
     return { title: fill(ev.title, names), text: fill(ev.text, names),
-      data: { ai: 1, id: ev.id, cont: ev.continues || 0, kind: ev.kind, art: ev.art, src: ev.src, title: fillPublic(ev.title, names), rolls: rolls, rival: rival ? rival.id : null, person: person ? person.id : null, names: { rival: names.rival, person: names.person }, keys: options.map(function (o) { return o.k; }) },
+      data: { ai: 1, id: ev.id, cont: ev.continues || 0, talk: ev.talk || '', kind: ev.kind, art: ev.art, src: ev.src, title: fillPublic(ev.title, names), rolls: rolls, rival: rival ? rival.id : null, person: person ? person.id : null, names: { rival: names.rival, person: names.person }, keys: options.map(function (o) { return o.k; }) },
       options: options };
   }
 
@@ -547,7 +669,22 @@
     if (a) {
       var parent = null;
       if (numOr(d.cont, 0) > 0) a.mem.facts.forEach(function (f) { if (f.id === d.cont) { parent = f; f.th = 0; } });      // the story moves on: its open note is closed
-      a.last = s.year; a.shown++;
+      if (!d.talk) a.last = s.year;
+      a.shown++;
+      var who = numOr(d.person, 0) > 0 ? personById(a, d.person) : null;
+      if (who) {
+        who.last = s.year;
+        personNote(who, s.year, String(d.title || 'A meeting') + ': ' + String(o.note || o.label || '') + (failed ? ' (it went badly)' : ''));
+        if (!failed && isObj(o.promise) && typeof o.promise.t === 'string') {
+          a.mem.promises.push({ id: a.seq++, p: who.id, t: o.promise.t, by: o.promise.by === 'them' ? 'them' : 'you', y: s.year, due: s.year + clamp(numOr(o.promise.years, 5), 1, 20), st: 'open' });
+          if (a.mem.promises.length > LIMITS.promises) { var old = a.mem.promises.findIndex(function (x) { return x.st !== 'open'; }); a.mem.promises.splice(old < 0 ? 0 : old, 1); }
+        }
+        if (!failed && numOr(o.keeps, 0) > 0) {
+          var kr = promiseById(a, o.keeps);
+          if (kr && kr.st === 'open' && kr.p === who.id) { kr.st = 'kept'; if (kr.by === 'you') { who.bond = clamp(who.bond + TIERS.bond.small[0], -100, 100); H.log(s, 'You kept your word to ' + who.name + '.', 'good'); } }
+        }
+        if (!failed && o.reveal === true && who.secret && !who.secret.known) { who.secret.known = true; remember(s, 'fact', 'The family learned the secret of ' + who.name + ': ' + who.secret.t); }
+      }
       remember(s, 'choice', String(d.title || 'An event') + ': ' + String(o.note || o.label || '') + (failed ? ' (it went badly)' : ''));
       if (typeof o.remember === 'string' && o.remember && !failed) remember(s, 'fact', o.remember, parent ? parent.c + 1 : 1);
     }
@@ -576,6 +713,22 @@
   function band(v, cuts, names) { for (var i = 0; i < cuts.length; i++) if (v < cuts[i]) return names[i]; return names[cuts.length]; }
   /* Nothing the player typed is sent: the character, the house and the spouse travel as {name}, {house} and {spouse},
      and the engine fills them in when the event is shown. */
+  /* Each character as the provider sees it. Notes (what this person lived through with the family) are sent for the six the family dealt with
+     most recently, so the provider can let them remember; a person knows only their own notes (the prompt says so). */
+  function people(a, s) {
+    var alive = a.mem.people.filter(function (p) { return !p.gone; });
+    var recent = alive.slice().sort(function (x, y) { return y.last - x.last; }).slice(0, 6).map(function (p) { return p.id; });
+    return alive.map(function (p) {
+      var o = { id: p.id, name: p.name, role: p.role, bond: p.bond };
+      if (p.traits) o.traits = p.traits;
+      if (p.wants) o.wants = p.wants;
+      if (typeof p.rank === 'number') o.rank = p.rank;
+      if (p.kin) o.kin = p.kin;
+      if (p.secret) { o.secret = p.secret.t; o.known = p.secret.known; }
+      if (a.set.memory && p.notes && recent.indexOf(p.id) >= 0) o.notes = p.notes.slice(-2).map(function (n) { return n.y + ': ' + n.t.slice(0, 100); });
+      return o;
+    });
+  }
   function context(s, n) {
     var a = ensure(s) || fresh(), dev = H.dy(s), era = H.eraOf(s), geo = !!(H.geo && s.geography), loc = geo ? H.geo.current(s) : null;
     var home = H.politics && s.politics ? H.politics.home(s) : null, unit = H.esc(s, 10) / 10;
@@ -591,7 +744,8 @@
         atWar: !!(H.beta && s.betaWorld && H.beta.homeConflict(s)), occupied: !!(H.conquest && H.conquest.occupied(s)) },
       rivals: s.rivals.map(function (r) { return { name: r.name, kind: r.kind, rel: r.rel || 0 }; }).slice(0, 5),
       trades: Object.keys(H.TRADES).filter(function (t) { return H.tradeAvailable(s, t); }),
-      people: a.mem.people.filter(function (p) { return !p.gone; }).map(function (p) { return { id: p.id, name: p.name, role: p.role, bond: p.bond }; }),
+      people: people(a, s),
+      promises: openPromises(a).slice(-8).map(function (r) { return { id: r.id, person: r.p, text: r.t, by: r.by, due: r.due }; }),
       facts: a.set.memory ? a.mem.facts.slice(-12).map(function (f) { return f.y + ': ' + f.t; }) : [],
       threads: a.set.memory ? threadsOf(s).filter(function (f) { return !a.q.some(function (q) { return q.continues === f.id; }); }).slice(-LIMITS.threads).map(function (f) { return { id: f.id, note: f.t }; }) : [],
       avoid: a.mem.recent.concat(a.q.map(function (e) { return e.title; })).slice(-20)
@@ -669,23 +823,80 @@
     });
   }
 
+  /* ---------- conversations (Heirs AI 2.0) ---------- */
+
+  /* '' when the head of the house may talk to this person now (about this topic), otherwise the reason. */
+  function canTalk(s, id, topic) {
+    var a = ensure(s);
+    if (!a || !active(s)) return 'Switch the AI on first.';
+    if (s.phase !== 'year') return 'Finish what is happening first.';
+    if (s.acts <= 0) return 'You have used this year\'s actions.';
+    var p = personById(a, id);
+    if (!p) return 'The family does not know this person.';
+    if (p.gone) return p.name + ' is no longer alive.';
+    if (a.talk.y === s.year && a.talk.ids.indexOf(id) >= 0) return 'You have already spoken with ' + p.name + ' this year.';
+    if (a.talk.y === s.year && a.talk.ids.length >= LIMITS.talks) return 'No more conversations this year.';
+    if (topic !== undefined) {
+      if (TOPICS.indexOf(topic) < 0) return 'That is not something to talk about.';
+      if (topic === 'mend' && p.bond >= 0) return p.name + ' holds nothing against your family.';
+      if (topic === 'remind' && !openPromises(a).some(function (r) { return r.p === id && r.by === 'them'; })) return p.name + ' owes your family no promise.';
+    }
+    if (flight) return 'A request is already running.';
+    return '';
+  }
+  /* Asks for one conversation and shows it at once, as an event of the year (it uses one action, like other deeds). If the provider fails
+     or its answer breaks the rules, the demo tells one. Resolves with { ok, why, src }; never rejects. */
+  function talk(s, id, topic, opts) {
+    opts = opts || {};
+    var why = canTalk(s, id, topic);
+    if (why) return Promise.resolve({ ok: false, why: why });
+    var a = s.ai, name = opts.provider || ai.provider, P = ai.providers[name], spec = { id: id, topic: topic };
+    if (P && P.paid && budget(s).left <= 0) P = null;
+    var ctx = context(s, 1), job; ctx.talk = spec;
+    flight = a;
+    try { job = P ? Promise.resolve(P.request(ctx, 1)) : Promise.reject(new Error('the monthly limit is reached')); } catch (e) { job = Promise.reject(e); }
+    return job.then(function (res) { return { res: res || {} }; }, function (err) { return { err: err }; }).then(function (x) {
+      flight = null;
+      if (s.ai !== a || !a.on || s.phase !== 'year' || s.acts <= 0) return { ok: false, why: 'stale' };
+      var ev = null, src = name, refused = '';
+      if (x.res) {
+        var usage = isObj(x.res.usage) ? x.res.usage : {}, tin = Math.max(0, Number(usage.input) || 0), tout = Math.max(0, Number(usage.output) || 0);
+        var usd = P.paid ? Math.max(0, Number(x.res.usd) || 0) : 0, sim = P.paid ? 0 : round6((tin * SIM_PRICE.input + tout * SIM_PRICE.output) / 1e6);
+        budget(s); a.spent.usd = round6(a.spent.usd + usd); a.spent.all = round6(a.spent.all + usd); a.spent.sim = round6(a.spent.sim + sim); a.spent.calls++;
+        var v = validate(s, x.res.text !== undefined ? x.res.text : x.res.events, spec); ev = v.events[0] || null;
+        refused = v.rejected.length ? v.rejected[0].why : '';
+        note(s, { src: name, ok: !!ev, n: ev ? 1 : 0, rej: v.rejected.length, 'in': tin, out: tout, usd: usd, sim: sim, model: typeof x.res.model === 'string' ? x.res.model.slice(0, 40) : '', why: 'conversation' + (refused ? ': ' + refused : '') });
+      } else note(s, { src: name, ok: false, n: 0, rej: 0, why: 'conversation: ' + String(x.err && x.err.message || x.err || 'no answer').slice(0, 120) });
+      if (!ev && ai.reserve && ai.reserve.talk) {
+        var demo = ai.reserve.talk(ctx, H.r), v2 = demo ? validate(s, [demo], spec) : null;
+        ev = v2 && v2.events[0] || null; src = 'reserve';
+      }
+      if (!ev) return { ok: false, why: 'no conversation could be told' + (refused ? ' (' + refused + ')' : '') };
+      ev.id = a.seq++; ev.made = s.year; ev.gen = s.gen; ev.src = src;
+      var built = build(s, a, ev); built.id = 'ai.event'; built.act = true;
+      s.acts--; if (a.talk.y !== s.year) a.talk = { y: s.year, ids: [] }; a.talk.ids.push(id);
+      s.event = built; s.phase = 'event';
+      return { ok: true, why: '', src: src };
+    });
+  }
+
   /* The demo provider: no network, no cost. It answers the way a model would (a JSON text plus token counts), built from the reserve stories,
      so the whole path (request, parse, validate, store, show) is the real one. */
   var fake = {
     paid: false, label: 'Demo provider (built in, no cost)',
     request: function (ctx, n) {
-      var events = ai.reserve ? ai.reserve.make(ctx, n, H.r) : [];
+      var events = !ai.reserve ? [] : ctx.talk ? [ai.reserve.talk(ctx, H.r)].filter(Boolean) : ai.reserve.make(ctx, n, H.r);
       var text = JSON.stringify({ events: events });
       return Promise.resolve({ text: text, usage: { input: 900 + tokens(JSON.stringify(ctx)), output: tokens(text) }, model: 'demo' });
     }
   };
 
   var ai = H.ai = {
-    VERSION: 1, KINDS: KINDS, ARTS: ARTS, SIZES: SIZES, STORIES: STORIES, FREQ: FREQ, FREQ_ORDER: FREQ_ORDER, CAPS: CAPS, TIERS: TIERS, POINTS: POINTS, LIMITS: LIMITS, SIM_PRICE: SIM_PRICE, PLACEHOLDERS: PLACEHOLDERS,
+    VERSION: 1, TRAITS: TRAITS, KIN: KIN, TOPICS: TOPICS, KINDS: KINDS, ARTS: ARTS, SIZES: SIZES, STORIES: STORIES, FREQ: FREQ, FREQ_ORDER: FREQ_ORDER, CAPS: CAPS, TIERS: TIERS, POINTS: POINTS, LIMITS: LIMITS, SIM_PRICE: SIM_PRICE, PLACEHOLDERS: PLACEHOLDERS,
     clock: function () { return new Date(); },
     providers: { fake: fake }, provider: 'fake',
     fresh: fresh, ensure: ensure, available: available, active: active, enable: enable, set: setOption, forget: forget,
-    remember: remember, threads: threadsOf, recall: recall, sound: sound, context: context, validate: validate, enqueue: enqueue, fits: fits, usable: usable, ready: ready, live: live,
+    remember: remember, threads: threadsOf, promises: function (s) { return s && s.ai ? openPromises(s.ai) : []; }, person: function (s, id) { return s.ai ? personById(s.ai, id) : null; }, canTalk: canTalk, talk: talk, recall: recall, sound: sound, context: context, validate: validate, enqueue: enqueue, fits: fits, usable: usable, ready: ready, live: live,
     budget: budget, wantsRefill: wantsRefill, request: request, fromReserve: fromReserve, busy: function () { return !!flight; }, abandon: function () { flight = null; },
     cleanText: cleanText, worth: worth
   };

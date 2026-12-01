@@ -1,4 +1,4 @@
-/* Heirs of the World AI: interface for the AI Director (Beta 0.9.0). Browser only.
+/* Heirs of the World AI: interface for the AI Director (Beta 0.10.0). Browser only.
    Draws the Living World AI sheet, keeps the player's connection details in this browser (never in the save, so a save code
    can be shared safely), talks to the game server when one is configured, and asks for new stories in the background.
    game.js calls: HOTWAI.attach(api), HOTWAI.menuRow(S), HOTWAI.sheet(S, sheet), HOTWAI.click(a, v), HOTWAI.saved(S), HOTWAI.art(name). */
@@ -118,7 +118,9 @@
       out += section('Kind of story', AI.STORIES.map(function (id) { return row('ai-story', id, STORY_TEXT[id][0], STORY_TEXT[id][1], a.set.story === id ? '✓' : ''); }).join(''));
       out += section('Memory', row('ai-memtoggle', null, 'Persistent memory: ' + (a.set.memory ? 'on' : 'off'), 'What your family chose and whom it met shapes later stories') +
         row('ai-view', 'memory', 'What the AI remembers', a.mem.facts.length + ' notes · ' + a.mem.people.filter(function (p) { return !p.gone; }).length + ' people' + (AI.threads(S).length ? ' · ' + AI.threads(S).length + ' open stor' + (AI.threads(S).length === 1 ? 'y' : 'ies') : '')));
-      out += section('Coming in later versions', row('ai-none', null, 'Conversations with characters', 'Planned for Heirs AI 2.0', '', true) + row('ai-none', null, 'Free actions', 'Planned for Heirs AI 3.0', '', true));
+      var alive = a.mem.people.filter(function (p) { return !p.gone; }).length;
+      out += section('People', row('ai-view', 'people', 'People your family knows', alive ? alive + ' ' + (alive === 1 ? 'person' : 'people') + ' · talk to them, keep your promises' : 'Nobody yet: people appear in AI events'));
+      out += section('Coming in later versions', row('ai-none', null, 'Free actions', 'Planned for Heirs AI 3.0', '', true));
       out += section('Spending', '<div class="field"><label for="ai-cap">Monthly AI spending limit</label><select id="ai-cap" name="ai-cap">' + AI.CAPS.map(function (c) { return '<option value="' + c + '"' + (a.set.cap === c ? ' selected' : '') + '>$' + c + '</option>'; }).join('') +
         '</select><p class="note">When the limit is reached the game carries on with its reserve stories. The demo provider costs nothing; its estimate shows what the same requests would cost with a small paid model.</p></div>' +
         row('ai-view', 'log', 'Request log', a.log.length ? a.log.length + ' recent requests' : 'Nothing asked yet') + row('ai-view', 'server', 'Game server', endpoint() ? 'Connected address set' : 'Not set up: the demo provider is used'));
@@ -129,9 +131,42 @@
   function memoryView(S, sheet) {
     var h = api.h, a = AI.ensure(S), people = a.mem.people.filter(function (p) { return !p.gone; }), facts = a.mem.facts.slice().reverse();
     return '<h2 id="sheet-title">What the AI remembers</h2><p class="v10-sheetnote">Written by the game itself each time an AI event is resolved. This is all the AI is told about your past.</p>' + msg(sheet) +
-      '<h3 class="v10-menu-heading">People</h3>' + (people.length ? '<dl class="kv">' + people.map(function (p) { return '<dt>' + h(p.name) + '</dt><dd>' + h(p.role) + ', ' + bondWord(p.bond) + ' (met ' + p.met + ')</dd>'; }).join('') + '</dl>' : '<p class="small muted">Nobody yet.</p>') +
+      '<h3 class="v10-menu-heading">People</h3>' + (people.length ? '<dl class="kv">' + people.map(function (p) { return '<dt>' + h(p.name) + '</dt><dd>' + h(p.role) + ', ' + bondWord(p.bond) + ' (met ' + p.met + ')' + (p.notes ? ' · ' + p.notes.length + ' memories' : '') + '</dd>'; }).join('') + '</dl>' + row('ai-view', 'people', 'See them and talk to them', '') : '<p class="small muted">Nobody yet.</p>') +
       '<h3 class="v10-menu-heading" style="margin-top:14px">Notes</h3>' + (facts.length ? facts.map(function (f) { return '<p class="entry">' + f.y + ' · ' + h(AI.recall(S, f)) + (f.th === 1 ? ' <span class="small muted">· story still open</span>' : '') + '</p>'; }).join('') : '<p class="small muted">Nothing yet.</p>') +
       '<div class="sep" style="margin:14px 0"></div>' + row('ai-view', 'forget', 'Forget everything', 'Clears these notes, the people and the stories waiting to appear') + row('ai-view', '', 'Back', '');
+  }
+  /* ---------- people and conversations (Heirs AI 2.0) ---------- */
+  var TOPIC_TEXT = { news: ['Catch up', 'Hear what they have seen and heard lately'], favour: ['Ask a favour', 'Ask for help; how they answer depends on how they feel about you'],
+    deal: ['Propose a bargain', 'Trade or negotiate; something must be given in return'], mend: ['Make peace', 'Try to put right the bad blood between you'], remind: ['Remind them of a promise', 'They gave your family their word'] };
+  function promiseLine(S, r) {
+    var p = AI.person(S, r.p), who = p ? p.name : 'someone';
+    return (r.by === 'you' ? 'You promised ' + who + ': ' : who + ' promised you: ') + AI.recall(S, { t: r.t, g: S.gen }) + ' (by ' + r.due + ')';
+  }
+  function peopleView(S, sheet) {
+    var h = api.h, a = AI.ensure(S), people = a.mem.people.filter(function (p) { return !p.gone; }).sort(function (x, y) { return y.last - x.last; });
+    var out = '<h2 id="sheet-title">People your family knows</h2><p class="v10-sheetnote">Each has a character of their own and remembers what happened between you. Talking to someone uses one of the year\'s actions.</p>' + msg(sheet);
+    if (!people.length) return out + '<p class="small muted">Nobody yet. People appear in the AI\'s events, and stay in your family\'s memory.</p>' + row('ai-view', '', 'Back', '');
+    out += people.map(function (p) {
+      var kin = p.kin && AI.person(S, p.kin.id), why = AI.canTalk(S, p.id), owed = AI.promises(S).filter(function (r) { return r.p === p.id; });
+      return '<section class="v10-menu-section"><h3 class="v10-menu-heading">' + h(p.name) + '</h3><p class="entry">' + h(p.role) + ' · ' + bondWord(p.bond) + ' · met ' + p.met +
+        (p.traits ? '<br><span class="small">Nature: ' + h(p.traits.join(', ')) + '</span>' : '') + (p.wants ? '<br><span class="small">Wants: ' + h(AI.recall(S, { t: p.wants, g: S.gen })) + '</span>' : '') +
+        (kin ? '<br><span class="small">' + h(p.kin.rel.charAt(0).toUpperCase() + p.kin.rel.slice(1)) + ' of ' + h(kin.name) + (kin.gone ? ' (no longer alive)' : '') + '</span>' : '') +
+        (p.secret && p.secret.known ? '<br><span class="small">Secret, now known: ' + h(AI.recall(S, { t: p.secret.t, g: S.gen })) + '</span>' : p.secret ? '<br><span class="small muted">Seems to be hiding something</span>' : '') +
+        owed.map(function (r) { return '<br><span class="small">' + h(promiseLine(S, r)) + '</span>'; }).join('') + '</p>' +
+        '<div class="v10-menu-list">' + row('ai-talkto', p.id, 'Talk to ' + p.name, why || 'Uses one action this year', undefined, !!why) + '</div></section>';
+    }).join('');
+    var all = a.mem.promises.slice().reverse().filter(function (r) { return r.st !== 'open'; }).slice(0, 6);
+    if (all.length) out += '<h3 class="v10-menu-heading" style="margin-top:14px">Promises settled</h3>' + all.map(function (r) { return '<p class="entry small">' + h(promiseLine(S, r)) + ' · ' + ({ kept: 'kept', broken: 'broken', 'void': 'no longer matters' })[r.st] + '</p>'; }).join('');
+    return out + '<div class="sep" style="margin:14px 0"></div>' + row('ai-view', '', 'Back', '');
+  }
+  function talkView(S, sheet) {
+    var h = api.h, id = Number(sheet.id), p = AI.person(S, id);
+    if (!p) return '<h2 id="sheet-title">Nobody there</h2>' + row('ai-view', 'people', 'Back', '');
+    var why = AI.canTalk(S, id);
+    var out = '<h2 id="sheet-title">Talk to ' + h(p.name) + '</h2><p class="v10-sheetnote">' + h(p.role) + ', ' + bondWord(p.bond) + (p.traits ? ', ' + h(p.traits.join(' and ')) : '') + '. What would you like to talk about?</p>' + msg(sheet);
+    if (why) return out + '<p class="warn">' + h(why) + '</p>' + row('ai-view', 'people', 'Back', '');
+    out += '<div class="v10-menu-list">' + AI.TOPICS.map(function (t) { var w = AI.canTalk(S, id, t); return w && t !== 'news' && t !== 'favour' && t !== 'deal' ? '' : row('ai-talk', id + ':' + t, TOPIC_TEXT[t][0], w || TOPIC_TEXT[t][1], undefined, !!w); }).join('') + '</div>';
+    return out + '<div class="sep" style="margin:14px 0"></div>' + row('ai-view', 'people', 'Back', '');
   }
   function forgetView(S) {
     return '<h2 id="sheet-title">Forget everything?</h2><p>The notes, the people your family has met and the stories waiting to appear will be erased. Your settings and the game itself are not touched. This cannot be undone.</p>' +
@@ -163,15 +198,28 @@
   function sheetHTML(S, sheet) {
     if (!api || !S) return '';
     var a = AI.ensure(S), v = a ? sheet.view : '';
-    return v === 'memory' ? memoryView(S, sheet) : v === 'forget' ? forgetView(S) : v === 'log' ? logView(S, sheet) : v === 'server' ? serverView(S, sheet) : mainView(S, sheet);
+    return v === 'people' ? peopleView(S, sheet) : v === 'talk' ? talkView(S, sheet) : v === 'memory' ? memoryView(S, sheet) : v === 'forget' ? forgetView(S) : v === 'log' ? logView(S, sheet) : v === 'server' ? serverView(S, sheet) : mainView(S, sheet);
   }
 
   /* ---------- taps ---------- */
-  function open(view, text, bad) { var o = { type: 'ai' }; if (view) o.view = view; if (text) { o.msg = text; o.bad = !!bad; } api.open(o); }
+  function open(view, text, bad, id) { var o = { type: 'ai' }; if (view) o.view = view; if (id !== undefined) o.id = id; if (text) { o.msg = text; o.bad = !!bad; } api.open(o); }
   function click(a, v) {
     var S = api && api.S(); if (!S) return;
     if (a === 'ai-open') { open(''); return; }
     if (a === 'ai-view') { open(v || ''); return; }
+    if (a === 'ai-talkto') { open('talk', '', false, Number(v)); return; }
+    if (a === 'ai-talk') {
+      var parts = String(v).split(':'), pid = Number(parts[0]), topic = parts[1];
+      var w = AI.canTalk(S, pid, topic); if (w) { open('talk', w, true, pid); return; }
+      open('talk', 'Talking…', false, pid);
+      AI.talk(S, pid, topic, { provider: providerName() }).then(function (r) {
+        if (!api || api.S() !== S) return;
+        api.save();
+        if (r.ok) { api.open(null); return; }      /* the conversation is now the year's event and shows by itself */
+        var sh = api.sheet(); if (sh && sh.type === 'ai') open('talk', 'The conversation could not take place (' + r.why + ').', true, pid);
+      });
+      return;
+    }
     if (a === 'ai-toggle') {
       var on = !AI.active(S);
       if (!AI.enable(S, on)) { open('', AI.available(S), true); return; }
