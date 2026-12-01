@@ -17,7 +17,7 @@ Engine line numbers (Beta 0.8.x) carry the infrastructure; "Heirs AI x.0" are th
 ### Stage 0 — Infrastructure (Beta 0.8.x)
 - 0.8.0 (done): isolation. Own save key `heirs-of-the-world-ai-v1`, cache `hotw-ai-`, install identity. (INF-02, part of INF-10)
 - 0.8.1 (done) ★ AI Director core with a fake provider, zero cost: request/response format and schemas, response validator, limits, event queue, reserve content, storage inside the save, AI on/off settings menu, request and cost log (with fake numbers), offline behaviour, tests including "AI off = identical to 0.7.1" and old-save compatibility. Hooks into the existing `H.hooks.events`. (INF-01, 03, 05, 06, 07 local, 08, 09, 10) ★ Memory-lite (structured facts: relations, promises, decisions) starts here, not in 4.0.
-- 0.8.2 (code written, not deployed): Cloudflare Workers proxy (key hidden, per-player limits, monthly cap, provider switch; shared answer cache deferred, see decisions below). First real model tests with the authorised budget. Provider choice after these tests. (INF-04, INF-07 server)
+- 0.8.2 (live, real model connected 2026-12-01): Cloudflare Workers proxy (key hidden, per-player limits, monthly cap, provider switch; shared answer cache deferred, see decisions below). First real model tests with the authorised budget. Provider choice after these tests. (INF-04, INF-07 server)
 
 ### Heirs AI 1.0 — Living Events (budget about 5 USD)
 Unseen events generated in batches and stored until their conditions are met: personal, professional, commercial, family, disasters, political, proposals, chance meetings, rare discoveries (AI1-01 to AI1-12). Each event carries requirements, probability, time validity, options and permitted consequences. An event made for 1250 cannot appear in 1900 without re-validation. Gates: works offline; invents unseen events; respects the era; rewards do not unbalance the economy; no contradiction with the player's state; old saves keep working.
@@ -44,7 +44,7 @@ Infrastructure 0; 1.0 about 5; 2.0 5 to 10; 3.0 10 to 15; 4.0 10 to 20; total 30
 AI on/off, event frequency (reduced, normal, high, very high), story type (historical, alternative, fictional, free), smart conversations, free actions, persistent memory, monthly AI spending limit. Built in 0.8.1 with the fake provider; options become real as each milestone arrives.
 
 ## Open decisions (owner)
-- AI provider and model (after 0.8.2 tests); spending budget and monthly cap.
+- Model: Haiku 5.5 (cheap, fast, runs now) or Sonnet 5.5 (richer stories, 30 times the cost, slow) or Haiku for routine events plus Sonnet for key moments (needs work). Worker is on Haiku 5.5 until the owner decides. Spending budget and monthly cap (20 USD for now).
 - Whether AI is on by default in the AI line.
 - Merge of this line into `main`: never without the owner's word.
 
@@ -58,7 +58,7 @@ AI on/off, event frequency (reduced, normal, high, very high), story type (histo
 
 ## What the next block needs from the owner
 1. (Done 2026-12-01) Cloudflare: Pages project `heirs-of-the-world-ai` (production branch `ai-director`, no build step) and Worker `heirs-ai` from `server/` (root directory `server`, production branch `ai-director`, `PROVIDER=mock`, KV `heirs-ai-kv`, access code stored as the secret `ACCESS_CODES`).
-2. To hear a real model: which provider to try first, an API key created by the owner, and the first test budget (5 USD proposed) with the monthly cap.
+2. (Done 2026-12-01) Anthropic key created by the owner (Max plan credit), cap 20 USD; Haiku 5.5 connected. Still needed: the model decision above.
 3. After the first real answers: Heirs AI 1.0 work proper (stories that continue over several events, more kinds of event, prompt tuning against the acceptance gates).
 
 ## Status
@@ -66,7 +66,7 @@ AI on/off, event frequency (reduced, normal, high, very high), story type (histo
 |---|---|
 | 0.8.0 isolation | done, pushed (commit e5af5e1) |
 | 0.8.1 AI Director core, demo provider, settings menu, memory (first form), tests | done 2026-12-01, pushed to `ai-director` |
-| 0.8.2 Cloudflare proxy and real model | Worker deployed on Cloudflare with the mock provider (`https://heirs-ai.luis-baf0z.workers.dev`); tested end to end from the live game (status, wrong code refused, mock story played). **No real model called, no money spent** |
+| 0.8.2 Cloudflare proxy and real model | Worker live (`https://heirs-ai.luis-baf0z.workers.dev`) with a real model: Haiku 5.5, key stored by the owner as the Cloudflare secret `ANTHROPIC_API_KEY`, monthly cap 20 USD. Tested end to end from the live game. Model comparison on 2026-12-01, same request each time (six stories): **Haiku 5.5** about 0.0017 USD per request, about 3 s per story batch (3 requests in parallel took 17 s), 14 of 18 stories passed the game's validator (the 4 refusals were trades missing from the hand-made test context); **Sonnet 5.5** about 0.055 USD per request (30 times Haiku), over 30 s per request, 15 of 18 passed (refusals: balance rules), uses the people of the family and gives three options per story. Sonnet needs the new `PROVIDER_TIMEOUT_MS` (90000) and a longer wait in the game (25 s now). Money used so far in tests: about 0.2 USD of the Max plan's 100 USD monthly API credit |
 | Cloudflare Pages preview of this branch | live at `https://heirs-of-the-world-ai.pages.dev`; every push to `ai-director` redeploys the game and the Worker. Hosting note: Pages redirects `/index.html`, fixed in `sw.js`; `/reset-site.txt` clears site data if a copy ever gets stuck |
 | Heirs AI 1.0 Living Events | not started (single AI events already work end to end with reserve stories) |
 | Heirs AI 2.0 Living Characters | not started |

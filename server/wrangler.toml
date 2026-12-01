@@ -11,9 +11,9 @@ id = "97c05b77d9bf4c6f90e173075952ea51"
 [vars]
 # "mock" answers with two fixed events and costs nothing: use it to try the whole path before any key exists.
 PROVIDER = "anthropic"
-MODEL = "claude-sonnet-5-5"
-PRICE_IN = "2"
-PRICE_OUT = "10"
+MODEL = "claude-haiku-5-5"
+PRICE_IN = "0.10"
+PRICE_OUT = "0.50"
 # (was "mock" until the first real test) For a real provider set all three (prices in US dollars per million tokens, copied from the provider's price page on the day):
 # PROVIDER = "anthropic"
 # MODEL = "claude-haiku-5-5"
@@ -23,6 +23,6 @@ MONTHLY_CAP_USD = "20"
 PLAYER_MONTHLY_USD = "20"
 PLAYER_DAILY_REQUESTS = "40"
 MAX_OUTPUT_TOKENS = "6000"
-PROVIDER_TIMEOUT_MS = "90000"
+# PROVIDER_TIMEOUT_MS = "22000"   (default; a slower model such as Sonnet 5.5 needs about 90000, and the game must wait longer too)
 # The pages allowed to call this server (no trailing slash), separated by commas.
 ALLOWED_ORIGINS = "https://heirs-of-the-world-ai.pages.dev"
