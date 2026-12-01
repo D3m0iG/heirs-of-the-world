@@ -1,4 +1,4 @@
-/* Heirs of the World AI: interface for the AI Director (Beta 0.14.0). Browser only.
+/* Heirs of the World AI: interface for the AI Director (Beta 0.15.0). Browser only.
    Draws the Living World AI sheet, keeps the player's connection details in this browser (never in the save, so a save code
    can be shared safely), talks to the game server when one is configured, and asks for new stories in the background.
    game.js calls: HOTWAI.attach(api), HOTWAI.menuRow(S), HOTWAI.lifeRow(S), HOTWAI.sheet(S, sheet), HOTWAI.click(a, v), HOTWAI.saved(S), HOTWAI.art(name). */
@@ -240,6 +240,7 @@
     }
     if (w.orgs.length) out += section('Your businesses, works and foundations', w.orgs.map(function (o) { return '<p class="entry"><b>' + h(fillN(S, o.name)) + '</b> · since ' + o.y + '<br><span class="small">' + h(W.gives(S, o.kind, o.size).filter(function (t) { return / a year$/.test(t); }).join(' · ') || 'Carries the name of your house') + '</span></p>'; }).join(''));
     if (AI.adv) out += advSection(S);
+    if (AI.SKILLS) out += '<section class="v10-menu-section"><h3 class="v10-menu-heading">Your qualities</h3><p class="small muted">Added to a twenty-sided die when a choice is a test. They come from your health, trades, prestige, rank and traits.</p><dl class="kv">' + AI.SKILLS.map(function (k) { var q = AI.quality(S, k); return '<dt>' + api.h(k.charAt(0).toUpperCase() + k.slice(1)) + '</dt><dd>' + (q >= 0 ? '+' : '\u2212') + Math.abs(q) + ' · ' + api.h(AI.SKILL_TEXT[k]) + '</dd>'; }).join('') + '</dl></section>';
     W.paths(S).forEach(function (P) {
       var rows = P.actions.map(function (a) { return row('ai-go', a.id, a.name, a.on ? a.det : (a.why || a.det), undefined, !a.on); }).join('') +
         P.kinds.map(function (k) { return row('ai-plan', k, 'Plan ' + ({ venture: 'a business', works: 'a public work', foundation: 'a foundation', expedition: 'an expedition', study: 'a study or great work', cause: 'a cause' })[k], W.KIND_TEXT[k]); }).join('');

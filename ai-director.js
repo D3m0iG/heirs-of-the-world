@@ -26,6 +26,9 @@
   var KIN = ['parent', 'child', 'sibling', 'spouse', 'cousin', 'friend', 'rival', 'servant', 'master'];
   var TOPICS = ['news', 'favour', 'deal', 'mend', 'remind'];
   var STORIES = ['historical', 'alternative', 'fictional', 'free'];
+  /* Heirs AI 7.0 (Game Master): an option may be a test of one of the head's qualities, decided by a twenty-sided die the engine rolls. */
+  var SKILLS = ['might', 'wits', 'charm', 'craft', 'standing'];
+  var DCS = { easy: 8, normal: 12, hard: 16, heroic: 20 };
   /* p: chance a year brings an AI event (when one is ready); gap: quiet years after one */
   var FREQ = { reduced: { p: 0.12, gap: 4 }, normal: { p: 0.22, gap: 2 }, high: { p: 0.38, gap: 1 }, veryhigh: { p: 0.55, gap: 0 } };
   var FREQ_ORDER = ['reduced', 'normal', 'high', 'veryhigh'];
@@ -147,7 +150,8 @@
       e.options.every(function (o) {
         return isObj(o) && typeof o.label === 'string' && typeof o.text === 'string' && (o.cost === null || o.cost === undefined || SIZES.indexOf(o.cost) >= 0) && soundEffects(o.effects) &&
           (o.remember === undefined || typeof o.remember === 'string') &&
-          (o.risk === undefined || (isObj(o.risk) && typeof o.risk.chance === 'number' && o.risk.chance > 0 && o.risk.chance < 1 && typeof o.risk.text === 'string' && soundEffects(o.risk.effects)));
+          (o.risk === undefined || (isObj(o.risk) && typeof o.risk.chance === 'number' && o.risk.chance > 0 && o.risk.chance < 1 && typeof o.risk.text === 'string' && soundEffects(o.risk.effects))) &&
+          (o.test === undefined || (isObj(o.test) && SKILLS.indexOf(o.test.skill) >= 0 && own(DCS, o.test.dc) && typeof o.test.text === 'string' && soundEffects(o.test.effects)));
       }) &&
       (e.continues === undefined || (typeof e.continues === 'number' && e.continues > 0)) &&
       (e.duration === undefined || DURATIONS.indexOf(e.duration) >= 0) &&
@@ -347,6 +351,22 @@
     return true;
   }
 
+  /* ---------- the head's qualities (7.0): read from what the game already knows, nothing new is stored ---------- */
+  var SKILL_TEXT = { might: 'strength and stamina', wits: 'learning and quick thinking', charm: 'how well people take to you', craft: 'skill in your trade', standing: 'rank and connections' };
+  function quality(s, skill) {
+    var p = s.p, lv = p.lv || {}, best = 0, has = function (t) { return (p.traits || []).indexOf(t) >= 0; }, q = 0;
+    Object.keys(lv).forEach(function (t) { if (lv[t] > best) best = lv[t]; });
+    if (skill === 'might') q = (p.health >= 80 ? 2 : p.health >= 60 ? 1 : p.health >= 40 ? 0 : -1) + (has('robust') ? 1 : 0) - (has('sickly') ? 1 : 0);
+    else if (skill === 'wits') q = (best >= 5 ? 3 : best >= 3 ? 2 : best >= 1 ? 1 : 0) + (has('clever') ? 1 : 0);
+    else if (skill === 'charm') q = (s.prestige >= 600 ? 2 : s.prestige >= 150 ? 1 : 0) + (s.rank >= 3 ? 1 : 0) + (has('ambitious') ? 1 : 0);
+    else if (skill === 'craft') { var c = lv[p.trade] || 0; q = Math.floor(c / 2) + (c >= 5 ? 1 : 0); }
+    else if (skill === 'standing') q = s.rank - 1;
+    ai.qualityBonus.forEach(function (f) { q += f(s, skill) || 0; });     /* later blocks (8.0: spirits) */
+    return Math.max(-3, Math.min(5, q));
+  }
+  /* The chance that d20 + quality reaches the difficulty (a natural 20 always succeeds, a natural 1 always fails). */
+  function testChance(s, skill, dc) { var need = DCS[dc] !== undefined ? DCS[dc] : dc; return Math.max(0.05, Math.min(0.95, (21 - (need - quality(s, skill))) / 20)); }
+
   /* ---------- validation: a proposal becomes a clean event, or a reason ---------- */
 
   function parse(raw) {
@@ -515,11 +535,25 @@
         opt.risk = { chance: p, effects: bad, text: rt };
         value = (1 - p) * value + p * worth(bad);
       }
+      if (o.test !== undefined && o.test !== null) {
+        if (opt.risk) return 'an option has either a risk or a test, not both';
+        if (!isObj(o.test)) return 'a test is not an object';
+        if (SKILLS.indexOf(o.test.skill) < 0) return 'a test needs a skill: ' + SKILLS.join(', ');
+        if (!own(DCS, o.test.dc)) return 'a test needs difficulty easy, normal, hard or heroic';
+        var tf = vEffects(o.test.effects, !!person, flags); if (typeof tf === 'string') return tf;
+        var tt = cleanText(o.test.text, LIMITS.riskText, true); if (!tt) return 'a test does not say what happens on failure';
+        texts.push(tt);
+        if (worth(tf) >= worth(eff) && !(worth(eff) === 0 && worth(tf) === 0 && cost)) return 'the failure of a test is no worse than its success';
+        if (losses(tf) + (cost ? POINTS.gold[cost] : 0) > LIMITS.maxLoss) return 'an outcome takes too much away';
+        var pf = 1 - testChance(s, o.test.skill, o.test.dc);
+        opt.test = { skill: o.test.skill, dc: o.test.dc, effects: tf, text: tt };
+        value = (1 - pf) * value + pf * worth(tf);
+      }
       if (cost) value -= POINTS.gold[cost];
       if (sureLoss > LIMITS.maxLoss) return 'an outcome takes too much away';
       if (value > LIMITS.maxValue) return 'an option gives too much for what it costs';
-      if (bigGain && !cost && losses(eff) < 1 && !(opt.risk && opt.risk.chance >= 0.25 && worth(opt.risk.effects) < 0)) return 'a large reward needs a cost or a real risk';
-      if (whoRank !== undefined && whoRank - s.rank >= LIMITS.above && opt.effects.concat(opt.risk ? opt.risk.effects : []).some(function (x) { return x.dir === 'gain' && x.size === 'large' && x.what !== 'bond'; }))
+      if (bigGain && !cost && losses(eff) < 1 && !(opt.risk && opt.risk.chance >= 0.25 && worth(opt.risk.effects) < 0) && !(opt.test && 1 - testChance(s, opt.test.skill, opt.test.dc) >= 0.25 && worth(opt.test.effects) < 0)) return 'a large reward needs a cost or a real risk';
+      if (whoRank !== undefined && whoRank - s.rank >= LIMITS.above && opt.effects.concat(opt.risk ? opt.risk.effects : []).concat(opt.test ? opt.test.effects : []).some(function (x) { return x.dir === 'gain' && x.size === 'large' && x.what !== 'bond'; }))
         return 'a person far above the family does not grant large gains';
       if (who && who.bond < LIMITS.grudge && !cost && value > 0 && !opt.keeps) return 'someone who bears the family a grudge grants nothing for free';
       if (!cost) free = true;
@@ -527,7 +561,7 @@
       options.push(opt);
     }
     if (!free) return 'every option costs gold, so a poor family could not answer';
-    if (talk && talk.topic === 'deal' && !options.some(function (x) { return x.cost || losses(x.effects) > 0 || (x.risk && worth(x.risk.effects) < 0); }))
+    if (talk && talk.topic === 'deal' && !options.some(function (x) { return x.cost || losses(x.effects) > 0 || (x.risk && worth(x.risk.effects) < 0) || (x.test && worth(x.test.effects) < 0); }))
       return 'a deal needs something given in return';
     if (talk && talk.topic === 'remind' && !options.some(function (x) { return x.keeps; })) return 'a reminder of a promise must let the family settle it';
     options.forEach(function (x) { delete x.value; });
@@ -627,6 +661,7 @@
       return names.person + (e.n > 0 ? ' will remember it kindly' : ' will hold it against you');
     });
   }
+  function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
   function fill(text, names) { return String(text || '').replace(/\{([a-z]+)\}/g, function (m, k) { return own(names, k) && names[k] ? names[k] : m; }); }
   /* For memory: the names the player typed (and the spouse) stay as {name}, {house} and {spouse}, so what is remembered can be sent to a provider
      without them. recall() writes them back in when the player reads the notes. */
@@ -659,6 +694,12 @@
         r.risk = { p: o.risk.chance, eff: o.risk.effects.map(function (e) { return roll(s, e); }), text: fill(o.risk.text, names) };
         var w = words(r.risk.eff, names);
         parts.push('Risk (about ' + Math.round(o.risk.chance * 100) + '%): ' + (w.length ? w.join(', ') : 'it comes to nothing'));
+      }
+      if (o.test) {
+        var mod = quality(s, o.test.skill), need = DCS[o.test.dc];
+        r.test = { skill: o.test.skill, dc: need, mod: mod, eff: o.test.effects.map(function (e) { return roll(s, e); }), text: fill(o.test.text, names) };
+        var tw = words(r.test.eff, names);
+        parts.push('Test of ' + o.test.skill + ', difficulty ' + need + ': d20 ' + (mod >= 0 ? '+' : MINUS) + Math.abs(mod) + ' · about ' + Math.round(testChance(s, o.test.skill, o.test.dc) * 100) + '% · on failure: ' + (tw.length ? tw.join(', ') : 'nothing comes of it'));
       }
       if (o.remember) r.remember = fillPublic(o.remember, names);
       if (o.promise) { r.promise = { t: fillPublic(o.promise.text, names), by: o.promise.by, years: o.promise.years }; parts.push((o.promise.by === 'you' ? 'You promise: ' : names.person + ' promises: ') + fill(o.promise.text, names) + ' (within ' + o.promise.years + ' year' + (o.promise.years === 1 ? '' : 's') + ')'); }
@@ -693,11 +734,16 @@
     var a = ensure(s), o = d && Array.isArray(d.rolls) && d.rolls[i]; if (!isObj(o)) return;
     var cost = Math.max(0, numOr(o.cost, 0)), list = function (x) { return Array.isArray(x) ? x.filter(function (e) { return isObj(e) && own(TIERS, e.what) && typeof e.n === 'number' && isFinite(e.n); }) : []; };
     if (cost) s.gold = Math.max(0, s.gold - cost);
-    var failed = isObj(o.risk) && H.r() < numOr(o.risk.p, 0);
-    var done = apply(s, list(failed ? o.risk.eff : o.eff), d);
+    var T = isObj(o.test) && SKILLS.indexOf(o.test.skill) >= 0 ? o.test : null, die = 0, failed;
+    if (T) {                                                            /* 7.0: the die decides */
+      die = H.rint(1, 20); var mod = clamp(numOr(T.mod, 0), -3, 5), need = clamp(numOr(T.dc, 12), 2, 30);
+      failed = !(die === 20 || (die !== 1 && die + mod >= need));
+      H.notice(s, { type: 'dice', skill: T.skill, roll: die, mod: mod, dc: need, ok: !failed, title: String(d.title || 'A test'), text: String(failed ? T.text : o.text) });
+    } else failed = isObj(o.risk) && H.r() < numOr(o.risk.p, 0);
+    var done = apply(s, list(failed ? (T ? T.eff : o.risk.eff) : o.eff), d);
     var sum = done.reduce(function (t, e) { return t + (e.what === 'bond' || e.what === 'rival' ? 0 : e.n > 0 ? 1 : -1); }, 0) - (cost ? 1 : 0);
     var w = (cost ? [MINUS + cost + ' gold'] : []).concat(words(done.filter(function (e) { return e.what !== 'bond'; }), isObj(d.names) ? d.names : {}));
-    var line = String(failed ? o.risk.text : o.text).replace(/[.\s]+$/, '');
+    var line = (T ? cap(T.skill) + ' test, d20 ' + die + (T.mod >= 0 ? ' + ' : ' \u2212 ') + Math.abs(T.mod) + ' against ' + T.dc + ': ' + (failed ? 'failed' : 'succeeded') + '. ' : '') + String(failed ? (T ? T.text : o.risk.text) : o.text).replace(/[.\s]+$/, '');
     H.log(s, line + (w.length ? ': ' + w.join(', ') : '') + '.', failed || sum < 0 ? 'bad' : sum > 0 ? 'good' : 'n');
     if (a) {
       var parent = null;
@@ -795,6 +841,7 @@
       threads: a.set.memory ? threadsOf(s).filter(function (f) { return !a.q.some(function (q) { return q.continues === f.id; }); }).slice(-LIMITS.threads).map(function (f) { return f.g === s.gen ? { id: f.id, note: f.t } : { id: f.id, note: f.t.replace(/\{name\}/g, 'the late head of the house'), inherited: true }; }) : [],
       avoid: a.mem.recent.concat(a.q.map(function (e) { return e.title; })).slice(-20)
     };
+    c.qualities = {}; SKILLS.forEach(function (k) { c.qualities[k] = quality(s, k); });       /* 7.0: the head's bonus for tests */
     ai.extras.forEach(function (f) { f(s, c); });      /* later blocks (Free Will) add what the provider should know of their state */
     return c;
   }
@@ -949,7 +996,7 @@
   var ai = H.ai = {
     VERSION: 1, TRAITS: TRAITS, KIN: KIN, TOPICS: TOPICS, KINDS: KINDS, ARTS: ARTS, SIZES: SIZES, STORIES: STORIES, FREQ: FREQ, FREQ_ORDER: FREQ_ORDER, CAPS: CAPS, TIERS: TIERS, POINTS: POINTS, LIMITS: LIMITS, SIM_PRICE: SIM_PRICE, PLACEHOLDERS: PLACEHOLDERS,
     clock: function () { return new Date(); },
-    providers: { fake: fake }, provider: 'fake', extras: [], time: time, DURATIONS: DURATIONS,
+    providers: { fake: fake }, provider: 'fake', extras: [], qualityBonus: [], SKILLS: SKILLS, DCS: DCS, SKILL_TEXT: SKILL_TEXT, quality: quality, testChance: testChance, time: time, DURATIONS: DURATIONS,
     fresh: fresh, ensure: ensure, available: available, active: active, enable: enable, set: setOption, forget: forget,
     remember: remember, threads: threadsOf, promises: function (s) { return s && s.ai ? openPromises(s.ai) : []; }, person: function (s, id) { return s.ai ? personById(s.ai, id) : null; }, canTalk: canTalk, talk: talk, recall: recall, sound: sound, context: context, validate: validate, enqueue: enqueue, fits: fits, usable: usable, ready: ready, live: live,
     budget: budget, wantsRefill: wantsRefill, request: request, fromReserve: fromReserve, busy: function () { return !!flight; }, abandon: function () { flight = null; },

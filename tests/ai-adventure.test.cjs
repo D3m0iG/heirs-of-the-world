@@ -3,6 +3,7 @@
 //  A  with the AI off nothing of it exists; B  what setting out costs, and its limits
 //  C  a whole adventure with the demo game master; D  the player's own deed instead of an option (screened)
 //  E  hostile or failing game masters; F  saves; G  long games with adventures, same seed same game
+//  H  tests with a die (7.0): qualities from the game, chances, the validator, the roll, the card shown, a fair die
 const assert=require('node:assert'),crypto=require('node:crypto');
 const {load}=require('./helpers/engine.cjs'),{makeBot}=require('./helpers/bot.cjs');
 let n=0;const ok=(c,m)=>{assert.ok(c,m);n++;};
@@ -92,5 +93,37 @@ module.exports={fresh,on,playOut,scene};
     ok(!a.err,sc+': 100 years with adventures, no error'+(a.err?' — '+a.err.message:''));ok(a.adv>10,sc+': adventures were played ('+a.adv+')');ok(digest(a.s)===digest(b.s),sc+': the same seed gives the same game');
   }
 }
-console.log(n+' assertions passed (AI off; costs and limits; a whole adventure; own deeds; hostile game masters; saves; long games)');
+// ---------- H: tests with a die (7.0) ----------
+{
+  const H=load(),s=on(H,'empire',60);s.p.health=90;s.p.traits=['robust'];s.prestige=700;s.rank=3;s.p.lv={smith:5,farmer:1};s.p.trade='smith';
+  ok(H.ai.quality(s,'might')===3&&H.ai.quality(s,'charm')===3&&H.ai.quality(s,'craft')===3&&H.ai.quality(s,'standing')===2&&H.ai.quality(s,'wits')===3,'qualities come from health, traits, prestige, rank and trades');
+  s.p.health=30;s.p.traits=['sickly'];ok(H.ai.quality(s,'might')===-2,'a sick, weak head has a malus');
+  s.p.health=90;s.p.traits=[];ok(Math.abs(H.ai.testChance(s,'charm','normal')-0.6)<1e-9,'d20 + 3 (prestige and rank) against 12 succeeds 60% of the time');
+  ok(H.ai.testChance(s,'charm','heroic')>=0.05&&H.ai.testChance({p:{health:1,lv:{},traits:[]},prestige:0,rank:0},'might','heroic')===0.05,'a natural 20 always has a chance');
+  ok(H.ai.context(s,1).qualities.charm===H.ai.quality(s,'charm'),'the game master is told the qualities');
+  const opt=(t)=>({title:'A hard bargain',text:'A merchant in {place} drives a hard bargain.',kind:'trade',options:[Object.assign({label:'Talk him round',effects:[{what:'gold',dir:'gain',size:'medium'}],text:'He gave way'},t),{label:'Leave',effects:[],text:'You left'}]});
+  const v=H.ai.validate(s,[opt({test:{skill:'charm',dc:'normal',effects:[{what:'prestige',dir:'loss',size:'small'}],text:'He laughed at you'}})]);ok(v.events.length===1&&v.events[0].options[0].test.skill==='charm','an option with a test is accepted');
+  const bad=(name,t,why)=>{const r=H.ai.validate(s,[opt(t)]);ok(!r.events.length&&r.rejected[0].why.indexOf(why)>=0,'must refuse: '+name+' (got "'+(r.rejected[0]&&r.rejected[0].why)+'")');};
+  bad('an unknown skill',{test:{skill:'magic',dc:'normal',effects:[],text:'x'}},'skill');bad('an unknown difficulty',{test:{skill:'charm',dc:'impossible',effects:[],text:'x'}},'difficulty');
+  bad('a test without failure text',{test:{skill:'charm',dc:'easy',effects:[]}},'failure');bad('a failure better than success',{test:{skill:'charm',dc:'easy',effects:[{what:'gold',dir:'gain',size:'large'}],text:'x'}},'no worse');
+  bad('a risk and a test together',{risk:{chance:0.3,effects:[],text:'x'},test:{skill:'charm',dc:'easy',effects:[],text:'x'}},'either');
+  const big=opt({effects:[{what:'gold',dir:'gain',size:'large'}],test:{skill:'charm',dc:'easy',effects:[{what:'gold',dir:'loss',size:'small'}],text:'x'}});ok(!H.ai.validate(s,[big]).events.length,'a large reward behind an easy test (little real risk) is refused');
+  const bigHard=opt({effects:[{what:'gold',dir:'gain',size:'large'}],test:{skill:'charm',dc:'heroic',effects:[{what:'gold',dir:'loss',size:'medium'}],text:'x'}});ok(H.ai.validate(s,[bigHard]).events.length===1,'behind a heroic test it is a real gamble, and allowed');
+  // the roll
+  H.ai.enqueue(s,v.events,'fake');s.ai.q[0].from=0;const built=H.EVENTS['ai.event'].make(s);
+  ok(/Test of charm, difficulty 12: d20 \+3 · about 60%/.test(built.options[0].d),'the player sees the test, the bonus and the chance ("'+built.options[0].d.slice(0,80)+'")');
+  s.phase='event';s.event=Object.assign(built,{id:'ai.event'});const g0=s.gold,n0=s.notices.length;H.setRng(()=>0.95);H.chooseEvent(s,0);
+  const card=s.notices[n0];ok(card&&card.type==='dice'&&card.roll===20&&card.ok&&card.mod===3&&card.dc===12,'the engine rolled the die (a 20) and shows the card');ok(s.gold>g0,'success: the effects of success');
+  ok(s.log.some(l=>/Charm test, d20 20 \+ 3 against 12: succeeded/.test(String(l.t))),'the chronicle of the game says how it went');
+  const s2=on(H,'empire',61);s2.prestige=50;H.ai.enqueue(s2,H.ai.validate(s2,[opt({test:{skill:'charm',dc:'hard',effects:[{what:'prestige',dir:'loss',size:'small'}],text:'He laughed at you'}})]).events,'fake');s2.ai.q[0].from=0;
+  const b2=H.EVENTS['ai.event'].make(s2);s2.phase='event';s2.event=Object.assign(b2,{id:'ai.event'});const p0=s2.prestige,g2=s2.gold;H.setRng(()=>0.01);H.chooseEvent(s2,0);
+  ok(s2.notices.slice(-1)[0].roll===1&&!s2.notices.slice(-1)[0].ok&&s2.gold===g2&&s2.prestige<=p0,'a 1 fails, and the failure\'s effects happen instead');
+  // a fair die
+  H.setRng(H.seeded(9));let wins=0;const N=4000;for(let i=0;i<N;i++){const r=H.rint(1,20);if(r===20||(r!==1&&r+3>=12))wins++;}ok(Math.abs(wins/N-0.6)<0.03,'over many rolls the die gives the promised chance ('+(wins/N).toFixed(3)+' for 60%)');
+  // an adventure scene with a test, from the demo
+  const s3=on(H,'empire',62);await H.ai.adv.start(s3,'explore',{provider:'fake'});let tested=false,g=0;while(s3.ai.adv.cur&&g++<20){if(s3.phase==='event'){const i=s3.event.options.findIndex(o=>/Test of/.test(o.d||''));if(i>=0)tested=true;H.chooseEvent(s3,Math.max(0,i));}if(H.ai.adv.wantsNext(s3))await H.ai.adv.next(s3,{provider:'fake'});}
+  ok(tested&&s3.notices.some(x=>x.type==='dice'),'adventure scenes can be decided by the die');
+  H.setRng(H.seeded(1));
+}
+console.log(n+' assertions passed (AI off; costs and limits; a whole adventure; own deeds; hostile game masters; saves; long games; tests with a die)');
 })().catch(e=>{console.error(e);process.exit(1);});

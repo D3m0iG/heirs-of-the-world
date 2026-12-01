@@ -27,7 +27,9 @@ const body=(s,k)=>({v:1,n:k||2,ctx:H.ai.context(s,k||2)});
 {
   const P=W.systemPrompt(),A=H.ai;
   ok(JSON.stringify(W.RULES.kinds)===JSON.stringify(A.KINDS),'the server and the game list the same kinds of event');
-  ok(JSON.stringify(W.RULES.arts)===JSON.stringify(A.ARTS),'the same pictures');ok(JSON.stringify(W.RULES.sizes)===JSON.stringify(A.SIZES),'the same sizes');
+  ok(JSON.stringify(W.RULES.arts)===JSON.stringify(A.ARTS),'the same pictures');
+  ok(JSON.stringify(W.RULES.skills)===JSON.stringify(A.SKILLS)&&JSON.stringify(W.RULES.dcs)===JSON.stringify(Object.keys(A.DCS)),'the same skills and difficulties for tests (7.0)');
+  ok(W.sanitizeContext({qualities:{might:99,wits:'x',charm:-9}}).qualities.might===5&&W.sanitizeContext({qualities:{charm:-9}}).qualities.charm===-3&&W.sanitizeContext({}).qualities.wits===0,'qualities are rebuilt and limited');ok(JSON.stringify(W.RULES.sizes)===JSON.stringify(A.SIZES),'the same sizes');
   ok(JSON.stringify(W.RULES.whats)===JSON.stringify(Object.keys(A.TIERS)),'the same effects');ok(JSON.stringify(W.RULES.placeholders)===JSON.stringify(A.PLACEHOLDERS),'the same names to fill in');
   for(const k of Object.keys(W.RULES.limits))ok(W.RULES.limits[k]===A.LIMITS[k],'the same length limit for '+k);
   for(const w of A.KINDS.concat(A.ARTS,A.SIZES,Object.keys(A.TIERS)))ok(P.indexOf('"'+w+'"')>=0,'the prompt names "'+w+'"');
@@ -43,7 +45,7 @@ const body=(s,k)=>({v:1,n:k||2,ctx:H.ai.context(s,k||2)});
    ok(cp.promises.length===1&&cp.promises[0].by==='them'&&cp.talk.id===4&&cp.talk.topic==='news','promises are cleaned and an unknown topic becomes "news"');
    const up=W.userPrompt(cp,6);ok(/Write 1 event: a conversation between \{name\}/.test(up)&&/"person": \{"id": 4\}/.test(up)&&/Rui/.test(up),'a conversation asks for one event with that person');
    ok(W.userPrompt(W.sanitizeContext({talk:{id:99,topic:'deal'}}),3).indexOf('Write 3 events')===0,'a conversation with someone not listed falls back to a plain request');}
-  ok(P.length<9000,'the prompt is short (2.0 added characters and promises; under 9,000 characters, '+P.length+' characters, about '+Math.ceil(P.length/4)+' tokens)');
+  ok(P.length<10500,'the prompt is short (2.0 added characters and promises, 7.0 tests with a die; under 10,500 characters, '+P.length+' characters, about '+Math.ceil(P.length/4)+' tokens)');
 }
 // ---------- B: the request is rebuilt ----------
 {

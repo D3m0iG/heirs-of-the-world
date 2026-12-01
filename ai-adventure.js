@@ -1,4 +1,4 @@
-/* Heirs of the World AI: Adventure Mode (Heirs AI 6.0, Beta 0.14.0). Engine side, no browser APIs, loaded by the tests too.
+/* Heirs of the World AI: Adventure Mode (Heirs AI 6.0 and 7.0, Beta 0.15.0). Engine side, no browser APIs, loaded by the tests too.
 
    An adventure is a short story in scenes (three to five) that the head of the house sets out on: exploring the town and its
    surroundings, looking into a rumour, a journey, seeking someone out, an errand. The AI game master writes one scene at a time,
@@ -67,9 +67,9 @@
     ],
     middle: [
       { title: 'Trouble on the way', text: 'Things do not go as planned. A delay, a quarrel, a closed door: you have to decide how much you want this.',
-        options: [{ label: 'Push on regardless', effects: [fx('xp', G, 'small')], risk: { chance: 0.35, effects: [fx('health', L, 'small')], text: 'Pushing on wore you down' }, text: 'You pushed on and it paid off' }, { label: 'Pay your way past it', cost: 'small', effects: [fx('prestige', G, 'small')], text: 'A little money smoothed the way' }, { label: 'Wait and watch', effects: [], text: 'You waited, and the moment passed' }] },
+        options: [{ label: 'Push on regardless', effects: [fx('xp', G, 'small')], test: { skill: 'might', dc: 'normal', effects: [fx('health', L, 'small')], text: 'Pushing on wore you down' }, text: 'You pushed on and it paid off' }, { label: 'Pay your way past it', cost: 'small', effects: [fx('prestige', G, 'small')], text: 'A little money smoothed the way' }, { label: 'Wait and watch', effects: [], text: 'You waited, and the moment passed' }] },
       { title: 'An unexpected helper', text: 'A stranger offers to help, for reasons of their own. They seem to know more than they say.',
-        options: [{ label: 'Accept the help', effects: [fx('xp', G, 'small')], text: 'The stranger\'s help was real' }, { label: 'Politely decline', effects: [fx('prestige', G, 'small')], text: 'You went on alone, and were thought the more of for it' }] }
+        options: [{ label: 'Accept the help', effects: [fx('xp', G, 'small')], text: 'The stranger\'s help was real' }, { label: 'Talk them into telling all', effects: [fx('prestige', G, 'small'), fx('xp', G, 'small')], test: { skill: 'charm', dc: 'hard', effects: [fx('prestige', L, 'small')], text: 'The stranger saw through you and left' }, text: 'Charmed, the stranger told you everything' }, { label: 'Politely decline', effects: [fx('prestige', G, 'small')], text: 'You went on alone, and were thought the more of for it' }] }
     ],
     end: [
       { title: 'The end of the road', text: 'At last you find what you came for, or something close to it. What you do now decides how this is remembered.',
@@ -177,7 +177,7 @@
   /* Called by the AI event when a scene is answered. */
   ai.onScene = function (s, d, o, failed) {
     var v = state(s), cur = v && v.cur; if (!cur || cur.id !== d.adv) return;
-    cur.notes.push({ t: String(d.title || '').slice(0, 60), c: String(failed && o.risk ? o.risk.text : o.text || o.label || '').slice(0, LIMITS.note) });
+    cur.notes.push({ t: String(d.title || '').slice(0, 60), c: String(failed ? (o.test ? o.test.text : o.risk ? o.risk.text : o.text) : o.text || o.label || '').slice(0, LIMITS.note) });
     if (cur.notes.length > LIMITS.notes) cur.notes.shift();
     cur.at++;
     if (cur.last || cur.at >= cur.of) finish(s, v, 'done'); else cur.wait = true;

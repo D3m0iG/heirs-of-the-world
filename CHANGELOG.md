@@ -1,5 +1,14 @@
 # Changelog
 
+## Beta 0.15.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 7.0: Game Master
+
+- **Tests with a die**: an option of an AI event, a conversation or an adventure scene may be a test of one of the head's qualities (might, wits, charm, craft, standing) at a difficulty (easy 8, normal 12, hard 16, heroic 20). The engine rolls a twenty-sided die plus the quality; a natural 20 always succeeds and a natural 1 always fails. The AI narrates; the engine rolls and decides, as always.
+- **The die on screen**: the option says the test, the bonus and the chance before choosing ("Test of charm, difficulty 12: d20 +3 · about 60% · on failure: …"), and after choosing a card shows the die, the sum against the difficulty and the result. The game's chronicle records the roll.
+- **Qualities from what the game already knows** (nothing new in the save): might from health and the Robust or Sickly trait; wits from the best trade level and Clever; charm from prestige, rank and Ambitious; craft from the level in the current trade; standing from rank. Shown under What do you want to do? → Your qualities, and sent to the game master so it picks fitting difficulties.
+- **The validator** treats a test like a risk whose chance is the die's: the failure must be worse than the success, a large reward needs a test hard enough to be a real gamble (an easy test does not count), a test and a risk cannot be on the same option.
+- **Demo game master**: adventure scenes include tests, so the whole path works without a server.
+- **Tests**: `tests/ai-adventure.test.cjs` 66 assertions (20 new, including a fair-die check over 4,000 rolls), `tests/ai-server.test.cjs` 239.
+
 ## Beta 0.14.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 6.0: Adventure Mode
 
 - **Adventures** (What do you want to do? → Adventures): the head of the house sets out (explore, look into a rumour, make a journey, seek someone out, do an errand) and the AI game master writes the adventure one scene at a time, three or four scenes, each following from what was chosen before. The last scene resolves it, and it is remembered (memory, chronicle, later requests).

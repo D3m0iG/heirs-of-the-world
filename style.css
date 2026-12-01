@@ -830,3 +830,7 @@ body{background:radial-gradient(circle at top,#1d3227 0,#0e1c16 60%,#09120f 100%
 .v13-wait{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2)}
 .v13-label{opacity:.8}
 .v13-wait .ghost{width:auto;min-height:36px;padding:var(--sp-2) var(--sp-4)}
+
+/* 0.15.0 Game Master: the die of a test */
+.v15-die{display:flex;justify-content:center;margin:var(--sp-3) 0}
+.v15-roll,.v15-result{text-align:center}

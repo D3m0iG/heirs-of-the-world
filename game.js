@@ -1229,7 +1229,17 @@ function modernPortraitEra(p){
       }).join('') + '</div>' + closeBtn('Cancel');
   }
 
+  /* 0.15.0 (Heirs AI 7.0): the die the engine rolled for a test of the head's quality */
+  function diceSheet(n) {
+    var tot = n.roll + n.mod, pts = '50,4 92,28 92,76 50,100 8,76 8,28';
+    return '<p class="pre">' + h(S.year) + ' · Test of ' + h(n.skill) + '</p><h2 id="sheet-title">' + h(n.title) + '</h2>' +
+      '<div class="v15-die" role="img" aria-label="Twenty-sided die showing ' + n.roll + '"><svg viewBox="0 0 100 104" width="120" height="125"><polygon points="' + pts + '" fill="#8a6a2f" stroke="#e8c98a" stroke-width="3"/><polyline points="8,28 50,52 92,28 M50,52 50,100" fill="none" stroke="#e8c98a" stroke-width="1.5" opacity=".6"/><text x="50" y="62" text-anchor="middle" font-size="30" font-weight="700" fill="#fff6dc">' + n.roll + '</text></svg></div>' +
+      '<p class="v15-roll">d20 <b>' + n.roll + '</b> ' + (n.mod >= 0 ? '+ ' + n.mod : '\u2212 ' + Math.abs(n.mod)) + ' (' + h(n.skill) + ') = <b>' + tot + '</b> against difficulty <b>' + n.dc + '</b></p>' +
+      '<p class="v15-result ' + (n.ok ? 'k-good' : 'k-bad') + '"><b>' + (n.ok ? (n.roll === 20 ? 'A perfect roll: success' : 'Success') : (n.roll === 1 ? 'A disastrous roll: failure' : 'Failure')) + '</b></p><p>' + h(n.text) + '</p>' +
+      '<button type="button" class="primary" data-a="notice">Continue</button>';
+  }
   function noticeSheet(n) {
+    if (n.type === 'dice') return diceSheet(n);
     if (n.type === 'world' && H.epoch && H.epoch.unique(S)) {
       var we = H.ERAS[H.eraIdx(n.devYear)], wd = H.epoch.describe(S), wdiff = n.year - we.from, wr = H.epoch.ranking(S), early = n.devYear === we.from;
       return '<p class="pre">' + n.year + ' · World ' + worldCodeOf(S) + '</p><h2 id="sheet-title">A world of its own</h2>' + sceneCanvas(we.id) +

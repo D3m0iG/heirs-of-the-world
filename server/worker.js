@@ -40,6 +40,7 @@ export const RULES = {
   traits: ['honest', 'cunning', 'proud', 'generous', 'greedy', 'pious', 'ambitious', 'loyal', 'fearful', 'hot-tempered', 'kind', 'jealous', 'shrewd', 'reckless'],
   kin: ['parent', 'child', 'sibling', 'spouse', 'cousin', 'friend', 'rival', 'servant', 'master'],
   topics: ['news', 'favour', 'deal', 'mend', 'remind'],
+  skills: ['might', 'wits', 'charm', 'craft', 'standing'], dcs: ['easy', 'normal', 'hard', 'heroic'],
   limits: { title: 60, text: 420, label: 48, outcome: 200, riskText: 160, remember: 120, personName: 28, personRole: 40, wants: 80, secret: 120, promiseText: 100 },
   /* Heirs AI 3.0 (wishes): the same tables as ai-will.js (the tests compare them) */
   will: { kinds: ['venture', 'works', 'foundation', 'expedition', 'study', 'cause'], sizes: ['small', 'medium', 'large'], risks: ['low', 'medium', 'high'],
@@ -78,7 +79,8 @@ export function systemPrompt() {
     `    "remember": optional string, at most ${L.remember} characters: a plain fact worth recalling in later years,`,
     `    "promise": optional {"text": string (at most ${L.promiseText}), "by": "you" | "them", "years": 1 to 20}: choosing this option makes a promise between the household ("you") and the event's person ("them"); the game holds the maker to it, and a broken word of the household costs trust,`,
     '    "keeps": optional, the id of a promise listed under "promises" that concerns the event\'s person: choosing this option settles it,',
-    '    "reveal": optional true: choosing this option brings the person\'s secret into the open (only for a person with a secret the family does not know)',
+    '    "reveal": optional true: choosing this option brings the person\'s secret into the open (only for a person with a secret the family does not know),',
+    `    "test": optional, instead of "risk": {"skill": one of ${JSON.stringify(RULES.skills)}, "dc": one of ${JSON.stringify(RULES.dcs)}, "effects": 0 to 3 effects, "text": string (at most ${L.riskText})}: the engine rolls a twenty-sided die plus the head\'s quality in that skill against the difficulty; on failure these effects and text happen INSTEAD of "effects". Use a test when the outcome turns on the head\'s own ability: persuading or impressing someone (charm), hard work, a fight or endurance (might), a puzzle, a lesson or a clever answer (wits), a piece of work in their trade (craft), dealing with officials or the powerful (standing). About one option in three may be a test; "qualities" in the request shows the head\'s bonuses (-3 to +5).`,
     '  }',
     '}',
     '',
@@ -168,7 +170,8 @@ export function sanitizeContext(raw) {
     chron: sanitizeChron(c.chron),
     adv: c.adv && ADV_KINDS.includes(obj(c.adv).kind) ? { kind: obj(c.adv).kind, title: text(obj(c.adv).title, 60), goal: text(obj(c.adv).goal, 160), n: int(obj(c.adv).n, 0, 9, 0), of: int(obj(c.adv).of, 2, 5, 3),
       story: arr(obj(c.adv).story, 6).map(x => ({ t: text(obj(x).t, 60), c: text(obj(x).c, 120) })).filter(x => x.t || x.c), action: text(obj(c.adv).action, RULES.will.limits.wish) } : null,
-    adventures: arr(c.adventures, 3).map(t => text(t, 60)).filter(Boolean)
+    adventures: arr(c.adventures, 3).map(t => text(t, 60)).filter(Boolean),
+    qualities: Object.fromEntries(RULES.skills.map(k => [k, int(obj(c.qualities)[k], -3, 5, 0)]))
   };
 }
 const ADV_KINDS = ['explore', 'rumour', 'journey', 'encounter', 'errand'];
