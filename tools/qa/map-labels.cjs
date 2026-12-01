@@ -13,7 +13,7 @@ const H=load(),CHROME=process.env.CHROME_PATH||'/usr/bin/google-chrome';
  for(const c of H.geo.options().filter(o=>!ONLY||o.id===ONLY))for(const pl of H.geo.list(c.id)){
   H.setRng(H.seeded(7));
   const s=H.newGame({name:'T',house:'B',origin:'serf',scenario:'global',geography:H.geo.create(c.id,pl.id)});
-  await page.evaluate(x=>localStorage.setItem('heirs-of-the-world-v1',x),JSON.stringify(s));
+  await page.evaluate(x=>localStorage.setItem('heirs-of-the-world-ai-v1',x),JSON.stringify(s));
   await page.reload({waitUntil:'load'});
   for(let i=0;i<10;i++){const st=await page.evaluate(()=>{const v=document.getElementById('veil');if(!v||v.hidden)return 0;const q=document.querySelector('#sheet button.primary')||document.querySelector('#sheet button');q&&q.click();return 1;});if(!st)break;await page.waitForTimeout(40);}
   await page.evaluate(()=>document.querySelector('nav.tabs button[data-v="realm"]').click());

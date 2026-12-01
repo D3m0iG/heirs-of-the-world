@@ -10,7 +10,7 @@ const VPS=[[768,1024],[1024,768],[1280,800],[1366,768],[1920,1080]];
 (async()=>{const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--allow-file-access-from-files']});
  const rows=[],problems=[];
  for(const fx of ['medieval','modern','ruler']){const save=fs.readFileSync(path.join(Q,'fixtures',fx+'.json'),'utf8');
-  for(const [w,h] of VPS){const ctx=await b.newContext({viewport:{width:w,height:h}});await ctx.addInitScript(s=>localStorage.setItem('heirs-of-the-world-v1',s),save);
+  for(const [w,h] of VPS){const ctx=await b.newContext({viewport:{width:w,height:h}});await ctx.addInitScript(s=>localStorage.setItem('heirs-of-the-world-ai-v1',s),save);
    const p=await ctx.newPage();await p.goto('file://'+path.join(REPO,'index.html'));await p.waitForTimeout(250);
    for(let i=0;i<10;i++){const st=await p.evaluate(()=>{const v=document.getElementById('veil');return !v||v.hidden?0:1;});if(!st)break;await p.evaluate(()=>{const q=document.querySelector('#sheet button.primary')||document.querySelector('#sheet button:not(:disabled)');if(q)q.click();});await p.waitForTimeout(50);}
    await p.evaluate(()=>scrollTo(0,0));

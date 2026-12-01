@@ -14,7 +14,7 @@ function makeSave(country,sc){H.setRng(H.seeded(77));const s=H.newGame({name:'Ma
  const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
  async function open(save,width){
   const ctx=await b.newContext({viewport:{width,height:900},serviceWorkers:'block'});
-  await ctx.addInitScript(s=>{try{if(!localStorage.getItem('heirs-of-the-world-v1'))localStorage.setItem('heirs-of-the-world-v1',s);}catch(e){}},save);
+  await ctx.addInitScript(s=>{try{if(!localStorage.getItem('heirs-of-the-world-ai-v1'))localStorage.setItem('heirs-of-the-world-ai-v1',s);}catch(e){}},save);
   const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text());});p.on('dialog',d=>{errs.push('dialog: '+d.message());d.dismiss();});
   await p.goto(base,{waitUntil:'load'});
   const settle=async()=>{for(let i=0;i<14;i++){const o=await p.evaluate(()=>{const v=document.getElementById('veil');return v&&!v.hidden;});if(!o)break;await p.evaluate(()=>{const q=document.querySelector('#sheet button.primary')||document.querySelector('#sheet button:not(:disabled)');if(q)q.click();});await p.waitForTimeout(40);}};
@@ -47,7 +47,7 @@ function makeSave(country,sc){H.setRng(H.seeded(77));const s=H.newGame({name:'Ma
     for(const h of st.hit.filter(h=>h.a==='cmapz')){const key=(pathv.length+1)+':'+h.v;if(seen.has(key))continue;seen.add(key);await explore(pathv.concat(h.v),depth+1);}
    }
    await explore([],0);
-   const act=await p.evaluate(()=>JSON.parse(localStorage.getItem('heirs-of-the-world-v1')).geography.places.map(x=>x.id));act.forEach(i=>got.add(i));
+   const act=await p.evaluate(()=>JSON.parse(localStorage.getItem('heirs-of-the-world-ai-v1')).geography.places.map(x=>x.id));act.forEach(i=>got.add(i));
    const missing=[...want].filter(i=>!got.has(i));if(missing.length)bad(tag+': '+missing.length+' localities cannot be reached from the map: '+missing.slice(0,5).join(', '));
    reached+=want.size-missing.length;
    // settle from the map: first single marker at whole-country zoom, else through the action list
@@ -58,7 +58,7 @@ function makeSave(country,sc){H.setRng(H.seeded(77));const s=H.newGame({name:'Ma
      await click(p,'svg.cmap g[data-a="loc"][data-v="'+target+'"]');await p.waitForTimeout(60);
      const txt=await p.evaluate(()=>document.getElementById('sheet').innerText);if(!/Settle here/.test(txt)||!/Local development/.test(txt))bad(tag+': locality sheet incomplete');
      await click(p,'#sheet [data-a="townact"]');await p.waitForTimeout(120);
-     const st=await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('heirs-of-the-world-v1'));return {ids:s.geography.places.map(x=>x.id),place:s.place,slots:s.geography.places.map(x=>x.slot),tracked:Object.keys(s.living.places),v:s.living.version};});
+     const st=await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('heirs-of-the-world-ai-v1'));return {ids:s.geography.places.map(x=>x.id),place:s.place,slots:s.geography.places.map(x=>x.slot),tracked:Object.keys(s.living.places),v:s.living.version};});
      const i=st.ids.indexOf(target);if(i<0||st.slots[i]!==st.place)bad(tag+': settling in '+target+' did not move the dynasty there');
      if(!st.tracked.includes(target))bad(tag+': '+target+' is not stored after settling');
      await p.reload({waitUntil:'load'});await p.waitForTimeout(150);
@@ -75,7 +75,7 @@ function makeSave(country,sc){H.setRng(H.seeded(77));const s=H.newGame({name:'Ma
   const n=await p.evaluate(()=>document.querySelectorAll('svg.cmap g[role=button]').length);if(n<5)bad('old save: country map has only '+n+' markers');
   const target=await p.evaluate(()=>{const g=document.querySelector('svg.cmap g[data-a="loc"]');return g?g.dataset.v:null;});
   await click(p,'svg.cmap g[data-a="loc"][data-v="'+target+'"]');await p.waitForTimeout(60);await click(p,'#sheet [data-a="townact"]');await p.waitForTimeout(120);
-  const st=await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('heirs-of-the-world-v1'));return {ids:s.geography.places.map(x=>x.id),lv:s.living.version,v:s.v};});
+  const st=await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('heirs-of-the-world-ai-v1'));return {ids:s.geography.places.map(x=>x.id),lv:s.living.version,v:s.v};});
   if(!st.ids.includes(target))bad('old save: could not settle in '+target);if(st.lv!==2||st.v!==6)bad('old save: versions after playing are living '+st.lv+', save '+st.v);
   if(errs.length)bad('old save: errors: '+errs.slice(0,2).join(' | '));console.log('old save: opened, map shown, settled in '+target);await ctx.close();}
  else console.log('old save: NOT tested (no file given)');

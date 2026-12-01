@@ -1,5 +1,16 @@
 # Changelog
 
+## Beta 0.8.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — AI line, phase 1: isolation
+
+Owner decisions (2026-12-01): the AI version is a separate line that continues from Beta 0.7.1 without editing 0.4.2n or 0.7.1; it lives on branch `ai-director` of this repository; the AI proxy runs on Cloudflare; this line may use paid services (the 0.7.1 line stays free). Plan: `docs/AI-DIRECTOR-PLAN.md`.
+
+- **No gameplay change.** Same engine, same worlds, same art as Beta 0.7.1.
+- **Own save slot**: `heirs-of-the-world-ai-v1` (with `-backup`, `-meta`, `-daily`, `-best`). It never reads or writes the 0.7.1 save (`heirs-of-the-world-v1`). Export codes still use the `HOTW1:` prefix, so a code exported from 0.7.1 can be imported into the AI line on purpose.
+- **Own offline cache**: `hotw-ai-beta-0.8.0-painted`, prefix `hotw-ai-`, so installing or updating this line never deletes the caches of the original game, even if both were served from one address.
+- **Own install identity**: manifest id `./heirs-of-the-world-ai`, name "Heirs of the World AI".
+- Title "Heirs of the World AI — Beta 0.8.0". `tests/version-consistency.test.cjs`, `tests/painterly-buildings.cjs` and `tests/painterly-space.cjs` now expect the `hotw-ai-` cache name. The QA scripts in `tools/qa` use the new save key.
+- Not done yet: any AI code, any server, any Cloudflare setup (later phases, each needs the owner's word).
+
 ## Beta 0.7.1 — 2026-11-29 (branch `beta-0.7`, not merged) — Foreign rule and the way back
 
 Owner decisions (2026-11-29): "my country can fall under foreign rule, but there must be a way to recover it" and "I also want it to be possible to take countries before 1900". Recommendations accepted: fall rule B, soft occupation, three ways back in every age. Everything below applies to **worlds of their own** only; recorded history, Aldermere, the daily challenge and saves made before 0.7 keep the rules of 0.6.1 (checked by `recorded-identity`).

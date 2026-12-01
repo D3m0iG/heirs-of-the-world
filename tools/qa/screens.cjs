@@ -38,7 +38,7 @@ async function dismiss(page){for(let i=0;i<12;i++){const st=await page.evaluate(
  report.screens={};
  for(const fx of ['ruler','medieval']){const save=fs.readFileSync(path.join(OUT,'fixtures',fx+'.json'),'utf8');
   for(const [w,hh] of vps){const ctx=await browser.newContext({viewport:{width:w,height:hh},deviceScaleFactor:w<700?2:1,isMobile:w<700,hasTouch:w<1000});
-   await ctx.addInitScript(s=>{try{localStorage.setItem('heirs-of-the-world-v1',s);}catch(e){}},save);
+   await ctx.addInitScript(s=>{try{localStorage.setItem('heirs-of-the-world-ai-v1',s);}catch(e){}},save);
    const page=await ctx.newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));
    await page.goto(url,{waitUntil:'load'});await dismiss(page);
    const tabs=await page.evaluate(()=>[...document.querySelectorAll('nav.tabs button')].map(b=>b.getAttribute('data-v')));

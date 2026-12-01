@@ -12,12 +12,12 @@ const fails=[];let checks=0;const ok=(c,m)=>{checks++;if(!c){fails.push(m);conso
 (async()=>{await new Promise(r=>srv.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+srv.address().port+'/';
  const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
  async function page(width,save){const ctx=await b.newContext({viewport:{width,height:900},serviceWorkers:'block'});
-  if(save)await ctx.addInitScript(s=>{try{if(!localStorage.getItem('heirs-of-the-world-v1'))localStorage.setItem('heirs-of-the-world-v1',s);}catch(e){}},save);
+  if(save)await ctx.addInitScript(s=>{try{if(!localStorage.getItem('heirs-of-the-world-ai-v1'))localStorage.setItem('heirs-of-the-world-ai-v1',s);}catch(e){}},save);
   const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text());});p.on('dialog',d=>{errs.push('dialog: '+d.message());d.dismiss();});
   await p.goto(base,{waitUntil:'load'});await p.waitForTimeout(150);return {ctx,p,errs};}
  const cards=p=>p.evaluate(()=>[...document.querySelectorAll('.scn-grid label')].map(l=>({id:l.getAttribute('for').slice(3),year:+l.querySelector('i').textContent})));
  const over=p=>p.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
- const state=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('heirs-of-the-world-v1')));
+ const state=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('heirs-of-the-world-ai-v1')));
  const sheetText=p=>p.evaluate(()=>{const v=document.getElementById('veil');return v&&!v.hidden?document.getElementById('sheet').innerText:'';});
  const closeSheets=async p=>{for(let i=0;i<14;i++){const o=await p.evaluate(()=>{const v=document.getElementById('veil');return v&&!v.hidden;});if(!o)break;await p.evaluate(()=>{const q=document.querySelector('#sheet button.primary')||document.querySelector('#sheet button:not(:disabled)');if(q)q.click();});await p.waitForTimeout(40);}};
  const openAges=async p=>{await p.evaluate(()=>document.querySelector('nav.tabs button[data-v="realm"]').click());await p.waitForTimeout(60);for(let i=0;i<2;i++){await p.evaluate(()=>{const x=document.querySelector('[data-a="v5pane"][data-v="ages"]')||[...document.querySelectorAll('.realm-groups button')].find(b=>/Progress/.test(b.textContent));if(x)x.click();});await p.waitForTimeout(80);}};

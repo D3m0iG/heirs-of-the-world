@@ -7,7 +7,7 @@ const {REPO}=require('../../tests/helpers/engine.cjs');
 (async()=>{const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--allow-file-access-from-files']});
  const page=await (await b.newContext({viewport:{width:390,height:844}})).newPage();const errs=[];page.on('pageerror',e=>errs.push(e.message));
  // Make every write to the game's save key throw, as a full or blocked storage does.
- await page.addInitScript(()=>{const set=Storage.prototype.setItem;window.__failSave=true;Storage.prototype.setItem=function(k,v){if(window.__failSave&&k==='heirs-of-the-world-v1')throw new DOMException('full','QuotaExceededError');return set.call(this,k,v);};});
+ await page.addInitScript(()=>{const set=Storage.prototype.setItem;window.__failSave=true;Storage.prototype.setItem=function(k,v){if(window.__failSave&&k==='heirs-of-the-world-ai-v1')throw new DOMException('full','QuotaExceededError');return set.call(this,k,v);};});
  await page.goto('file://'+path.join(REPO,'index.html'));
  await page.evaluate(()=>document.querySelector('#f-start button[type=submit]').click());await page.waitForSelector('nav.tabs');
  for(let i=0;i<10;i++){const st=await page.evaluate(()=>{const v=document.getElementById('veil');if(!v||v.hidden)return 0;const q=document.querySelector('#sheet button.primary')||document.querySelector('#sheet button:not([disabled])');q&&q.click();return 1;});if(!st)break;await page.waitForTimeout(60);}

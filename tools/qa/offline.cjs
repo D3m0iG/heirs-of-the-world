@@ -20,7 +20,7 @@ function copyBuild(dst,bump){fs.mkdirSync(dst,{recursive:true});for(const e of f
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'hotw-next-'));const next=FROM?REPO:path.join(tmp,'next');if(!FROM)copyBuild(next);const NEWCACHE=FROM?fs.readFileSync(path.join(REPO,'sw.js'),'utf8').match(/const CACHE = '([^']+)'/)[1]:null;
  const swSrc=fs.readFileSync(path.join(FROM||REPO,'sw.js'),'utf8');const FILES=JSON.parse(swSrc.match(/^const FILES = (\[.*\]);$/m)[1]);const CACHE=swSrc.match(/const CACHE = '([^']+)'/)[1];
  const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
- const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.addInitScript(s=>{try{if(!localStorage.getItem('heirs-of-the-world-v1')&&!sessionStorage.getItem('seeded')){localStorage.setItem('heirs-of-the-world-v1',s);sessionStorage.setItem('seeded','1');}}catch(e){}},save);
+ const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.addInitScript(s=>{try{if(!localStorage.getItem('heirs-of-the-world-ai-v1')&&!sessionStorage.getItem('seeded')){localStorage.setItem('heirs-of-the-world-ai-v1',s);sessionStorage.setItem('seeded','1');}}catch(e){}},save);
  const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
  await p.goto(base,{waitUntil:'load'});
  // 1. install + precache
@@ -28,7 +28,7 @@ function copyBuild(dst,bump){fs.mkdirSync(dst,{recursive:true});for(const e of f
  await p.evaluate(()=>navigator.serviceWorker.ready);
  let cached=0;for(let i=0;i<120;i++){cached=await p.evaluate(async c=>{const k=await caches.open(c);return (await k.keys()).length;},CACHE);if(cached>=FILES.length)break;await p.waitForTimeout(500);}
  ok(cached===FILES.length,'precache holds all '+FILES.length+' files (found '+cached+') under cache name '+CACHE);
- const seen=await p.evaluate(()=>localStorage.getItem('heirs-of-the-world-v1'));ok(seen&&seen.length>1000,'a save is present before the update test');
+ const seen=await p.evaluate(()=>localStorage.getItem('heirs-of-the-world-ai-v1'));ok(seen&&seen.length>1000,'a save is present before the update test');
  // 2. offline reload
  await ctx.setOffline(true);hits.length=0;await p.reload({waitUntil:'load'});
  const st=await p.evaluate(async()=>{await new Promise(r=>setTimeout(r,600));const imgs=[...document.images];await Promise.all(imgs.map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;setTimeout(r,5000);})));return{tabs:document.querySelectorAll('nav.tabs button').length,imgs:imgs.length,broken:imgs.filter(i=>!i.naturalWidth).length};});
@@ -42,7 +42,7 @@ function copyBuild(dst,bump){fs.mkdirSync(dst,{recursive:true});for(const e of f
  ok(offered.waiting,'update: new worker installed and waiting (not forced on the player)');ok(offered.banner,'update: the update banner is shown');
  const keysMid=await p.evaluate(()=>caches.keys());ok(keysMid.includes(CACHE)&&keysMid.includes(NEWCACHE||CACHE+'-next'),'update: old and new caches coexist until the player agrees ('+keysMid.join(', ')+')');
  await p.evaluate(()=>document.getElementById('hoa-apply').click());await p.waitForLoadState('load');await p.waitForTimeout(2500);
- const after=await p.evaluate(async()=>({keys:await caches.keys(),save:localStorage.getItem('heirs-of-the-world-v1'),tabs:document.querySelectorAll('nav.tabs button').length}));
+ const after=await p.evaluate(async()=>({keys:await caches.keys(),save:localStorage.getItem('heirs-of-the-world-ai-v1'),tabs:document.querySelectorAll('nav.tabs button').length}));
  ok(after.keys.length===1&&after.keys[0]===(NEWCACHE||CACHE+'-next'),'update: old cache removed, only '+after.keys.join(', ')+' remains');
  ok(after.save===seen,'update: the save is byte-for-byte unchanged');ok(after.tabs>=4,'update: the game runs after the reload');
  await b.close();srv.close();fs.rmSync(tmp,{recursive:true,force:true});

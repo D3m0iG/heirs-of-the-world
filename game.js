@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   var H = window.Heirs, Art = H.Art;
-  var KEY = 'heirs-of-the-world-v1'; // separate game, never read or write Aldermere saves
+  var KEY = 'heirs-of-the-world-ai-v1'; // AI line: its own save slot, never read or write Heirs of the World (v1) or Aldermere saves
 
   var S = null;            // game state (plain JSON from core.js)
   var tab = 'life';

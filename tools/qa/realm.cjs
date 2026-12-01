@@ -13,7 +13,7 @@ const VPS=[[320,568],[390,844],[768,1024],[1280,800]];
  const result={},problems=[];
  for(const fx of ['medieval','modern','ruler']){const save=fs.readFileSync(path.join(Q,'fixtures',fx+'.json'),'utf8');
   for(const [w,h] of VPS){
-   const ctx=await b.newContext({viewport:{width:w,height:h},isMobile:w<700,hasTouch:w<1000});await ctx.addInitScript(s=>localStorage.setItem('heirs-of-the-world-v1',s),save);
+   const ctx=await b.newContext({viewport:{width:w,height:h},isMobile:w<700,hasTouch:w<1000});await ctx.addInitScript(s=>localStorage.setItem('heirs-of-the-world-ai-v1',s),save);
    const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
    await p.goto('file://'+path.join(REPO,'index.html'));await p.waitForTimeout(250);
    const dismiss=async()=>{for(let i=0;i<12;i++){const st=await p.evaluate(()=>{const v=document.getElementById('veil');return !v||v.hidden?0:1;});if(!st)return;await p.evaluate(()=>{const q=document.querySelector('#sheet button.primary')||document.querySelector('#sheet button:not(:disabled)');if(q)q.click();});await p.waitForTimeout(50);await p.keyboard.press('Escape');}};
@@ -38,7 +38,7 @@ const VPS=[[320,568],[390,844],[768,1024],[1280,800]];
     panes[id]=info;
     if(!info.active.includes(id))problems.push(`${fx} ${w}px pane ${id}: its button is not marked as selected (active: ${info.active})`);
     if(info.over>1)problems.push(`${fx} ${w}px pane ${id}: horizontal overflow ${info.over}px`);}
-   const year=await p.evaluate(()=>{try{return JSON.parse(localStorage.getItem('heirs-of-the-world-v1')).year;}catch(e){return null;}});
+   const year=await p.evaluate(()=>{try{return JSON.parse(localStorage.getItem('heirs-of-the-world-ai-v1')).year;}catch(e){return null;}});
    result[`${fx}@${w}`]={year,hasGroups,paneIds:[...seen].sort(),panes,errors:errs.slice(0,3)};
    if(errs.length)problems.push(`${fx} ${w}px: page errors ${errs[0]}`);
    if(seen.size!==15)problems.push(`${fx} ${w}px: ${seen.size} Realm sections reachable (expected 15): ${[...seen].join(',')}`);

@@ -11,7 +11,7 @@ const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]
  const b=await chromium.launch({executablePath:process.env.CHROME_PATH||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox']});
  const eras=fs.readdirSync(FIX).filter(f=>/^era-.*\.json$/.test(f)||['medieval.json','modern.json','ruler.json'].includes(f));let shots=0,failed=[];
  for(const f of eras){const id=f.replace(/\.json$/,'');const save=fs.readFileSync(path.join(FIX,f),'utf8');
-  const ctx=await b.newContext({viewport:{width:W,height:844},serviceWorkers:'block'});await ctx.addInitScript(s=>{try{localStorage.setItem('heirs-of-the-world-v1',s);}catch(e){}},save);
+  const ctx=await b.newContext({viewport:{width:W,height:844},serviceWorkers:'block'});await ctx.addInitScript(s=>{try{localStorage.setItem('heirs-of-the-world-ai-v1',s);}catch(e){}},save);
   const p=await ctx.newPage();await p.goto(base,{waitUntil:'load'});
   const settle=async()=>{for(let i=0;i<14;i++){const open=await p.evaluate(()=>{const v=document.getElementById('veil');return v&&!v.hidden;});if(!open)break;await p.evaluate(()=>{const q=document.querySelector('#sheet button.primary')||document.querySelector('#sheet button:not(:disabled)');if(q)q.click();});await p.waitForTimeout(50);}
    await p.evaluate(async()=>{const imgs=[...document.images];await Promise.all(imgs.map(i=>i.complete&&i.naturalWidth?0:new Promise(r=>{i.addEventListener('load',r,{once:true});i.addEventListener('error',r,{once:true});setTimeout(r,8000);})));await Promise.all(imgs.map(i=>i.decode?i.decode().catch(()=>0):0));});await p.waitForTimeout(250);};

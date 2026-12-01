@@ -24,7 +24,7 @@ async function measureAll(p,tag,all){const veil=await p.evaluate(()=>{const v=do
 const all=[];
 for(const fx of ['ruler','medieval','modern']){
  const save=fs.readFileSync(path.join(Q,'fixtures',fx+'.json'),'utf8');
- const ctx=await br.newContext({viewport:{width:390,height:844},deviceScaleFactor:2});await ctx.addInitScript(s=>localStorage.setItem('heirs-of-the-world-v1',s),save);
+ const ctx=await br.newContext({viewport:{width:390,height:844},deviceScaleFactor:2});await ctx.addInitScript(s=>localStorage.setItem('heirs-of-the-world-ai-v1',s),save);
  const p=await ctx.newPage();await p.goto('file://'+path.join(repo,'index.html'));await p.waitForTimeout(300);
  await measureAll(p,fx+'|first-sheet',all);await dismiss(p);
  const tabs=await p.evaluate(()=>[...document.querySelectorAll('nav.tabs button')].map(b=>b.dataset.v));

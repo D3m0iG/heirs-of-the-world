@@ -1,7 +1,7 @@
 {
-  "id": "./heirs-of-the-world",
-  "name": "Heirs of the World",
-  "short_name": "Heirs World",
+  "id": "./heirs-of-the-world-ai",
+  "name": "Heirs of the World AI",
+  "short_name": "Heirs AI",
   "description": "A real-world alternate-history dynasty simulation.",
   "start_url": "./",
   "scope": "./",

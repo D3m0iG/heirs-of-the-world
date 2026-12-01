@@ -10,7 +10,7 @@ const args=process.argv.slice(2);const REPO=(args.find(a=>a.startsWith('--repo='
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp'};
 const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p.endsWith('/'))p+='index.html';const f=path.join(REPO,p);if(!f.startsWith(REPO)||!fs.existsSync(f)){r.writeHead(404);r.end();return;}r.writeHead(200,{'content-type':MIME[path.extname(f)]||'application/octet-stream'});r.end(fs.readFileSync(f));});
 const SEED=Number((args.find(a=>a.startsWith('--seed='))||'').slice(7))||1;
-const KEY='heirs-of-the-world-v1';let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
+const KEY='heirs-of-the-world-ai-v1';let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++;};
 const saved=p=>p.evaluate(k=>{try{const o=JSON.parse(localStorage.getItem(k));return o&&{year:o.year,gen:o.gen,house:o.house,phase:o.phase,name:o.p&&o.p.name,gold:o.gold,start:o.start};}catch(e){return null;}},KEY);
 async function newGame(p,base,scn){await p.goto(base);await p.waitForSelector('#f-start');await p.evaluate(sc=>{const i=document.querySelector('input[name="scn"][value="'+sc+'"]');i.checked=true;i.dispatchEvent(new Event('change',{bubbles:true}));const n=document.querySelector('#f-start input[name="house"],#f-start input[type=text]');},scn);
   await p.evaluate(()=>document.querySelector('#f-start button[type=submit]').click());await p.waitForSelector('nav.tabs',{timeout:5000});}

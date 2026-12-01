@@ -30,5 +30,5 @@ const script='assets/painterly-buildings.js';
 const ver=(html.match(/Beta (\d+\.\d+\.\d+[a-z]*)/)||[])[1];assert.ok(ver,'index.html must show a Beta version');n++;
 assert.ok(html.indexOf('world-visual.js')<html.indexOf(script)&&html.indexOf(script)<html.indexOf('game.js')&&html.includes(script));n++;
 assert.ok(sw.includes('"./'+script+'"'));n++;
-assert.ok(sw.includes('hotw-beta-'+ver+'-painted'),'sw.js cache name must match index.html version '+ver);n++;
+assert.ok(sw.includes('hotw-ai-beta-'+ver+'-painted'),'sw.js cache name must match index.html version '+ver);n++;
 console.log(n+' assertions passed');
