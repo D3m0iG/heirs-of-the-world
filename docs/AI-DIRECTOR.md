@@ -1,4 +1,4 @@
-# AI Director — how it works (Beta 0.12.1, Heirs AI 4.0)
+# AI Director — how it works (Beta 0.13.1, Heirs AI 5.0)
 
 Branch `ai-director`. Plan and status: `docs/AI-ROADMAP.md`. Server: `server/README.md`.
 
@@ -17,7 +17,7 @@ The AI proposes; the engine decides. A provider returns event proposals as JSON.
 | `game.js` | browser | Seven small doors: a menu row, the "What do you want to do?" card on the Life page, the `ai` sheet type, clicks starting with `ai-`, a call after every save, the picture and label of an AI event, `HOTWAI.attach`. |
 | `server/worker.js` | Cloudflare (live) | Holds the key, writes the prompt, counts costs, enforces limits, talks to Anthropic, OpenAI or Google. |
 
-Script order in `index.html`: `… world-*.js, painterly packs, ai-director.js, ai-reserve.js, ai-will.js, ai-world.js, ai-config.js, ai-ui.js, game.js, pwa.js`.
+Script order in `index.html`: `… world-*.js, painterly packs, ai-director.js, ai-reserve.js, ai-will.js, ai-world.js, ai-config.js (and world-time.js among the world files), ai-ui.js, game.js, pwa.js`.
 
 ## State in the save: `s.ai`
 Absent until the player switches the AI on (Menu → Living World AI). Then:
@@ -135,7 +135,10 @@ The AI is the narrator of the world, not its ruler. The simulation already runs 
 - **Server**: `POST /v1/chronicle` with its own prompt and 2,000 output tokens; an answer that JSON cannot read (line breaks, quotation marks in the prose) is read by its keys (`salvageChron`) and checked by the game like any other.
 
 ## Time, prepared for Living Time (`H.ai.time` in `ai-director.js`)
-Every AI feature asks one small layer about time instead of reading `s.year` and `s.acts` itself: `stamp()` (when: `{ y, q }`, year and season, stored as `at` on memory notes, people's notes and promises), `year()` (reads a date or a plain year, so older saves work), `period()` (the span of "once per ..." limits: talks, wishes, a year of work on a project), `canAct()` and `spend(s, what)` (whether the head can act now, and the cost of a deed by kind), and `DURATIONS` (an AI event may carry `duration`: moment, days, weeks, months, seasons or years; validated and stored, not yet used by the engine). Today these give exactly what the game always did. A test replaces them with an hours budget and seasons, and conversations, wishes and projects follow without a change to their own code. What this does not do: the engine itself (`core.js`: incomes, ageing, prices, yearly events) still counts in years and two actions; changing that is the planned Living Time.
+Every AI feature asks one small layer about time instead of reading `s.year` and `s.acts` itself: `stamp()` (when: `{ y, q }`, year and season, stored as `at` on memory notes, people's notes and promises), `year()` (reads a date or a plain year, so older saves work), `period()` (the span of "once per ..." limits: talks, wishes, a year of work on a project), `canAct()` and `spend(s, what)` (whether the head can act now, and the cost of a deed by kind), and `DURATIONS` (an AI event may carry `duration`: moment, days, weeks, months, seasons or years; validated and stored, not yet used by the engine). Today these give exactly what the game always did. A test replaces them with an hours budget and seasons, and conversations, wishes and projects follow without a change to their own code. Since 0.13 (Living Time) these functions follow the game's calendar: with the living calendar `canAct(s, what)` asks whether the deed fits in the days left, `spend(s, what)` takes its days (a conversation 1 day, beginning a project 14 days; a wish takes none), and `costText` says so.
+
+## Living Time (Heirs AI 5.0, `world-time.js`, engine side)
+A choice per game (Menu → Time): the classic year of two actions (the default, and every older save) or the living calendar. With the living calendar the year has 365 days and `s.acts` counts the days left; `core.js` has four hooks (`actsPerYear`, `seasonIdx`, the end of `listActions`, and the cost in `act`) that ask `H.time` and, in the classic year, get back exactly what they had. Durations are in `H.time.DAYS` (anything not listed takes half a year; earning deeds such as work, cargo, lessons and trying for a child take half a year, so the yearly economy is kept); a steward makes deeds a third quicker. The season is the season of the date (spring and summer from March to August). `H.time.wait(s, 'day'|'week'|'month')` lets time pass; functions in `H.time.waiters` may interrupt it (the AI game master shows a ready story: `data.paused` carries the date). Incomes, ageing, prices, yearly events and accounts are still settled at the end of the year. Later blocks register their own durations (Free Will: a year of work on a project takes 30, 60 or 91 days by size).
 
 ## Asking for stories
 `H.ai.request(s, { provider, n })` resolves with a short report and never rejects. It asks for up to 6 when fewer than 3 usable stories wait, validates, stores, logs. If the provider fails, answers nothing usable, is unknown, or the monthly limit is reached, three reserve stories are stored instead. One request at a time; an answer for a game that was replaced meanwhile is thrown away. In the browser `ai-ui.js` calls it after a save, at most once per game year, and waits a minute after a server failure.
@@ -168,5 +171,5 @@ The demo provider is free. A paid provider's cost (`usd` in its answer, computed
 - The anachronism and invention word lists only catch the words they know. The wish guards are word lists and a model's judgement; the last guard is what protects the game.
 - Projects are abstract (they do not change the town, the map or the markets) and are not yet subjects of AI events.
 - Rival houses get a nature and an aim, not a life of their own: their fortunes are still the engine's rival simulation.
-- Time: only the AI layer is ready for a calendar (see above); the engine still plays in years of two actions.
-- Not checked: real phones, Safari, Firefox, screen readers. The full test battery was not run for 0.11.x and 0.12.x (only the AI tests and the version test).
+- Time: the living calendar keeps the year as the engine's turn; incomes, ageing and yearly events are settled at the end of the year, not day by day. Engine events still come at the end of the year; only AI stories can interrupt the days. The classic year stays the default.
+- Not checked: real phones, Safari, Firefox, screen readers. The full test battery was not run for 0.11.x to 0.13.x (the AI tests, the version test and, for 0.13, the engine's determinism, recorded-identity, save-compatibility and invariant tests).

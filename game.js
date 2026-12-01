@@ -355,7 +355,7 @@ function modernPortraitEra(p){
     if (!liv()) return '';
     var on = S.phase === 'year' && S.acts > 0;
     return '<section class="card compact v13-time"><div class="v13-date"><b>' + h(H.time.dateText(S)) + '</b><small>' + h(S.acts + ' day' + (S.acts === 1 ? '' : 's') + ' left this year · ' + H.season(S).name.toLowerCase()) + '</small></div>' +
-      '<div class="v13-wait" role="group" aria-label="Let time pass">' + ['day', 'week', 'month'].map(function (k) { return '<button type="button" class="ghost small" data-a="twait" data-v="' + k + '"' + (on ? '' : ' disabled') + '>Wait a ' + k + '</button>'; }).join('') + '</div></section>';
+      '<div class="v13-wait" role="group" aria-label="Let time pass"><span class="v13-label">Let pass</span>' + ['day', 'week', 'month'].map(function (k) { return '<button type="button" class="ghost small" data-a="twait" data-v="' + k + '" aria-label="Wait a ' + k + '"' + (on ? '' : ' disabled') + '>1 ' + k + '</button>'; }).join('') + '</div></section>';
   }
   function pips() {
     if (liv()) return '';
@@ -445,7 +445,8 @@ function modernPortraitEra(p){
   function hintHTML() {
     var t = H.nextTip(S);
     if (!t) return '';
-    return '<div class="hint" role="note"><p><b>Tip.</b> ' + h(t.text) + '</p><button type="button" data-a="tip" data-v="' + t.id + '">Got it</button></div>';
+    var tx = t.id === 'acts' && liv() ? 'With the living calendar each deed takes its own time, from a day to half a year. Spend the days of the year as you like, let time pass, then end the year.' : t.text;
+    return '<div class="hint" role="note"><p><b>Tip.</b> ' + h(tx) + '</p><button type="button" data-a="tip" data-v="' + t.id + '">Got it</button></div>';
   }
   function recentHTML() {
     var cnt = Math.min(S.n - mark, 4);

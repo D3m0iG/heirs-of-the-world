@@ -1,5 +1,10 @@
 # Changelog
 
+## Beta 0.13.1 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Living Time, checked in the live game
+
+- **Checked by clicking in the live game**: Menu → Time switched a new game to the living calendar; the top shows the date and the days left, each tile its duration ("half a year", "1 week"); a gift to the Church moved the date from 1 to 8 January; letting a month pass to 7 February; a season of work to 8 August, after which a second season of work was switched off with "Takes half a year · 146 days left this year". On a phone-sized frame (390 px) nothing spills sideways.
+- **Fixed after that check**: the "let time pass" buttons now fit one line on a phone ("Let pass: 1 day · 1 week · 1 month"); the first tip explains the living calendar instead of "actions, one for each season".
+
 ## Beta 0.13.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 5.0: Living Time
 
 - **The living calendar** (Menu → Time; a choice per game, switchable at any time in the year): the year has 365 days and every deed takes the time it takes, instead of two actions a year. A conversation takes a day, a gift to the Church a week, buying land or treating with a house two weeks, courting a month, teaching a child two months, resting three months, a season of work, a cargo run, a lesson or trying for a child half a year. The limit is no longer two turns but the days left in the year.
