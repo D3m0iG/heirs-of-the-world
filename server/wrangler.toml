@@ -10,14 +10,17 @@ id = "97c05b77d9bf4c6f90e173075952ea51"
 
 [vars]
 # "mock" answers with two fixed events and costs nothing: use it to try the whole path before any key exists.
-PROVIDER = "mock"
-# For a real provider set all three (prices in US dollars per million tokens, copied from the provider's price page on the day):
+PROVIDER = "anthropic"
+MODEL = "claude-haiku-5-5"
+PRICE_IN = "0.10"
+PRICE_OUT = "0.50"
+# (was "mock" until the first real test) For a real provider set all three (prices in US dollars per million tokens, copied from the provider's price page on the day):
 # PROVIDER = "anthropic"
 # MODEL = "claude-haiku-5-5"
 # PRICE_IN = "0.10"
 # PRICE_OUT = "0.50"
-MONTHLY_CAP_USD = "5"
-PLAYER_MONTHLY_USD = "5"
+MONTHLY_CAP_USD = "20"
+PLAYER_MONTHLY_USD = "20"
 PLAYER_DAILY_REQUESTS = "40"
 MAX_OUTPUT_TOKENS = "2500"
 # The pages allowed to call this server (no trailing slash), separated by commas.
