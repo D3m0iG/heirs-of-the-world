@@ -1,7 +1,7 @@
-/* Heirs of the World AI: interface for the AI Director (Beta 0.10.0). Browser only.
+/* Heirs of the World AI: interface for the AI Director (Beta 0.11.0). Browser only.
    Draws the Living World AI sheet, keeps the player's connection details in this browser (never in the save, so a save code
    can be shared safely), talks to the game server when one is configured, and asks for new stories in the background.
-   game.js calls: HOTWAI.attach(api), HOTWAI.menuRow(S), HOTWAI.sheet(S, sheet), HOTWAI.click(a, v), HOTWAI.saved(S), HOTWAI.art(name). */
+   game.js calls: HOTWAI.attach(api), HOTWAI.menuRow(S), HOTWAI.lifeRow(S), HOTWAI.sheet(S, sheet), HOTWAI.click(a, v), HOTWAI.saved(S), HOTWAI.art(name). */
 (function () {
   'use strict';
   if (typeof document === 'undefined' || typeof window === 'undefined' || !window.Heirs || !window.Heirs.ai) return;
@@ -55,6 +55,10 @@
     paid: true, label: 'Game server',
     request: function (ctx, n) {
       return call('/v1/events', { v: 1, n: n, ctx: ctx }).then(function (j) { return { events: j.events, usage: j.usage, usd: j.usd, model: j.model }; });
+    },
+    /* Heirs AI 3.0: one wish, read by the model behind the server */
+    wish: function (ctx) {
+      return call('/v1/wish', { v: 1, ctx: ctx }).then(function (j) { return { wish: j.wish, usage: j.usage, usd: j.usd, model: j.model }; });
     }
   };
 
@@ -120,7 +124,7 @@
         row('ai-view', 'memory', 'What the AI remembers', a.mem.facts.length + ' notes · ' + a.mem.people.filter(function (p) { return !p.gone; }).length + ' people' + (AI.threads(S).length ? ' · ' + AI.threads(S).length + ' open stor' + (AI.threads(S).length === 1 ? 'y' : 'ies') : '')));
       var alive = a.mem.people.filter(function (p) { return !p.gone; }).length;
       out += section('People', row('ai-view', 'people', 'People your family knows', alive ? alive + ' ' + (alive === 1 ? 'person' : 'people') + ' · talk to them, keep your promises' : 'Nobody yet: people appear in AI events'));
-      out += section('Coming in later versions', row('ai-none', null, 'Free actions', 'Planned for Heirs AI 3.0', '', true));
+      out += section('Free will', row('ai-view', 'will', 'What do you want to do?', willLine(S)));
       out += section('Spending', '<div class="field"><label for="ai-cap">Monthly AI spending limit</label><select id="ai-cap" name="ai-cap">' + AI.CAPS.map(function (c) { return '<option value="' + c + '"' + (a.set.cap === c ? ' selected' : '') + '>$' + c + '</option>'; }).join('') +
         '</select><p class="note">When the limit is reached the game carries on with its reserve stories. The demo provider costs nothing; its estimate shows what the same requests would cost with a small paid model.</p></div>' +
         row('ai-view', 'log', 'Request log', a.log.length ? a.log.length + ' recent requests' : 'Nothing asked yet') + row('ai-view', 'server', 'Game server', endpoint() ? 'Connected address set' : 'Not set up: the demo provider is used'));
@@ -168,6 +172,75 @@
     out += '<div class="v10-menu-list">' + AI.TOPICS.map(function (t) { var w = AI.canTalk(S, id, t); return w && t !== 'news' && t !== 'favour' && t !== 'deal' ? '' : row('ai-talk', id + ':' + t, TOPIC_TEXT[t][0], w || TOPIC_TEXT[t][1], undefined, !!w); }).join('') + '</div>';
     return out + '<div class="sep" style="margin:14px 0"></div>' + row('ai-view', 'people', 'Back', '');
   }
+  /* ---------- free will (Heirs AI 3.0) ---------- */
+  var W = AI.will, draft = '';
+  function willLine(S) {
+    var w = W && W.state(S); if (!w) return 'Choose an ambition or say it in your own words';
+    var n = w.projects.length, o = w.orgs.length;
+    return (n ? n + ' project' + (n === 1 ? '' : 's') + ' under way' : 'Choose an ambition or say it in your own words') + (o ? ' · ' + o + ' business' + (o === 1 ? '' : 'es') + ', works or foundations' : '');
+  }
+  function lifeRow(S) {
+    if (!api || !S || !W || !AI.active(S)) return '';
+    return '<section class="card compact ai-will-card">' + row('ai-will', null, 'What do you want to do?', willLine(S) + ' · the game decides what it takes') + '</section>';
+  }
+  function fillN(S, t) { return AI.fill(t, W.names(S)); }
+  var REASON_TEXT = { era: 'Not of this age', impossible: 'Impossible', unsupported: 'Not something your family can do in this game', manipulation: 'Set aside', unclear: 'Not clear' };
+  var RISK_TEXT = { low: 'low risk', medium: 'some risk', high: 'high risk' };
+  function bar(at, of) { return '<div class="k7-meter" aria-hidden="true"><i style="width:' + Math.round(at / of * 100) + '%"></i></div>'; }
+  function willView(S, sheet) {
+    var h = api.h, w = W.state(S);
+    var out = '<h2 id="sheet-title">What do you want to do?</h2><p class="v10-sheetnote">Choose an ambition, or say it in your own words. The game master proposes; the rules of the game decide what is possible, what it costs and how long it takes. Nothing can simply be granted.</p>' + msg(sheet);
+    if (!w || !AI.active(S)) return out + '<p class="warn">Switch the Living World AI on first.</p>' + row('ai-view', '', 'Back', '');
+    var left = W.left(S), demo = providerName() === 'fake';
+    out += '<section class="v10-menu-section"><h3 class="v10-menu-heading">In your own words</h3><div class="field"><label for="ai-wish">What does your family want to do?</label>' +
+      '<textarea id="ai-wish" rows="3" maxlength="' + W.LIMITS.wish[1] + '" placeholder="For example: found a school for the children of the town" autocomplete="off">' + h(draft) + '</textarea>' +
+      '<p class="note">' + left + ' of ' + W.LIMITS.wishes + ' wishes left this year. ' + (demo ? 'The demo provider only recognises simple words; the game server reads wishes properly.' : 'What you write is sent to the AI server; the names of your character, house and spouse are left out.') + '</p></div>' +
+      '<button type="button" class="primary" data-a="ai-wish"' + (left && !W.busy() && !AI.busy() ? '' : ' disabled') + '>' + (W.busy() ? 'Asking…' : 'Ask the game master') + '</button>' +
+      (w.offer ? row('ai-view', 'offer', 'The game master\'s last answer', '“' + w.offer.wish + '”') : '') + '</section>';
+    if (w.projects.length) {
+      out += section('Projects under way', w.projects.map(function (p) {
+        var Z = W.SIZE[p.size], done = p.at * Z.per + p.step, all = p.stages.length * Z.per;
+        return '<div class="entry"><b>' + h(fillN(S, p.title)) + '</b><br><span class="small">Stage ' + (p.at + 1) + ' of ' + p.stages.length + ': ' + h(fillN(S, p.stages[p.at].n)) + ' · ' + RISK_TEXT[p.risk] + ' · about ' + Math.round(W.chance(S, p) * 100) + '% a year</span>' + bar(done, all) + '</div>' +
+          row('ai-dropask', p.id, 'Give up ' + fillN(S, p.title), 'What was spent is lost', undefined);
+      }).join('') + row('ai-go', 'aiproject', 'Work on a project', 'Uses one action and the year\'s cost', undefined, !H.listActions(S).some(function (a) { return a.id === 'aiproject' && a.on; })));
+    }
+    if (w.orgs.length) out += section('Your businesses, works and foundations', w.orgs.map(function (o) { return '<p class="entry"><b>' + h(fillN(S, o.name)) + '</b> · since ' + o.y + '<br><span class="small">' + h(W.gives(S, o.kind, o.size).filter(function (t) { return / a year$/.test(t); }).join(' · ') || 'Carries the name of your house') + '</span></p>'; }).join(''));
+    W.paths(S).forEach(function (P) {
+      var rows = P.actions.map(function (a) { return row('ai-go', a.id, a.name, a.on ? a.det : (a.why || a.det), undefined, !a.on); }).join('') +
+        P.kinds.map(function (k) { return row('ai-plan', k, 'Plan ' + ({ venture: 'a business', works: 'a public work', foundation: 'a foundation', expedition: 'an expedition', study: 'a study or great work', cause: 'a cause' })[k], W.KIND_TEXT[k]); }).join('');
+      if (rows) out += '<section class="v10-menu-section"><h3 class="v10-menu-heading">' + h(P.name) + '</h3><p class="small muted">' + h(P.text) + '</p><div class="v10-menu-list">' + rows + '</div></section>';
+    });
+    if (w.done.length) out += '<h3 class="v10-menu-heading" style="margin-top:14px">Earlier projects</h3>' + w.done.slice().reverse().map(function (d) { return '<p class="entry small">' + d.y + ' · ' + h(fillN(S, d.t)) + ' · ' + ({ done: 'finished', failed: 'collapsed', dropped: 'given up' })[d.st] + '</p>'; }).join('');
+    return out + '<div class="sep" style="margin:14px 0"></div>' + row('ai-close', null, 'Close', '');
+  }
+  function offerView(S, sheet) {
+    var h = api.h, w = W.state(S), o = w && w.offer;
+    if (!o || o.y !== S.year) return '<h2 id="sheet-title">No answer waiting</h2>' + row('ai-view', 'will', 'Back', '');
+    var out = '<h2 id="sheet-title">The game master answers</h2>' + (o.wish ? '<p class="small muted">You asked: “' + h(o.wish) + '”</p>' : '') + msg(sheet) + '<p>' + h(fillN(S, o.reply)) + '</p>' +
+      (o.adapted ? '<p class="note">Adapted to the age: ' + h(fillN(S, o.adapted)) + '</p>' : '');
+    if (o.verdict === 'refuse') return out + '<p class="warn">' + h(REASON_TEXT[o.reason] || 'Not possible') + '</p>' + row('ai-view', 'will', 'Try something else', '');
+    if (o.verdict === 'action') {
+      var a = H.listActions(S).filter(function (x) { return x.id === o.action; })[0];
+      if (!a) return out + '<p class="warn">That is not possible right now.</p>' + row('ai-view', 'will', 'Back', '');
+      return out + '<div class="v10-menu-list">' + row('ai-go', a.id, a.name, a.on ? a.det : (a.why || a.det), undefined, !a.on) + '</div>' + row('ai-view', 'will', 'Back', '');
+    }
+    var p = o.plan, size = W.sizesFor(p).indexOf(sheet.id) >= 0 ? sheet.id : p.size, q = JSON.parse(JSON.stringify(p)); q.size = size;
+    var T = W.terms(S, q, w), stages = W.SIZE[size].stages, kept = p.stages.length <= stages ? p.stages : p.stages.slice(0, stages - 1).concat([p.stages[p.stages.length - 1]]);
+    out += '<article class="card"><h3>' + h(fillN(S, p.title)) + '</h3><p class="small">' + h(fillN(S, p.goal)) + '</p><p class="small muted">' + h(W.KIND_TEXT[p.kind].charAt(0).toUpperCase() + W.KIND_TEXT[p.kind].slice(1)) + (p.org ? ' · will be known as ' + h(fillN(S, p.org)) : '') + '</p></article>';
+    out += section('How ambitious', W.sizesFor(p).map(function (z) { var y = W.SIZE[z].stages * W.SIZE[z].per; return row('ai-size', z, z.charAt(0).toUpperCase() + z.slice(1), y + ' years of work · ' + W.SIZE[z].stages + ' stages', z === size ? '✓' : ''); }).join(''));
+    out += '<dl class="kv" style="margin:10px 0"><dt>To begin</dt><dd>' + T.start + ' gold and one action</dd><dt>Each year of work</dt><dd>' + T.step + ' gold and one action</dd><dt>Years of work</dt><dd>' + T.years + ' (one step a year at most)</dd>' +
+      '<dt>Chance each year</dt><dd>about ' + Math.round(T.chance * 100) + '% (' + RISK_TEXT[p.risk] + ')' + (p.trade ? ', better with skill as ' + h(H.TRADES[p.trade].name.toLowerCase()) : '') + '</dd><dt>When finished</dt><dd>' + h(T.gives.join(' · ')) + '</dd>' +
+      '<dt>If it goes badly</dt><dd>' + ({ low: 'that year\'s gold is lost', medium: 'that year\'s gold and some prestige are lost', high: 'that year\'s gold, some prestige and some health are lost' })[p.risk] + '; three setbacks in a row and it collapses</dd></dl>';
+    out += '<h3 class="v10-menu-heading">Stages</h3>' + kept.map(function (x, i) { return '<p class="entry small"><b>' + (i + 1) + '. ' + h(fillN(S, x.n)) + '</b>' + (x.t ? ' · ' + h(fillN(S, x.t)) : '') + '</p>'; }).join('');
+    if (T.needs.length) out += '<p class="warn">' + T.needs.map(h).join('<br>') + '</p>';
+    return out + '<button type="button" class="primary" data-a="ai-begin" data-v="' + size + '"' + (T.needs.length ? ' disabled' : '') + '>Begin this project</button>' + row('ai-view', 'will', 'Not now', '');
+  }
+  function dropView(S, sheet) {
+    var w = W.state(S), p = w && w.projects.filter(function (x) { return x.id === Number(sheet.id); })[0];
+    if (!p) return '<h2 id="sheet-title">Nothing to give up</h2>' + row('ai-view', 'will', 'Back', '');
+    return '<h2 id="sheet-title">Give up ' + api.h(fillN(S, p.title)) + '?</h2><p>Everything spent on it so far is lost. This cannot be undone.</p>' +
+      '<button type="button" class="primary" data-a="ai-drop" data-v="' + p.id + '">Give it up</button><button type="button" class="ghost" data-a="ai-view" data-v="will">Keep going</button>';
+  }
   function forgetView(S) {
     return '<h2 id="sheet-title">Forget everything?</h2><p>The notes, the people your family has met and the stories waiting to appear will be erased. Your settings and the game itself are not touched. This cannot be undone.</p>' +
       '<button type="button" class="primary" data-a="ai-forget">Erase the AI memory</button>' + '<button type="button" class="ghost" data-a="ai-view" data-v="memory">Keep it</button>';
@@ -198,6 +271,7 @@
   function sheetHTML(S, sheet) {
     if (!api || !S) return '';
     var a = AI.ensure(S), v = a ? sheet.view : '';
+    if (W && (v === 'will' || v === 'offer' || v === 'drop')) return v === 'will' ? willView(S, sheet) : v === 'offer' ? offerView(S, sheet) : dropView(S, sheet);
     return v === 'people' ? peopleView(S, sheet) : v === 'talk' ? talkView(S, sheet) : v === 'memory' ? memoryView(S, sheet) : v === 'forget' ? forgetView(S) : v === 'log' ? logView(S, sheet) : v === 'server' ? serverView(S, sheet) : mainView(S, sheet);
   }
 
@@ -218,6 +292,40 @@
         if (r.ok) { api.open(null); return; }      /* the conversation is now the year's event and shows by itself */
         var sh = api.sheet(); if (sh && sh.type === 'ai') open('talk', 'The conversation could not take place (' + r.why + ').', true, pid);
       });
+      return;
+    }
+    if (a === 'ai-will') { open('will'); return; }
+    if (a === 'ai-close') { api.open(null); return; }
+    if (a === 'ai-wish') {
+      var box = document.getElementById('ai-wish'), text = box ? box.value : '';
+      draft = String(text || '').slice(0, W.LIMITS.wish[1]);
+      open('will', 'The game master is thinking…');
+      W.ask(S, draft, { provider: providerName() }).then(function (r) {
+        if (!api || api.S() !== S) return;
+        api.save();
+        var sh = api.sheet(); if (!sh || sh.type !== 'ai') return;
+        if (r.ok) { draft = ''; open('offer'); return; }
+        open('will', r.why === 'stale' ? 'The game moved on before the answer came.' : r.why, true);
+      });
+      return;
+    }
+    if (a === 'ai-plan') { var why = W.plan(S, v); if (why) { open('will', why, true); return; } api.save(); open('offer'); return; }
+    if (a === 'ai-size') { open('offer', '', false, v); return; }
+    if (a === 'ai-begin') {
+      var no = W.begin(S, v);
+      if (no) { open('offer', no, true, v); return; }
+      api.save(); open('will', 'The project has begun. Work on it each year from your actions (Life) or from here.');
+      return;
+    }
+    if (a === 'ai-dropask') { open('drop', '', false, Number(v)); return; }
+    if (a === 'ai-drop') { if (W.drop(S, Number(v))) api.save(); open('will', 'The project was given up.'); return; }
+    if (a === 'ai-go') {
+      var act = H.listActions(S).filter(function (x) { return x.id === v; })[0];
+      if (!act) { open('will', 'That is not possible right now.', true); return; }
+      if (!act.on) { open('will', act.why || 'Not possible right now.', true); return; }
+      if (act.choice) { api.open({ type: 'choice', id: v }); return; }
+      if (H.act(S, v)) api.save();
+      api.open(null);
       return;
     }
     if (a === 'ai-toggle') {
@@ -270,5 +378,5 @@
     return { kind: kinds[name] ? name : 'general', visual: modern[name] || '' };
   }
 
-  window.HOTWAI = { attach: function (a) { api = a; }, menuRow: menuRow, sheet: sheetHTML, click: click, saved: saved, art: art, endpoint: endpoint, providerName: providerName };
+  window.HOTWAI = { attach: function (a) { api = a; }, menuRow: menuRow, lifeRow: lifeRow, sheet: sheetHTML, click: click, saved: saved, art: art, endpoint: endpoint, providerName: providerName };
 })();

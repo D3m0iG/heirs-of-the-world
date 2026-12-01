@@ -497,7 +497,7 @@ function modernPortraitEra(p){
       '<div class="small muted">'+h(rk.name)+' · '+h(H.placeOf(S).name)+'</div><div class="v5-trade">'+h(H.TRADES[p.trade].name)+' · '+h(H.gradeName(p.lv[p.trade]||0))+'</div>'+ 
       '<div class="hp-row">'+healthBar(p.health)+'<span class="small">'+p.health+'</span></div>'+ 
       '<div class="chips">'+traitChips(p.traits)+(p.apt?'<span class="chip gold">Gift: '+h(H.TRADES[p.apt].name)+'</span>':'')+officeChips()+'</div></div></div><button class="v8-profile-link" data-a="dynprofile" data-v="self" type="button">Profile <span>›</span></button></section>'+ 
-      (S.realm&&S.realm.war?'<div class="warbar" role="note"><b>At war.</b> '+h(H.realmWarText(S))+'</div>':'')+recentHTML()+(S.v9Last?'<button class="ghost v9-summary-link" data-a="v9last">Annual review · '+S.v9Last.year+' ›</button>':'')+tradePicker()+v5ActionPanel('Life')+hintHTML()+'</main>';
+      (S.realm&&S.realm.war?'<div class="warbar" role="note"><b>At war.</b> '+h(H.realmWarText(S))+'</div>':'')+recentHTML()+(S.v9Last?'<button class="ghost v9-summary-link" data-a="v9last">Annual review · '+S.v9Last.year+' ›</button>':'')+tradePicker()+(window.HOTWAI&&window.HOTWAI.lifeRow?window.HOTWAI.lifeRow(S):'')+v5ActionPanel('Life')+hintHTML()+'</main>';
   }
   function v5Subnav(items,active) {
     return '<div class="v5-subnav" role="group" aria-label="Subsections">'+items.map(function(x){return '<button type="button" data-a="v5pane" data-v="'+x[0]+'" aria-pressed="'+(active===x[0])+'">'+x[1]+(x[2]!==undefined?' <span class="v5-count">'+x[2]+'</span>':'')+'</button>';}).join('')+'</div>';

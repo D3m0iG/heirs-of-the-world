@@ -1,4 +1,4 @@
-/* Heirs of the World AI: the AI Director (Beta 0.10.0). Engine side, no browser APIs, loaded by the tests too.
+/* Heirs of the World AI: the AI Director (Beta 0.11.0). Engine side, no browser APIs, loaded by the tests too.
 
    The one rule: the AI proposes, the engine decides.
    - A provider (the built-in demo provider, or later the Cloudflare proxy) returns event proposals as JSON.
@@ -71,8 +71,10 @@
     [/\b(telescope|newspaper|coffee ?house)s?\b/i, 1600, 9999], [/\b(steam engine|factory|factories|railway|railroad|locomotive)s?\b/i, 1780, 9999],
     [/\b(telegraph|photograph|photography)s?\b/i, 1840, 9999], [/\b(telephone|electric light|electricity|bicycle)s?\b/i, 1876, 9999],
     [/\b(motor ?car|automobile|aeroplane|airplane|aircraft|radio|cinema|lorry|lorries|truck)s?\b/i, 1900, 9999],
+    [/\b(airlines?|airports?|air travel|airships?)\b/i, 1910, 9999], [/\b(tramways?|trams?|subway|underground railway)\b/i, 1860, 9999],
     [/\b(television|antibiotic|penicillin|jet)s?\b/i, 1940, 9999], [/\b(computer|satellite|microchip)s?\b/i, 1955, 9999],
     [/\b(internet|website|e-?mail|mobile phone|smartphone|online|software|app)s?\b/i, 1990, 9999],
+    [/\b(start-?ups?|tech company|tech companies)\b/i, 1985, 9999],
     [/\b(drone|social media|cryptocurrenc(?:y|ies)|artificial intelligence)s?\b/i, 2005, 9999],
     [/\b(orbital|lunar base|mars colony|fusion reactor|android)s?\b/i, 2050, 9999],
     [/\b(serf|serfdom|tallage|liege lord|fief|manor court)s?\b/i, 0, 1799], [/\b(guildhall|alderman|aldermen)s?\b/i, 0, 1899]
@@ -750,6 +752,7 @@
       threads: a.set.memory ? threadsOf(s).filter(function (f) { return !a.q.some(function (q) { return q.continues === f.id; }); }).slice(-LIMITS.threads).map(function (f) { return { id: f.id, note: f.t }; }) : [],
       avoid: a.mem.recent.concat(a.q.map(function (e) { return e.title; })).slice(-20)
     };
+    ai.extras.forEach(function (f) { f(s, c); });      /* later blocks (Free Will) add what the provider should know of their state */
     return c;
   }
 
@@ -891,13 +894,23 @@
     }
   };
 
+  /* '' when a text fits the development year, otherwise the reason (used by Free Will, Heirs AI 3.0). */
+  function eraCheck(text, dev) {
+    for (var k = 0; k < ANACHRONISMS.length; k++) {
+      var A = ANACHRONISMS[k]; if (!A[0].test(text)) continue;
+      if (A[2] < dev) return 'it speaks of something that belongs to an earlier age';
+      if (A[1] > dev) return 'it speaks of something that does not exist yet';
+    }
+    return '';
+  }
+
   var ai = H.ai = {
     VERSION: 1, TRAITS: TRAITS, KIN: KIN, TOPICS: TOPICS, KINDS: KINDS, ARTS: ARTS, SIZES: SIZES, STORIES: STORIES, FREQ: FREQ, FREQ_ORDER: FREQ_ORDER, CAPS: CAPS, TIERS: TIERS, POINTS: POINTS, LIMITS: LIMITS, SIM_PRICE: SIM_PRICE, PLACEHOLDERS: PLACEHOLDERS,
     clock: function () { return new Date(); },
-    providers: { fake: fake }, provider: 'fake',
+    providers: { fake: fake }, provider: 'fake', extras: [],
     fresh: fresh, ensure: ensure, available: available, active: active, enable: enable, set: setOption, forget: forget,
     remember: remember, threads: threadsOf, promises: function (s) { return s && s.ai ? openPromises(s.ai) : []; }, person: function (s, id) { return s.ai ? personById(s.ai, id) : null; }, canTalk: canTalk, talk: talk, recall: recall, sound: sound, context: context, validate: validate, enqueue: enqueue, fits: fits, usable: usable, ready: ready, live: live,
     budget: budget, wantsRefill: wantsRefill, request: request, fromReserve: fromReserve, busy: function () { return !!flight; }, abandon: function () { flight = null; },
-    cleanText: cleanText, worth: worth
+    cleanText: cleanText, worth: worth, eraCheck: eraCheck, fill: fill, fillPublic: fillPublic
   };
 })(typeof window !== 'undefined' ? window : globalThis);
