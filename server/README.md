@@ -33,6 +33,7 @@ Headers from the game: `x-hotw-player` (anonymous id made by the browser), `x-ho
 | `PLAYER_MONTHLY_USD` | var | Most one player may spend in a month. Default: the same as the cap. |
 | `PLAYER_DAILY_REQUESTS` | var | Requests per player per day. Default 40. |
 | `MAX_OUTPUT_TOKENS` | var | Longest answer asked of the model. Default 2500; the example `wrangler.toml` uses 6000 because six events do not fit in 2500 (Haiku 5.5 cut off at 2500 in the first real test). |
+| `PROVIDER_TIMEOUT_MS` | var | How long the Worker waits for the model (default 22000, from 5000 to 110000). A slower model such as Sonnet 5.5 needs more for six events; the game itself gives up after 25 seconds, so raise both together. |
 
 Example for the cheapest current Claude model, with the list prices of 2026-12-01 (check the price page on the day): `PROVIDER=anthropic`, `MODEL=claude-haiku-5-5`, `PRICE_IN=0.10`, `PRICE_OUT=0.50`. Which provider and model to use is an open decision (see `docs/AI-ROADMAP.md`); it should be made after trying them with the authorised test budget.
 

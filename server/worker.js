@@ -23,7 +23,7 @@ const HEALTH = ['poor', 'fair', 'good'];
 const WEALTH = ['poor', 'modest', 'comfortable', 'rich', 'very rich'];
 const MAX_BODY = 20000;          // characters of request body
 const MAX_EVENTS = 8;            // events per request, whatever the game asks for
-const TIMEOUT_MS = 22000;
+const TIMEOUT_MS = 22000;       // default wait for the provider; PROVIDER_TIMEOUT_MS overrides it (a slower model needs more)
 
 /* ---------- the prompt (kept next to the rules it describes; tests check it against the game's own tables) ---------- */
 
@@ -219,6 +219,7 @@ function settings(env) {
     provider, model: provider === 'mock' ? 'mock' : String(env.MODEL || ''),
     priceIn: provider === 'mock' ? 0 : f(env.PRICE_IN, NaN), priceOut: provider === 'mock' ? 0 : f(env.PRICE_OUT, NaN),
     cap: f(env.MONTHLY_CAP_USD, 5), playerCap: f(env.PLAYER_MONTHLY_USD, f(env.MONTHLY_CAP_USD, 5)), playerDaily: Math.round(f(env.PLAYER_DAILY_REQUESTS, 40)),
+    timeoutMs: Math.max(5000, Math.min(110000, Math.round(f(env.PROVIDER_TIMEOUT_MS, TIMEOUT_MS)))),
     maxOut: Math.max(300, Math.min(8000, Math.round(f(env.MAX_OUTPUT_TOKENS, 2500)))),
     codes: String(env.ACCESS_CODES || '').split(',').map(s => s.trim()).filter(Boolean), open: String(env.OPEN_ACCESS || '') === '1',
     origins: String(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean), localhost: String(env.ALLOW_LOCALHOST || '') === '1'
@@ -294,7 +295,7 @@ export async function handle(request, env, opts) {
 
   /* the call */
   let out, failed = '';
-  try { out = await PROVIDERS[s.provider].call(env, system, user, s.maxOut, AbortSignal.timeout(TIMEOUT_MS)); }
+  try { out = await PROVIDERS[s.provider].call(env, system, user, s.maxOut, AbortSignal.timeout(s.timeoutMs)); }
   catch (e) { failed = e && e.name === 'TimeoutError' ? 'the AI provider took too long' : String(e && e.message || 'the AI provider failed').slice(0, 200); out = { text: '', input: 0, output: 0 }; }
   const usd = costOf(out.input, out.output, s.priceIn, s.priceOut), micro = Math.round(usd * 1e6);
 
