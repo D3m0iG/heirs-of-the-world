@@ -1,4 +1,4 @@
-/* Heirs of the World AI: the AI Director (Beta 0.12.0). Engine side, no browser APIs, loaded by the tests too.
+/* Heirs of the World AI: the AI Director (Beta 0.13.0). Engine side, no browser APIs, loaded by the tests too.
 
    The one rule: the AI proposes, the engine decides.
    - A provider (the built-in demo provider, or later the Cloudflare proxy) returns event proposals as JSON.
@@ -127,9 +127,11 @@
     year: function (at, dflt) { return isObj(at) && typeof at.y === 'number' ? at.y : typeof at === 'number' ? at : dflt; },
     label: function (at) { var y = time.year(at, 0), q = isObj(at) && typeof at.q === 'number' && H.SEASONS && H.SEASONS[at.q] ? H.SEASONS[at.q].short || H.SEASONS[at.q].name : ''; return (q ? q + ' ' : '') + y; },
     period: function (s) { return s.year; },
-    canAct: function (s) { return s.phase === 'year' && s.acts > 0; },
-    actWhy: function (s) { return s.phase !== 'year' ? 'Finish what is happening first.' : 'You have used this year\'s actions.'; },
-    spend: function (s, what) { s.acts--; return what; }      /* "what": talk, wish, project... (a duration by kind, later) */
+    /* 5.0: with the living calendar (world-time.js) a deed takes days instead of one of the year's actions */
+    canAct: function (s, what) { if (s.phase !== 'year') return false; return H.time && H.time.living(s) ? s.acts >= Math.max(1, H.time.deed(s, what || 'talk')) : s.acts > 0; },
+    actWhy: function (s, what) { return s.phase !== 'year' ? 'Finish what is happening first.' : H.time && H.time.living(s) ? 'Not enough days left this year (it takes ' + H.time.duration(H.time.deed(s, what || 'talk')) + ').' : 'You have used this year\'s actions.'; },
+    spend: function (s, what) { if (H.time && H.time.living(s)) s.acts -= H.time.deed(s, what); else s.acts--; return what; },
+    costText: function (s, what) { return H.time && H.time.living(s) ? 'takes ' + H.time.duration(H.time.deed(s, what)) : 'uses one action'; }
   };
 
   /* ---------- state ---------- */
@@ -733,6 +735,17 @@
     if (ready(s) < 0) return;
     if (H.r() < F.p) s.evq.push('ai.event');
   });
+  /* 5.0: with the living calendar the game master may interrupt the days the player lets pass (a week, a month) with a story that is ready. */
+  if (H.time) H.time.waiters.push(function (s, days) {
+    if (!active(s) || !ensure(s) || s.phase !== 'year') return;
+    var a = s.ai, F = FREQ[a.set.freq];
+    tidy(s);
+    if (a.last !== null && s.year - a.last <= F.gap) return;
+    if (ready(s) < 0 || H.r() >= Math.min(0.9, F.p * days / H.time.SEASON)) return;
+    var built = make(s); if (!built) return;
+    built.id = 'ai.event'; built.act = true; built.data.paused = H.time.dateText(s);
+    s.event = built; s.phase = 'event';
+  });
   H.hooks.succeed.push(function (s) {
     if (!ensure(s)) return;
     s.ai.q = s.ai.q.filter(function (e) { return !e.bound; });
@@ -861,7 +874,7 @@
   function canTalk(s, id, topic) {
     var a = ensure(s);
     if (!a || !active(s)) return 'Switch the AI on first.';
-    if (!time.canAct(s)) return time.actWhy(s);
+    if (!time.canAct(s, 'talk')) return time.actWhy(s, 'talk');
     var p = personById(a, id);
     if (!p) return 'The family does not know this person.';
     if (p.gone) return p.name + ' is no longer alive.';
@@ -888,7 +901,7 @@
     try { job = P ? Promise.resolve(P.request(ctx, 1)) : Promise.reject(new Error('the monthly limit is reached')); } catch (e) { job = Promise.reject(e); }
     return job.then(function (res) { return { res: res || {} }; }, function (err) { return { err: err }; }).then(function (x) {
       flight = null;
-      if (s.ai !== a || !a.on || !time.canAct(s)) return { ok: false, why: 'stale' };
+      if (s.ai !== a || !a.on || !time.canAct(s, 'talk')) return { ok: false, why: 'stale' };
       var ev = null, src = name, refused = '';
       if (x.res) {
         var usage = isObj(x.res.usage) ? x.res.usage : {}, tin = Math.max(0, Number(usage.input) || 0), tout = Math.max(0, Number(usage.output) || 0);

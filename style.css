@@ -822,3 +822,10 @@ body{background:radial-gradient(circle at top,#1d3227 0,#0e1c16 60%,#09120f 100%
 #world-roll{margin-top:var(--sp-1);}
 .ages-emp{padding:var(--sp-2) 0;border-top:1px solid var(--line);}
 .ages-emp:first-of-type{border-top:0;}
+
+/* 0.13.0 Living Time: the date and "let time pass" on the Life page (only with the living calendar) */
+.v13-time{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-3)}
+.v13-date{display:flex;flex-direction:column;min-width:0}
+.v13-date small{opacity:.8}
+.v13-wait{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.v13-wait .ghost{width:auto;min-height:36px;padding:var(--sp-2) var(--sp-4)}

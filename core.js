@@ -508,8 +508,10 @@
   function guildBonus(s, t) { return s.guild && s.guild.trade === t ? H.GUILD_RANKS[s.guild.lvl].inc : 0; }
   function perk(s, id) { return !!s.perks && s.perks.indexOf(id) >= 0; }
   function diff(s) { return H.DIFF[s.diff] || H.DIFF.normal; }
-  function actsPerYear(s) { return H.ACTS_PER_YEAR + (s.staff && s.staff.steward ? 1 : 0); }
+  /* Heirs AI 5.0 (Living Time, world-time.js): with the living calendar the year's actions are counted in days; in the classic game H.time gives back n. */
+  function actsPerYear(s) { var n = H.ACTS_PER_YEAR + (s.staff && s.staff.steward ? 1 : 0); return H.time && H.time.perYear ? H.time.perYear(s, n) : n; }
   function seasonIdx(s) {
+    if (H.time && H.time.season) { var q = H.time.season(s); if (q === 0 || q === 1) return q; }      /* living calendar: the season of the date */
     var per = actsPerYear(s), used = Math.max(0, Math.min(per - 1, per - s.acts));
     return used < Math.ceil(per / 2) ? 0 : 1;
   }
@@ -1120,6 +1122,7 @@
       { choice: tr, title: 'Which house do you approach?', intro: 'Allied houses (relation +2 or more) trade with you each year and make suitors more willing. Feuding houses (−2 or less) send trouble.' });
 
     H.hooks.actions.forEach(function (f) { f(s, A); });
+    if (H.time && H.time.mark) H.time.mark(s, L);      /* living calendar: how long each deed takes, and which no longer fit in the year */
     if (s.phase !== 'year' || s.acts <= 0) L.forEach(function (a) { a.on = false; a.why = 'You have used this year\'s actions'; if (a.choice) a.choice.forEach(function (o) { o.on = false; }); });
     return L;
   }
@@ -1360,8 +1363,10 @@
       else if (id !== 'destiny' && id !== 'workshop' && id !== 'staff' && id !== 'alliance') arg = String(arg);
       if (id === 'wed') arg = Number(arg);
     }
+    var cost = H.time && H.time.cost ? H.time.cost(s, id, arg) : 1;      /* one action; with the living calendar, the days the deed takes */
+    if (cost > s.acts) return false;
     DO[id](s, arg);
-    s.acts--;
+    s.acts -= cost;
     checkGoals(s);
     return true;
   }

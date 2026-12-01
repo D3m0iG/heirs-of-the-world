@@ -1,4 +1,4 @@
-/* Heirs of the World AI: reserve stories (Beta 0.12.0).
+/* Heirs of the World AI: reserve stories (Beta 0.13.0).
 
    Hand-written story patterns used (1) by the built-in demo provider, which answers the way a model would, and (2) whenever the real
    provider cannot be reached or its monthly limit is spent, so the game never waits on the network.

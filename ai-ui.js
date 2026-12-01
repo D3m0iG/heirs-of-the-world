@@ -1,4 +1,4 @@
-/* Heirs of the World AI: interface for the AI Director (Beta 0.12.0). Browser only.
+/* Heirs of the World AI: interface for the AI Director (Beta 0.13.0). Browser only.
    Draws the Living World AI sheet, keeps the player's connection details in this browser (never in the save, so a save code
    can be shared safely), talks to the game server when one is configured, and asks for new stories in the background.
    game.js calls: HOTWAI.attach(api), HOTWAI.menuRow(S), HOTWAI.lifeRow(S), HOTWAI.sheet(S, sheet), HOTWAI.click(a, v), HOTWAI.saved(S), HOTWAI.art(name). */
@@ -152,6 +152,7 @@
     }
     return out + '</div>' + api.closeBtn();
   }
+  function cap1(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
   function bondWord(n) { return n >= 40 ? 'a close friend' : n >= 10 ? 'well disposed' : n <= -40 ? 'an enemy' : n <= -10 ? 'ill disposed' : 'an acquaintance'; }
   function memoryView(S, sheet) {
     var h = api.h, a = AI.ensure(S), people = a.mem.people.filter(function (p) { return !p.gone; }), facts = a.mem.facts.slice().reverse();
@@ -178,7 +179,7 @@
         (kin ? '<br><span class="small">' + h(p.kin.rel.charAt(0).toUpperCase() + p.kin.rel.slice(1)) + ' of ' + h(kin.name) + (kin.gone ? ' (no longer alive)' : '') + '</span>' : '') +
         (p.secret && p.secret.known ? '<br><span class="small">Secret, now known: ' + h(AI.recall(S, { t: p.secret.t, g: S.gen })) + '</span>' : p.secret ? '<br><span class="small muted">Seems to be hiding something</span>' : '') +
         owed.map(function (r) { return '<br><span class="small">' + h(promiseLine(S, r)) + '</span>'; }).join('') + '</p>' +
-        '<div class="v10-menu-list">' + row('ai-talkto', p.id, 'Talk to ' + p.name, why || 'Uses one action this year', undefined, !!why) + '</div></section>';
+        '<div class="v10-menu-list">' + row('ai-talkto', p.id, 'Talk to ' + p.name, why || cap1(AI.time.costText(S, 'talk')), undefined, !!why) + '</div></section>';
     }).join('');
     var all = a.mem.promises.slice().reverse().filter(function (r) { return r.st !== 'open'; }).slice(0, 6);
     if (all.length) out += '<h3 class="v10-menu-heading" style="margin-top:14px">Promises settled</h3>' + all.map(function (r) { return '<p class="entry small">' + h(promiseLine(S, r)) + ' · ' + ({ kept: 'kept', broken: 'broken', 'void': 'no longer matters' })[r.st] + '</p>'; }).join('');
@@ -223,7 +224,7 @@
       out += section('Projects under way', w.projects.map(function (p) {
         var Z = W.SIZE[p.size], done = p.at * Z.per + p.step, all = p.stages.length * Z.per;
         return '<div class="entry"><b>' + h(fillN(S, p.title)) + '</b><br><span class="small">Stage ' + (p.at + 1) + ' of ' + p.stages.length + ': ' + h(fillN(S, p.stages[p.at].n)) + ' · ' + RISK_TEXT[p.risk] + ' · about ' + Math.round(W.chance(S, p) * 100) + '% a year</span>' + bar(done, all) + '</div>';
-      }).join('') + row('ai-go', 'aiproject', 'Work on a project', canWork ? 'Uses one action and the year\'s cost' : 'Not now: already worked on this year, or no action or gold left', undefined, !canWork) +
+      }).join('') + row('ai-go', 'aiproject', 'Work on a project', canWork ? (H.time && H.time.living(S) ? 'Takes a month or more, and the year\'s cost' : 'Uses one action and the year\'s cost') : 'Not now: already worked on this year, or no time or gold left', undefined, !canWork) +
         w.projects.map(function (p) { var t = fillN(S, p.title); return row('ai-dropask', p.id, 'Give up ' + (/^(A|An|The) /.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t), 'What was spent is lost', undefined); }).join(''));
     }
     if (w.orgs.length) out += section('Your businesses, works and foundations', w.orgs.map(function (o) { return '<p class="entry"><b>' + h(fillN(S, o.name)) + '</b> · since ' + o.y + '<br><span class="small">' + h(W.gives(S, o.kind, o.size).filter(function (t) { return / a year$/.test(t); }).join(' · ') || 'Carries the name of your house') + '</span></p>'; }).join(''));
@@ -250,7 +251,7 @@
     var T = W.terms(S, q, w), stages = W.SIZE[size].stages, kept = p.stages.length <= stages ? p.stages : p.stages.slice(0, stages - 1).concat([p.stages[p.stages.length - 1]]);
     out += '<article class="card"><h3>' + h(fillN(S, p.title)) + '</h3><p class="small">' + h(fillN(S, p.goal)) + '</p><p class="small muted">' + h(W.KIND_TEXT[p.kind].charAt(0).toUpperCase() + W.KIND_TEXT[p.kind].slice(1)) + (p.org ? ' · will be known as ' + h(fillN(S, p.org)) : '') + '</p></article>';
     out += section('How ambitious', W.sizesFor(p).map(function (z) { var y = W.SIZE[z].stages * W.SIZE[z].per; return row('ai-size', z, z.charAt(0).toUpperCase() + z.slice(1), y + ' years of work · ' + W.SIZE[z].stages + ' stages', z === size ? '✓' : ''); }).join(''));
-    out += '<dl class="kv" style="margin:10px 0"><dt>To begin</dt><dd>' + T.start + ' gold and one action</dd><dt>Each year of work</dt><dd>' + T.step + ' gold and one action</dd><dt>Years of work</dt><dd>' + T.years + ' (one step a year at most)</dd>' +
+    out += '<dl class="kv" style="margin:10px 0"><dt>To begin</dt><dd>' + T.start + ' gold and ' + (H.time && H.time.living(S) ? H.time.duration(H.time.deed(S, 'project')) : 'one action') + '</dd><dt>Each year of work</dt><dd>' + T.step + ' gold and ' + (H.time && H.time.living(S) ? { small: 'a month', medium: 'two months', large: 'three months' }[size] : 'one action') + '</dd><dt>Years of work</dt><dd>' + T.years + ' (one step a year at most)</dd>' +
       '<dt>Chance each year</dt><dd>about ' + Math.round(T.chance * 100) + '% (' + RISK_TEXT[p.risk] + ')' + (p.trade ? ', better with skill as ' + h(H.TRADES[p.trade].name.toLowerCase()) : '') + '</dd><dt>When finished</dt><dd>' + h(T.gives.join(' · ')) + '</dd>' +
       '<dt>If it goes badly</dt><dd>' + ({ low: 'that year\'s gold is lost', medium: 'that year\'s gold and some prestige are lost', high: 'that year\'s gold, some prestige and some health are lost' })[p.risk] + '; three setbacks in a row and it collapses</dd></dl>';
     out += '<h3 class="v10-menu-heading">Stages</h3>' + kept.map(function (x, i) { return '<p class="entry small"><b>' + (i + 1) + '. ' + h(fillN(S, x.n)) + '</b>' + (x.t ? ' · ' + h(fillN(S, x.t)) : '') + '</p>'; }).join('');

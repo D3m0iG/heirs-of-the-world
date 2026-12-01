@@ -211,7 +211,7 @@
     if (w && w.projects.length >= LIMITS.active) needs.push('Your family already has ' + LIMITS.active + ' projects under way');
     if (w && LASTING[p.kind] && w.orgs.length + w.projects.filter(function (x) { return LASTING[x.kind]; }).length >= LIMITS.orgs) needs.push('Your house already runs ' + LIMITS.orgs + ' businesses, works and foundations');
     if (w && w.projects.some(function (x) { return x.title === p.title; })) needs.push('This project is already under way');
-    if (!ai.time.canAct(s)) needs.push(ai.time.actWhy(s).replace(/\.$/, ''));
+    if (!ai.time.canAct(s, 'project')) needs.push(ai.time.actWhy(s, 'project').replace(/\.$/, ''));
     return { start: start, step: step, steps: Z.stages * Z.per, stages: Z.stages, years: Z.stages * Z.per, chance: chanceFor(s, p), rank: rank, gives: gives(s, p.kind, p.size), needs: needs, risk: p.risk };
   }
   /* Sizes this plan can take: as many stages as the size needs must have been described. */
@@ -516,6 +516,13 @@
       { choice: ch, title: 'Which project do you work on?', intro: 'A year of work moves a project one step forward, if it goes well. Each project can be worked on once a year.' });
   });
   H.DO.aiproject = function (s, arg) { push(s, Number(arg)); };
+  /* 5.0: with the living calendar a year of work on a project takes a month (small), two (medium) or three (large) */
+  if (H.time) H.time.DAYS.aiproject = function (s, arg) {
+    var D = { small: 30, medium: 60, large: 91 }, w = s.ai && isObj(s.ai.will) ? s.ai.will : null, list = w && Array.isArray(w.projects) ? w.projects : [];
+    var p = arg === undefined ? null : list.filter(function (x) { return x.id === Number(arg); })[0];
+    if (p) return D[p.size] || 60;
+    return list.length ? Math.min.apply(null, list.map(function (x) { return D[x.size] || 60; })) : 60;       /* the action itself: the quickest project under way */
+  };
 
   /* Every year, what the family's businesses, works and foundations bring in. Draws no random number. */
   H.hooks.year.push(function (s) {
