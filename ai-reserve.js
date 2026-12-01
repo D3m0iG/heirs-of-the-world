@@ -1,4 +1,4 @@
-/* Heirs of the World AI: reserve stories (Beta 0.8.1).
+/* Heirs of the World AI: reserve stories (Beta 0.9.0).
 
    Hand-written story patterns used (1) by the built-in demo provider, which answers the way a model would, and (2) whenever the real
    provider cannot be reached or its monthly limit is spent, so the game never waits on the network.
@@ -207,6 +207,24 @@
     return ev;
   }
 
+  /* The next chapter of a story the family has begun: the note it left behind comes back to the door. Generic on purpose (the demo has no way
+     to know what the note was about), but it is a real continuing event: it names the story it carries on and goes through the same checks. */
+  var FOLLOW = ['Word of an old matter', 'The past calls again', 'What came of it', 'An old thread tightens', 'The matter is not closed'];
+  function follow(th, ctx, band, avoid, rnd) {
+    var title = null, start = Math.floor(rnd() * FOLLOW.length);
+    for (var i = 0; i < FOLLOW.length; i++) { var t = FOLLOW[(start + i) % FOLLOW.length]; if (avoid.indexOf(t.toLowerCase()) < 0) { title = t; break; } }
+    var from = Math.max(band.from, ctx.dev), to = Math.min(band.to, ctx.dev + 30);
+    if (!title || from > to) return null;
+    return { title: title, kind: 'personal', from: from, to: to, continues: th.id,
+      text: 'You have not forgotten how it began: ' + String(th.note).replace(/[.\s]+$/, '') + '. Now the matter comes back to your door, and everyone is waiting to see what you will do.',
+      options: [
+        { label: 'Face it openly', effects: [{ what: 'prestige', dir: 'gain', size: 'small' }], text: 'You faced it openly, and people took note',
+          risk: { chance: 0.25, effects: [{ what: 'prestige', dir: 'loss', size: 'small' }], text: 'It went wrong in front of everyone' }, remember: 'the old matter was faced in the open' },
+        { label: 'Settle it quietly with a gift', cost: 'small', effects: [{ what: 'prestige', dir: 'gain', size: 'small' }], text: 'A quiet gift settled the matter' },
+        { label: 'Let it lie', effects: [], text: 'You let it lie, and in time it faded' }
+      ] };
+  }
+
   /* ctx: what H.ai.context(s) returns. Picks up to n different patterns that suit the household and have not been told lately. */
   function make(ctx, n, rnd) {
     rnd = rnd || Math.random;
@@ -223,6 +241,8 @@
       return true;
     });
     var out = [], guard = 0;
+    var th = (ctx.threads || []).length && rnd() < 0.8 ? ctx.threads[Math.floor(rnd() * ctx.threads.length)] : null, next = th ? follow(th, ctx, band, avoid, rnd) : null;
+    if (next) out.push(next);
     while (out.length < n && pool.length && guard++ < 200) {
       var P = pool.splice(Math.floor(rnd() * pool.length), 1)[0], ev = tell(P, band, rnd, names);
       if (avoid.indexOf(ev.title.toLowerCase()) >= 0) continue;

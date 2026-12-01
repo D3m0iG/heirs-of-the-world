@@ -1,4 +1,4 @@
-/* Heirs of the World AI: the game server (Beta 0.8.2, written but not deployed).
+/* Heirs of the World AI: the game server (Beta 0.9.0, live on Cloudflare).
    A Cloudflare Worker that stands between the game and an AI provider.
 
    What it is for
@@ -54,6 +54,7 @@ export function systemPrompt() {
     '  "from": first year in which the event makes sense, "to": last year (development years; keep them within a few decades of "dev" in the request),',
     '  "needs": optional object; any of "spouse": true|false, "child": true|false (a child under 16), "adultChild": true|false, "minRank": 0-4, "maxRank": 0-4, "trades": [trade ids from the request],',
     `  "person": optional; either {"name": string (at most ${L.personName}), "role": string (at most ${L.personRole})} for someone new, or {"id": number} for someone listed under "people" in the request,`,
+    '  "continues": optional number, the id of a story listed under "threads" in the request (see Writing),',
     '  "options": 2 to 4 choices, each:',
     '  {',
     `    "label": string, at most ${L.label} characters, what the player does,`,
@@ -80,6 +81,7 @@ export function systemPrompt() {
     '- The game simulates rulers, wars, borders and prices by itself. Never state that a war began or ended, that a ruler died or changed, or that a law passed. Stories happen to the household, against that background.',
     '- Do not use real historical persons or real living people. Invented people only.',
     '- Use "facts" and "people" from the request to continue earlier threads when it is natural. People listed there are alive; never bring back anyone else by name.',
+    '- "threads" lists unfinished stories of this household, each with an id and a note. When it is natural, let one event of the answer carry on a thread: set "continues" to its id and write the next chapter, what the earlier choice has led to. Never give an id that is not listed, and never continue the same thread twice in one answer. A continuing event must still make sense to a reader who has forgotten the details, so say briefly what the matter is. Do not force it: if no thread fits, write new events.',
     '- Do not repeat or closely imitate the titles listed under "avoid". Make the events in one answer different in kind.',
     '- Keep it suitable for a general audience: no graphic violence, no sexual content, nothing hateful.',
     '',
@@ -116,6 +118,7 @@ export function sanitizeContext(raw) {
     trades: arr(c.trades, 40).map(t => text(t, 30)).filter(t => /^[a-z_]{2,30}$/.test(t)),
     people: arr(c.people, 16).map(p => ({ id: int(obj(p).id, 1, 1e9, 0), name: text(obj(p).name, 28), role: text(obj(p).role, 40), bond: int(obj(p).bond, -100, 100, 0) })).filter(p => p.id && p.name),
     facts: arr(c.facts, 12).map(f => text(f, 170)).filter(Boolean),
+    threads: arr(c.threads, 5).map(t => ({ id: int(obj(t).id, 1, 1e9, 0), note: text(obj(t).note, 170) })).filter(t => t.id && t.note),
     avoid: arr(c.avoid, 20).map(f => text(f, 60)).filter(Boolean)
   };
 }

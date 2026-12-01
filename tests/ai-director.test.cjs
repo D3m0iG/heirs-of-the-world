@@ -124,22 +124,24 @@ const good=()=>({title:'A quiet offer',text:'A neighbour in {place} offers House
 // ---------- D: campaigns with the demo provider ----------
 {
   async function campaign(sc,seed,years,freq){const H=load();H.ai.clock=CLOCK;const {step}=makeBot(H);const s=fresh(H,sc,seed,{history:'unique',worldSeed:seed*31+7});
-    H.ai.enable(s,true);H.ai.set(s,'freq',freq||'veryhigh');const end=s.year+years;let seen=0,fills=0,maxQ=0,err=null;
+    H.ai.enable(s,true);H.ai.set(s,'freq',freq||'veryhigh');const end=s.year+years;let seen=0,cont=0,fills=0,maxQ=0,err=null;
     try{for(let i=0;i<20000&&s.phase!=='end'&&s.year<end;i++){
       if(H.ai.wantsRefill(s)){const r=await H.ai.request(s);fills++;if(r.why==='busy')throw new Error('a request was left running');}
-      if(s.phase==='event'&&s.event.id==='ai.event'){seen++;if(!H.valid(clone(s)))throw new Error('save invalid during an AI event');const why=H.checkImport(clone(s));if(why)throw new Error('a save taken during an AI event cannot be loaded: '+why);
+      if(s.phase==='event'&&s.event.id==='ai.event'){seen++;if(s.event.data&&s.event.data.cont)cont++;if(!H.valid(clone(s)))throw new Error('save invalid during an AI event');const why=H.checkImport(clone(s));if(why)throw new Error('a save taken during an AI event cannot be loaded: '+why);
         if(!s.event.options.some(o=>o.on!==false))throw new Error('AI event with nothing to choose');if(/[{}\[\]]/.test(s.event.title+s.event.text+s.event.options.map(o=>o.r+o.d).join('')))throw new Error('unfilled name in "'+s.event.title+'": '+s.event.text);}
       step(s);maxQ=Math.max(maxQ,s.ai.q.length);
       if(!Number.isFinite(s.gold)||!Number.isFinite(s.prestige)||!Number.isFinite(s.p.health))throw new Error('a number broke at '+s.year);}}catch(x){err=x.message;}
-    return {H,s,seen,fills,maxQ,err};}
+    return {H,s,seen,cont,fills,maxQ,err};}
+  let chapters=0;
   for(const [sc,seed] of [['foundation',21],['sail',22],['reason',23],['industrial',24],['postwar',25],['global',26]]){
     const r=await campaign(sc,seed,90),a=r.s.ai,L=r.H.ai.LIMITS;
-    ok(!r.err,sc+': 90 years with the AI very frequent, no error'+(r.err?' — '+r.err:''));ok(r.seen>=15,sc+': AI events really appeared ('+r.seen+')');
+    chapters+=r.cont;ok(!r.err,sc+': 90 years with the AI very frequent, no error'+(r.err?' — '+r.err:''));ok(r.seen>=15,sc+': AI events really appeared ('+r.seen+')');
     ok(r.maxQ<=L.queue&&a.mem.facts.length<=L.facts&&a.mem.people.length<=L.people&&a.log.length<=L.log&&a.mem.recent.length<=L.recent,sc+': the AI state stays inside its limits');
     ok(JSON.stringify(a).length<40000,sc+': the AI adds little to the save ('+JSON.stringify(a).length+' characters)');
     ok(a.spent.usd===0&&a.spent.sim>0&&a.spent.calls===r.fills,sc+': the demo provider costs nothing and its estimate is recorded');
     ok(r.s.log.length>0&&r.H.valid(clone(r.s))&&!r.H.checkImport(clone(r.s)),sc+': the save is valid at the end and can be exported and loaded');
   }
+  ok(chapters>=6,'stories carried on: later chapters of stories the family began really appeared in the six campaigns ('+chapters+')');
   const a=await campaign('empire',77,60),b=await campaign('empire',77,60),c=await campaign('empire',78,60);
   ok(digest(a.s)===digest(b.s),'with the AI on, the same seed still gives the same game');ok(digest(a.s)!==digest(c.s),'and another seed another game');
   const calm=await campaign('empire',77,120,'reduced');ok(calm.seen>=2&&calm.seen<a.seen,'"rare" brings fewer AI events than "very frequent" ('+calm.seen+' in 120 years against '+a.seen+' in 60)');
@@ -232,5 +234,63 @@ const good=()=>({title:'A quiet offer',text:'A neighbour in {place} offers House
   H.setRng(H.seeded(5));const d=H.newGame({name:'D',house:'Day',daily:'2026-12-01',seed:123});ok(H.ai.available(d)!==''&&H.ai.enable(d,true)===false&&!d.ai,'the daily challenge cannot use the AI');
   d.ai=H.ai.fresh();ok(!H.ai.active(d)&&H.EVENTS['ai.event'].make(d)===null,'even a doctored daily save gets no AI event');
 }
-console.log(n+' assertions passed (AI off = same game; validator; engine-owned numbers; six demo campaigns; memory; spending; privacy)');
+
+// ---------- H: stories that continue (Heirs AI 1.0) ----------
+{
+  const H=load();H.ai.clock=CLOCK;const L=H.ai.LIMITS;
+  const play=(s,idx)=>{s.evq=['ai.event'];s.phase='year';H.advance(s);if(s.phase!=='event')return null;const t=s.event.title;H.chooseEvent(s,idx===undefined?s.event.options.findIndex(o=>o.on!==false):idx);return t;};
+  const first=()=>{const r=good();r.title='The pedlar at the gate';r.options[0].remember='{name} gave a pedlar shelter for a night';return r;};
+  const next=(id,title)=>{const r=good();r.title=title||'The pedlar returns';r.text='The pedlar you once sheltered comes back to {place}.';r.continues=id;r.options[0].remember='the pedlar was repaid in kind';return r;};
+  const s=fresh(H,'empire',21);H.ai.enable(s,true);s.gold=2000;
+  ok(H.ai.threads(s).length===0,'a new household has no open story');
+  H.ai.enqueue(s,H.ai.validate(s,[first()]).events,'test');ok(play(s,0)==='The pedlar at the gate','the first chapter is played');
+  let th=H.ai.threads(s);ok(th.length===1&&th[0].c===1&&th[0].th===1&&th[0].id>0,'a choice that leaves a note opens a story');
+  const sent=H.ai.context(s);ok(sent.threads.length===1&&sent.threads[0].id===th[0].id&&/pedlar/.test(sent.threads[0].note),'the open story is offered to the provider with its id');
+  ok(JSON.stringify(sent).indexOf('Zebedee')<0,'and the player\'s name still never leaves the game (the note keeps {name})');
+  // the validator
+  const refuse=(r,why,m)=>{const v=H.ai.validate(s,[r]);ok(v.events.length===0&&v.rejected[0]&&v.rejected[0].why.indexOf(why)>=0,m+(v.rejected[0]?' — '+v.rejected[0].why:''));};
+  refuse(next(9999),'does not have','a chapter of a story the family never began is refused');
+  refuse(Object.assign(next(th[0].id),{continues:String(th[0].id)}),'does not have','an id that is not a number is refused');
+  const two=H.ai.validate(s,[next(th[0].id,'Chapter two A'),next(th[0].id,'Chapter two B')]);ok(two.events.length===1&&/already continues/.test(two.rejected[0].why),'one story is continued once in an answer');
+  const ev=H.ai.validate(s,[next(th[0].id)]).events[0];ok(ev&&ev.continues===th[0].id&&ev.bound===true,'a good chapter is accepted, names its story and belongs to this head of house');
+  H.ai.enqueue(s,[ev],'test');refuse(next(th[0].id,'Chapter two C'),'already continues','and while one waits, another is refused');
+  // timing and priority
+  s.year=th[0].y;ok(H.ai.fits(s,s.ai.q[0])===false,'a chapter never appears in the year its story began');
+  s.year++;ok(H.ai.fits(s,s.ai.q[0])===true,'it can appear the year after');
+  const alone=good();alone.title='Something else entirely';H.ai.enqueue(s,[H.ai.validate(s,[alone]).events[0]],'test');s.ai.q.reverse();
+  ok(s.ai.q[0].continues===undefined&&s.ai.q[H.ai.ready(s)].continues===th[0].id,'a chapter is told before a story that stands alone');
+  // chapter two closes chapter one and opens the next; the third chapter is the last
+  ok(play(s,0)==='The pedlar returns','chapter two is played');
+  const t2=H.ai.threads(s);ok(t2.length===1&&t2[0].c===2&&t2[0].id!==th[0].id,'the story moves on: the old note is closed and a new one is open');
+  ok(s.ai.mem.facts.filter(f=>f.id===th[0].id)[0].th===0,'the old note is no longer open');
+  s.year++;H.ai.enqueue(s,H.ai.validate(s,[next(t2[0].id,'The pedlar at the fair')]).events,'test');
+  ok(play(s,0)==='The pedlar at the fair','chapter three is played');ok(H.ai.threads(s).length===0,'after three chapters the story is over');
+  refuse(next(t2[0].id,'A fourth chapter'),'does not have','a closed story cannot be continued');
+  // a choice that goes badly does not open a new chapter
+  const bad=good();bad.title='A risky favour';bad.options[0]={label:'Try',cost:'small',effects:[e('prestige',G,'small')],risk:{chance:0.5,effects:[e('prestige',L,'small')],text:'It failed'},text:'It worked',remember:'the favour was granted'};
+  H.ai.enqueue(s,H.ai.validate(s,[bad]).events,'test');H.setRng(()=>0);play(s,0);H.setRng(H.seeded(3));
+  ok(H.ai.threads(s).length===0,'a choice that went badly leaves no story open');
+  // memory off, ageing, succession, old saves
+  const m=fresh(H,'empire',22);H.ai.enable(m,true);m.gold=2000;H.ai.set(m,'memory',false);H.ai.enqueue(m,H.ai.validate(m,[first()]).events,'test');play(m,0);
+  ok(H.ai.threads(m).length===0&&H.ai.context(m).threads.length===0,'with memory switched off no story is kept open');
+  const o=fresh(H,'empire',23);H.ai.enable(o,true);o.gold=2000;H.ai.enqueue(o,H.ai.validate(o,[first()]).events,'test');play(o,0);const id=H.ai.threads(o)[0].id;o.year++;
+  H.ai.enqueue(o,H.ai.validate(o,[next(id)]).events,'test');ok(o.ai.q.length===1,'a chapter waits for its story');
+  const y0=o.year;o.year+=L.threadLife+2;H.hooks.events.forEach(f=>f(o));
+  ok(H.ai.threads(o).length===0&&o.ai.q.length===0,'a story left open for '+L.threadLife+' years closes, and the chapter waiting for it is dropped');o.year=y0;
+  const g=fresh(H,'empire',24);H.ai.enable(g,true);g.gold=2000;H.ai.enqueue(g,H.ai.validate(g,[first()]).events,'test');play(g,0);g.year++;
+  H.ai.enqueue(g,H.ai.validate(g,[next(H.ai.threads(g)[0].id)]).events,'test');H.hooks.succeed.forEach(f=>f(g));
+  ok(g.ai.q.length===0,'when the head of the house changes, a chapter about the old head is dropped');
+  const d=fresh(H,'empire',25);H.ai.enable(d,true);H.ai.enqueue(d,H.ai.validate(d,[first()]).events,'test');d.gold=2000;play(d,0);d.year++;
+  H.ai.enqueue(d,H.ai.validate(d,[next(H.ai.threads(d)[0].id)]).events,'test');
+  const z=clone(d);z.ai.q[0].continues='7';z.ai.mem.facts.push({y:1,g:1,k:'fact',t:'doctored',id:-5,th:1,c:99},{y:1,g:1,k:'fact',t:'doctored too',id:'x',th:1},{y:1,g:z.gen,k:'fact',t:'big',id:z.ai.seq+50,th:1,c:99});H.ai.ensure(z);
+  ok(z.ai.q.length===0,'a waiting chapter with a doctored story id is removed when the save is read');
+  ok(z.ai.mem.facts.every(f=>f.id===undefined||(f.id>0&&f.id%1===0&&f.c>=1&&f.c<=L.chapters)),'doctored note ids are cleaned');ok(z.ai.seq>z.ai.mem.facts.reduce((m,f)=>Math.max(m,f.id||0),0),'and new ids never collide with old ones');
+  const old=clone(d);old.ai.mem.facts.forEach(f=>{delete f.id;delete f.th;delete f.c;});old.ai.q=[];H.ai.ensure(old);
+  ok(H.ai.threads(old).length===0&&!H.checkImport(clone(old)),'a save from before stories could continue loads, with no story open');
+  // an event made for one age cannot appear in another
+  const early=good();early.title='The lord\'s serfs';early.text='The serfs of {place} ask House {house} for help.';early.from=1400;early.to=2200;
+  const es=fresh(H,'empire',26);H.ai.enable(es,true);const ve=H.ai.validate(es,[early]).events;ok(ve.length===1&&ve[0].to===1799,'a story about serfs is limited to the ages that had them');
+  const late=fresh(H,'modern',27);H.ai.enable(late,true);const e2=clone(ve[0]);e2.made=late.year;ok(H.ai.fits(late,e2)===false&&H.ai.usable(late,e2)===false,'and is never shown in the modern age, even from a save that carries it');
+}
+console.log(n+' assertions passed (AI off = same game; validator; engine-owned numbers; six demo campaigns; memory; spending; privacy; stories that continue)');
 })().catch(x=>{console.error(x);process.exit(1);});

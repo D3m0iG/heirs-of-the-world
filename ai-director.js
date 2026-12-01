@@ -1,4 +1,4 @@
-/* Heirs of the World AI: the AI Director (Beta 0.8.1). Engine side, no browser APIs, loaded by the tests too.
+/* Heirs of the World AI: the AI Director (Beta 0.9.0). Engine side, no browser APIs, loaded by the tests too.
 
    The one rule: the AI proposes, the engine decides.
    - A provider (the built-in demo provider, or later the Cloudflare proxy) returns event proposals as JSON.
@@ -50,6 +50,10 @@
     eventLife: 40,        // calendar years a waiting event stays usable
     ahead: 80,            // an event may not start further ahead than this (development years)
     facts: 40, choices: 24, people: 16, personLife: 45, recent: 12, log: 30,
+    threads: 4,           // unfinished stories offered to the provider
+    chapters: 3,          // a story may run this many events at most (the first, then up to two more)
+    threadLife: 25,       // calendar years an unfinished story stays open
+
     healthFloor: 5        // an AI event never takes health below this
   };
   var PLACEHOLDERS = ['name', 'house', 'spouse', 'place', 'country', 'rival', 'person'];
@@ -111,6 +115,7 @@
           (o.remember === undefined || typeof o.remember === 'string') &&
           (o.risk === undefined || (isObj(o.risk) && typeof o.risk.chance === 'number' && o.risk.chance > 0 && o.risk.chance < 1 && typeof o.risk.text === 'string' && soundEffects(o.risk.effects)));
       }) &&
+      (e.continues === undefined || (typeof e.continues === 'number' && e.continues > 0)) &&
       (e.needs === undefined || (isObj(e.needs) && (e.needs.trades === undefined || Array.isArray(e.needs.trades)))) &&
       (e.person === undefined || (isObj(e.person) && (typeof e.person.id === 'number' || (typeof e.person.name === 'string' && typeof e.person.role === 'string'))));
   }
@@ -142,7 +147,9 @@
     if (typeof a.shown !== 'number') a.shown = 0;
     if (!isObj(a.mem)) a.mem = f.mem;
     ['facts', 'people', 'recent'].forEach(function (k) { if (!Array.isArray(a.mem[k])) a.mem[k] = []; });
-    keep(a.mem.facts, function (f) { if (!isObj(f) || typeof f.t !== 'string' || !f.t) return false; f.y = numOr(f.y, 0); f.g = numOr(f.g, 1); f.k = f.k === 'fact' ? 'fact' : 'choice'; if (f.t.length > 200) f.t = f.t.slice(0, 200); return true; });
+    keep(a.mem.facts, function (f) { if (!isObj(f) || typeof f.t !== 'string' || !f.t) return false; f.y = numOr(f.y, 0); f.g = numOr(f.g, 1); f.k = f.k === 'fact' ? 'fact' : 'choice'; if (f.t.length > 200) f.t = f.t.slice(0, 200);
+      if (typeof f.id === 'number' && isFinite(f.id) && f.id > 0 && f.id % 1 === 0) { f.th = f.th === 1 ? 1 : 0; f.c = clamp(Math.round(numOr(f.c, 1)), 1, LIMITS.chapters); if (f.id >= a.seq) a.seq = f.id + 1; } else { delete f.id; delete f.th; delete f.c; }
+      return true; });
     keep(a.mem.people, function (p) {
       if (!isObj(p) || typeof p.id !== 'number' || typeof p.name !== 'string' || !p.name) return false;
       if (p.name.length > 40) p.name = p.name.slice(0, 40);
@@ -194,11 +201,14 @@
 
   /* ---------- memory: plain facts written by the engine, never by the AI directly ---------- */
 
-  function remember(s, kind, text) {
+  /* chapter: set when the note starts or carries on a story (1 for the first chapter). A note that is not the last chapter stays open,
+     so the provider can be asked to write the next one; see threadsOf. */
+  function remember(s, kind, text, chapter) {
     var a = ensure(s); if (!a || !a.set.memory) return;
     var t = cleanText(text, 160, true); if (!t) return;
-    var facts = a.mem.facts;
-    facts.push({ y: s.year, g: s.gen, k: kind === 'fact' ? 'fact' : 'choice', t: t });
+    var facts = a.mem.facts, f = { y: s.year, g: s.gen, k: kind === 'fact' ? 'fact' : 'choice', t: t };
+    if (kind === 'fact' && chapter > 0 && chapter < LIMITS.chapters) { f.id = a.seq++; f.th = 1; f.c = chapter; }
+    facts.push(f);
     var choices = facts.filter(function (f) { return f.k === 'choice'; }).length;
     while (facts.length > LIMITS.facts || choices > LIMITS.choices) {
       var i = -1;
@@ -206,6 +216,9 @@
       facts.splice(i < 0 ? 0 : i, 1);
     }
   }
+  /* Stories of this head of house that are still open: a note an answered event left behind, not yet carried on. */
+  function threadsOf(s) { var a = s.ai; return a ? a.mem.facts.filter(function (f) { return f.th === 1 && f.id && f.g === s.gen; }) : []; }
+  function threadById(s, id) { var t = threadsOf(s); for (var i = 0; i < t.length; i++) if (t[i].id === id) return t[i]; return null; }
   function personById(a, id) { for (var i = 0; i < a.mem.people.length; i++) if (a.mem.people[i].id === id) return a.mem.people[i]; return null; }
   function addPerson(s, name, role) {
     var a = s.ai, people = a.mem.people;
@@ -228,6 +241,7 @@
   function tidy(s) {
     var a = s.ai;
     a.mem.people.forEach(function (p) { if (!p.gone && s.year - p.met > LIMITS.personLife) p.gone = true; });
+    a.mem.facts.forEach(function (f) { if (f.th === 1 && s.year - f.y > LIMITS.threadLife) f.th = 0; });
     a.q = a.q.filter(function (e) { return usable(s, e); });
   }
   function usable(s, e) {
@@ -235,6 +249,7 @@
     if (e.to < H.dy(s)) return false;
     if (e.bound && e.gen !== s.gen) return false;
     if (e.person && e.person.id) { var p = personById(s.ai, e.person.id); if (!p || p.gone) return false; }
+    if (e.continues !== undefined && !threadById(s, e.continues)) return false;     // a chapter needs the story it carries on
     return true;
   }
 
@@ -276,7 +291,7 @@
   function worth(effects) { return effects.reduce(function (t, e) { return t + (e.dir === 'gain' ? 1 : -1) * POINTS[e.what][e.size]; }, 0); }
   function losses(effects) { return effects.reduce(function (t, e) { return t + (e.dir === 'loss' ? POINTS[e.what][e.size] : 0); }, 0); }
 
-  function vEvent(s, r) {
+  function vEvent(s, r, used) {
     if (!isObj(r)) return 'not an object';
     var a = s.ai, dev = H.dy(s), texts = [];
     var title = cleanText(r.title, LIMITS.title, true), text = cleanText(r.text, LIMITS.text, true);
@@ -310,6 +325,14 @@
       }
     }
     if (person) ev.person = person;
+
+    /* a later chapter of a story the family has begun */
+    if (r.continues !== undefined && r.continues !== null) {
+      var th = typeof r.continues === 'number' ? threadById(s, r.continues) : null;
+      if (!th) return 'it continues a story the family does not have';
+      if ((used || []).indexOf(th.id) >= 0 || a.q.some(function (q) { return q.continues === th.id; })) return 'another story already continues it';
+      ev.continues = th.id;
+    }
 
     /* conditions on the household */
     var needs = {}, n = isObj(r.needs) ? r.needs : {};
@@ -366,7 +389,7 @@
     if (uses(texts, 'person') && !person) return 'it mentions a person it does not define';
     if (uses(texts, 'spouse')) { if (needs.spouse === false) return 'it mentions a spouse it says must not exist'; needs.spouse = true; }
     if (uses(texts, 'rival') || flags.rival) needs.rival = true;
-    ev.bound = ['personal', 'work', 'family', 'proposal'].indexOf(ev.kind) >= 0 || uses(texts, 'name') || uses(texts, 'spouse') || !!needs.trades;
+    ev.bound = ['personal', 'work', 'family', 'proposal'].indexOf(ev.kind) >= 0 || uses(texts, 'name') || uses(texts, 'spouse') || !!needs.trades || ev.continues !== undefined;
 
     /* words from the wrong age */
     var all = texts.join(' ');
@@ -387,12 +410,13 @@
     if (!a) { out.rejected.push({ i: -1, why: 'the AI is not set up in this game' }); return out; }
     var p = parse(raw);
     if (!p.list) { out.rejected.push({ i: -1, why: p.why }); return out; }
-    var taken = a.q.map(function (e) { return e.title.toLowerCase(); }).concat(a.mem.recent.map(function (t) { return String(t).toLowerCase(); }));
+    var taken = a.q.map(function (e) { return e.title.toLowerCase(); }).concat(a.mem.recent.map(function (t) { return String(t).toLowerCase(); })), used = [];
     p.list.slice(0, LIMITS.batch).forEach(function (r, i) {
-      var ev; try { ev = vEvent(s, r); } catch (e) { ev = 'it could not be read'; }
+      var ev; try { ev = vEvent(s, r, used); } catch (e) { ev = 'it could not be read'; }
       if (typeof ev === 'string') { out.rejected.push({ i: i, why: ev }); return; }
       if (taken.indexOf(ev.title.toLowerCase()) >= 0) { out.rejected.push({ i: i, why: 'the family has already seen this story' }); return; }
       taken.push(ev.title.toLowerCase());
+      if (ev.continues !== undefined) used.push(ev.continues);
       out.events.push(ev);
     });
     if (p.list.length > LIMITS.batch) out.rejected.push({ i: LIMITS.batch, why: 'more events than one answer may hold' });
@@ -425,9 +449,15 @@
     if (n.maxRank !== undefined && s.rank > n.maxRank) return false;
     if (n.trades && n.trades.indexOf(s.p.trade) < 0) return false;
     if (n.rival && !s.rivals.length) return false;
+    if (ev.continues !== undefined) { var th = threadById(s, ev.continues); if (!th || s.year <= th.y) return false; }      // never in the year the story began
     return true;
   }
-  function ready(s) { var a = s.ai; for (var i = 0; i < a.q.length; i++) if (fits(s, a.q[i])) return i; return -1; }
+  /* A chapter of a story the family has begun is told before a story that stands alone. */
+  function ready(s) {
+    var a = s.ai, first = -1;
+    for (var i = 0; i < a.q.length; i++) if (fits(s, a.q[i])) { if (a.q[i].continues !== undefined) return i; if (first < 0) first = i; }
+    return first;
+  }
 
   function roll(s, e) {
     var R = TIERS[e.what][e.size], n = H.rint(R[0], R[1]);
@@ -486,7 +516,7 @@
     });
     a.mem.recent.push(ev.title); if (a.mem.recent.length > LIMITS.recent) a.mem.recent.shift();
     return { title: fill(ev.title, names), text: fill(ev.text, names),
-      data: { ai: 1, id: ev.id, kind: ev.kind, art: ev.art, src: ev.src, title: fillPublic(ev.title, names), rolls: rolls, rival: rival ? rival.id : null, person: person ? person.id : null, names: { rival: names.rival, person: names.person }, keys: options.map(function (o) { return o.k; }) },
+      data: { ai: 1, id: ev.id, cont: ev.continues || 0, kind: ev.kind, art: ev.art, src: ev.src, title: fillPublic(ev.title, names), rolls: rolls, rival: rival ? rival.id : null, person: person ? person.id : null, names: { rival: names.rival, person: names.person }, keys: options.map(function (o) { return o.k; }) },
       options: options };
   }
 
@@ -515,9 +545,11 @@
     var line = String(failed ? o.risk.text : o.text).replace(/[.\s]+$/, '');
     H.log(s, line + (w.length ? ': ' + w.join(', ') : '') + '.', failed || sum < 0 ? 'bad' : sum > 0 ? 'good' : 'n');
     if (a) {
+      var parent = null;
+      if (numOr(d.cont, 0) > 0) a.mem.facts.forEach(function (f) { if (f.id === d.cont) { parent = f; f.th = 0; } });      // the story moves on: its open note is closed
       a.last = s.year; a.shown++;
       remember(s, 'choice', String(d.title || 'An event') + ': ' + String(o.note || o.label || '') + (failed ? ' (it went badly)' : ''));
-      if (typeof o.remember === 'string' && o.remember && !failed) remember(s, 'fact', o.remember);
+      if (typeof o.remember === 'string' && o.remember && !failed) remember(s, 'fact', o.remember, parent ? parent.c + 1 : 1);
     }
   }
 
@@ -561,6 +593,7 @@
       trades: Object.keys(H.TRADES).filter(function (t) { return H.tradeAvailable(s, t); }),
       people: a.mem.people.filter(function (p) { return !p.gone; }).map(function (p) { return { id: p.id, name: p.name, role: p.role, bond: p.bond }; }),
       facts: a.set.memory ? a.mem.facts.slice(-12).map(function (f) { return f.y + ': ' + f.t; }) : [],
+      threads: a.set.memory ? threadsOf(s).slice(-LIMITS.threads).map(function (f) { return { id: f.id, note: f.t }; }) : [],
       avoid: a.mem.recent.concat(a.q.map(function (e) { return e.title; })).slice(-20)
     };
     return c;
@@ -641,7 +674,7 @@
     clock: function () { return new Date(); },
     providers: { fake: fake }, provider: 'fake',
     fresh: fresh, ensure: ensure, available: available, active: active, enable: enable, set: setOption, forget: forget,
-    remember: remember, recall: recall, sound: sound, context: context, validate: validate, enqueue: enqueue, fits: fits, usable: usable, ready: ready, live: live,
+    remember: remember, threads: threadsOf, recall: recall, sound: sound, context: context, validate: validate, enqueue: enqueue, fits: fits, usable: usable, ready: ready, live: live,
     budget: budget, wantsRefill: wantsRefill, request: request, fromReserve: fromReserve, busy: function () { return !!flight; }, abandon: function () { flight = null; },
     cleanText: cleanText, worth: worth
   };

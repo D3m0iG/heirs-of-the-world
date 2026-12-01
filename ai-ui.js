@@ -1,4 +1,4 @@
-/* Heirs of the World AI: interface for the AI Director (Beta 0.8.1). Browser only.
+/* Heirs of the World AI: interface for the AI Director (Beta 0.9.0). Browser only.
    Draws the Living World AI sheet, keeps the player's connection details in this browser (never in the save, so a save code
    can be shared safely), talks to the game server when one is configured, and asks for new stories in the background.
    game.js calls: HOTWAI.attach(api), HOTWAI.menuRow(S), HOTWAI.sheet(S, sheet), HOTWAI.click(a, v), HOTWAI.saved(S), HOTWAI.art(name). */
@@ -117,7 +117,7 @@
       out += section('How often', AI.FREQ_ORDER.map(function (id) { return row('ai-freq', id, FREQ_TEXT[id][0], FREQ_TEXT[id][1], a.set.freq === id ? '✓' : ''); }).join(''));
       out += section('Kind of story', AI.STORIES.map(function (id) { return row('ai-story', id, STORY_TEXT[id][0], STORY_TEXT[id][1], a.set.story === id ? '✓' : ''); }).join(''));
       out += section('Memory', row('ai-memtoggle', null, 'Persistent memory: ' + (a.set.memory ? 'on' : 'off'), 'What your family chose and whom it met shapes later stories') +
-        row('ai-view', 'memory', 'What the AI remembers', a.mem.facts.length + ' notes · ' + a.mem.people.filter(function (p) { return !p.gone; }).length + ' people'));
+        row('ai-view', 'memory', 'What the AI remembers', a.mem.facts.length + ' notes · ' + a.mem.people.filter(function (p) { return !p.gone; }).length + ' people' + (AI.threads(S).length ? ' · ' + AI.threads(S).length + ' open stor' + (AI.threads(S).length === 1 ? 'y' : 'ies') : '')));
       out += section('Coming in later versions', row('ai-none', null, 'Conversations with characters', 'Planned for Heirs AI 2.0', '', true) + row('ai-none', null, 'Free actions', 'Planned for Heirs AI 3.0', '', true));
       out += section('Spending', '<div class="field"><label for="ai-cap">Monthly AI spending limit</label><select id="ai-cap" name="ai-cap">' + AI.CAPS.map(function (c) { return '<option value="' + c + '"' + (a.set.cap === c ? ' selected' : '') + '>$' + c + '</option>'; }).join('') +
         '</select><p class="note">When the limit is reached the game carries on with its reserve stories. The demo provider costs nothing; its estimate shows what the same requests would cost with a small paid model.</p></div>' +
@@ -130,7 +130,7 @@
     var h = api.h, a = AI.ensure(S), people = a.mem.people.filter(function (p) { return !p.gone; }), facts = a.mem.facts.slice().reverse();
     return '<h2 id="sheet-title">What the AI remembers</h2><p class="v10-sheetnote">Written by the game itself each time an AI event is resolved. This is all the AI is told about your past.</p>' + msg(sheet) +
       '<h3 class="v10-menu-heading">People</h3>' + (people.length ? '<dl class="kv">' + people.map(function (p) { return '<dt>' + h(p.name) + '</dt><dd>' + h(p.role) + ', ' + bondWord(p.bond) + ' (met ' + p.met + ')</dd>'; }).join('') + '</dl>' : '<p class="small muted">Nobody yet.</p>') +
-      '<h3 class="v10-menu-heading" style="margin-top:14px">Notes</h3>' + (facts.length ? facts.map(function (f) { return '<p class="entry">' + f.y + ' · ' + h(AI.recall(S, f)) + '</p>'; }).join('') : '<p class="small muted">Nothing yet.</p>') +
+      '<h3 class="v10-menu-heading" style="margin-top:14px">Notes</h3>' + (facts.length ? facts.map(function (f) { return '<p class="entry">' + f.y + ' · ' + h(AI.recall(S, f)) + (f.th === 1 ? ' <span class="small muted">· story still open</span>' : '') + '</p>'; }).join('') : '<p class="small muted">Nothing yet.</p>') +
       '<div class="sep" style="margin:14px 0"></div>' + row('ai-view', 'forget', 'Forget everything', 'Clears these notes, the people and the stories waiting to appear') + row('ai-view', '', 'Back', '');
   }
   function forgetView(S) {

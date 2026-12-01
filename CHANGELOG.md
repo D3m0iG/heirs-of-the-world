@@ -1,5 +1,14 @@
 # Changelog
 
+## Beta 0.9.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 1.0: Living Events
+
+- **Stories that continue**: a choice that leaves a note ("remember") now opens a story. The next time the AI is asked for stories it is told which stories are still open (`threads`, with ids) and may write the next chapter of one (`continues`). A story runs at most three chapters, a chapter never appears in the year its story began, it is told before stories that stand alone, and an open story closes after 25 years, when memory is switched off, or when the head of the house changes. The validator refuses a chapter of a story the family does not have and a second chapter for a story that already has one waiting; the engine still rolls every number.
+- **Memory view**: notes that are still open stories say so; the menu shows how many are open.
+- **Demo provider**: tells continuing chapters too, so the whole path is tested without money.
+- **Server**: the prompt explains `threads` and `continues`; the context sent to the model carries the open stories (ids and notes, no names).
+- **Checked again**: an event made for one age is never shown in another (a story about serfs ends in 1799 and is not shown in the modern age, even from a save that carries it).
+- **Tests**: `tests/ai-director.test.cjs` 1,941 assertions (31 new: stories that continue), `tests/ai-server.test.cjs` 138.
+
 ## Beta 0.8.2 — 2026-12-01 (branch `ai-director`, not merged into `main`) — First real model, live on Cloudflare
 
 - **Live**: game at `https://heirs-of-the-world-ai.pages.dev`, game server (Cloudflare Worker `heirs-ai`) at `https://heirs-ai.luis-baf0z.workers.dev`; both redeploy from this branch.
