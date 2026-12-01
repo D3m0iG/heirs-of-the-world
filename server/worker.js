@@ -304,7 +304,7 @@ export function chronSystemPrompt() {
     'Answer with JSON only, one object, no other text:',
     '{',
     `  "title": at most ${L.title} characters,`,
-    `  "text": at most ${L.text} characters, plain prose in one paragraph (no line breaks), past tense,`,
+    `  "text": 80 to 140 words and never more than ${L.text} characters, plain prose in one paragraph (no line breaks), past tense,`,
     `  "summary": at most ${L.sum} characters, one sentence that sums it up,`,
     `  "houses": only for "annals", optional: for each house under "chron.houses" with "described": false, {"name": exactly as given, "traits": 1 or 2 of ${JSON.stringify(RULES.traits)}, "aim": at most ${L.aim} characters, what the house wants} (fit its "kind" and "temper")`,
     '}',
@@ -508,7 +508,7 @@ export async function handle(request, env, opts) {
   } else if (chronicling) {
     if (!ctx.chron) return reply(400, { error: 'the request holds nothing to write' }, og.value);
     delete ctx.talk; delete ctx.wish; delete ctx.actions; ctx.threads = []; ctx.avoid = [];
-    system = chronSystemPrompt(); user = chronUserPrompt(ctx); maxOut = Math.min(s.maxOut, 1200);
+    system = chronSystemPrompt(); user = chronUserPrompt(ctx); maxOut = Math.min(s.maxOut, 2000);
   } else { delete ctx.wish; delete ctx.actions; delete ctx.chron; system = systemPrompt(); user = userPrompt(ctx, n); }
 
   /* limits: everyone together, then this player */
@@ -536,7 +536,7 @@ export async function handle(request, env, opts) {
   if (failed) return reply(502, { error: failed, budget: after }, og.value);
   const usage = { input: out.input, output: out.output }, model = s.provider + ':' + s.model;
   if (wishing) return reply(200, { v: 1, wish: extractWish(out.text), usage, usd, model, budget: after }, og.value);
-  if (chronicling) return reply(200, { v: 1, chronicle: extractWish(out.text), usage, usd, model, budget: after }, og.value);
+  if (chronicling) { const ch = extractWish(out.text); return reply(200, { v: 1, chronicle: ch, usage, usd, model, budget: after, ...(ch ? {} : { unread: { chars: (out.text || '').length, cut: out.output >= maxOut } }) }, og.value); }
   return reply(200, { v: 1, events: extractEvents(out.text, n), usage, usd, model, budget: after }, og.value);
 }
 

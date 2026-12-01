@@ -243,7 +243,7 @@ const body=(s,k)=>({v:1,n:k||2,ctx:H.ai.context(s,k||2)});
   globalThis.fetch=async(url,init)=>{seen=JSON.parse(init.body);return new Response(JSON.stringify({content:[{type:'text',text:JSON.stringify({title:'T',text:'The years passed in {place}.',summary:'S.'})}],usage:{input_tokens:1200,output_tokens:200}}),{status:200,headers:{'content-type':'application/json'}});};
   try{
     const A=env({PROVIDER:'anthropic',MODEL:'claude-test',ANTHROPIC_API_KEY:'k',PRICE_IN:'0.10',PRICE_OUT:'0.50',PLAYER_DAILY_REQUESTS:'100',MAX_OUTPUT_TOKENS:'6000'});
-    r=await call(A,'POST','/v1/chronicle',{body:{v:1,ctx}});ok(r.status===200&&seen.system===W.chronSystemPrompt()&&seen.max_tokens===1200,'the chronicle uses its own prompt and an output limit of 1,200 tokens');
+    r=await call(A,'POST','/v1/chronicle',{body:{v:1,ctx}});ok(r.status===200&&seen.system===W.chronSystemPrompt()&&seen.max_tokens===2000,'the chronicle uses its own prompt and an output limit of 2,000 tokens');
     ok(seen.messages[0].content.indexOf('Zebedee')<0&&seen.messages[0].content.indexOf('Quillfeather')<0,'without the names the player typed');
     await call(A,'POST','/v1/events',{body:Object.assign(body(s),{ctx:Object.assign(H.ai.context(s,2),{chron:ctx.chron})})});ok(seen.messages[0].content.indexOf('"chron"')<0||/"chron":null/.test(seen.messages[0].content),'an events request never carries a chronicle job');
   }finally{globalThis.fetch=realFetch;}
