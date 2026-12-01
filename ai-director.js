@@ -555,7 +555,7 @@
 
   /* Checks a provider's answer. Returns the clean events and the list of refusals; changes nothing in the save. */
   /* talk: { id, topic } when the answer is a conversation the player asked for (one event, with that person). */
-  function validate(s, raw, talk) {
+  function validate(s, raw, talk, opts) {
     var a = ensure(s), out = { events: [], rejected: [] };
     if (!a) { out.rejected.push({ i: -1, why: 'the AI is not set up in this game' }); return out; }
     var p = parse(raw);
@@ -564,7 +564,7 @@
     p.list.slice(0, LIMITS.batch).forEach(function (r, i) {
       var ev; try { ev = vEvent(s, r, used, talk); } catch (e) { ev = 'it could not be read'; }
       if (typeof ev === 'string') { out.rejected.push({ i: i, why: ev }); return; }
-      if (!talk && taken.indexOf(ev.title.toLowerCase()) >= 0) { out.rejected.push({ i: i, why: 'the family has already seen this story' }); return; }
+      if (!talk && !(opts && opts.scene) && taken.indexOf(ev.title.toLowerCase()) >= 0) { out.rejected.push({ i: i, why: 'the family has already seen this story' }); return; }
       taken.push(ev.title.toLowerCase());
       if (ev.continues !== undefined) used.push(ev.continues);
       out.events.push(ev);
@@ -702,7 +702,7 @@
     if (a) {
       var parent = null;
       if (numOr(d.cont, 0) > 0) a.mem.facts.forEach(function (f) { if (f.id === d.cont) { parent = f; f.th = 0; } });      // the story moves on: its open note is closed
-      if (!d.talk) a.last = s.year;
+      if (!d.talk && !d.adv) a.last = s.year;
       a.shown++;
       var who = numOr(d.person, 0) > 0 ? personById(a, d.person) : null;
       if (who) {
@@ -720,6 +720,7 @@
       }
       remember(s, 'choice', String(d.title || 'An event') + ': ' + String(o.note || o.label || '') + (failed ? ' (it went badly)' : ''));
       if (typeof o.remember === 'string' && o.remember && !failed) remember(s, 'fact', o.remember, parent ? parent.c + 1 : 1);
+      if (d.adv && ai.onScene) ai.onScene(s, d, o, failed);          /* 6.0: an adventure moves on to its next scene */
     }
   }
 
@@ -952,6 +953,7 @@
     fresh: fresh, ensure: ensure, available: available, active: active, enable: enable, set: setOption, forget: forget,
     remember: remember, threads: threadsOf, promises: function (s) { return s && s.ai ? openPromises(s.ai) : []; }, person: function (s, id) { return s.ai ? personById(s.ai, id) : null; }, canTalk: canTalk, talk: talk, recall: recall, sound: sound, context: context, validate: validate, enqueue: enqueue, fits: fits, usable: usable, ready: ready, live: live,
     budget: budget, wantsRefill: wantsRefill, request: request, fromReserve: fromReserve, busy: function () { return !!flight; }, abandon: function () { flight = null; },
+    build: function (s, ev) { return build(s, s.ai, ev); }, logRow: function (s, row) { note(s, row); },
     cleanText: cleanText, worth: worth, eraCheck: eraCheck, fill: fill, fillPublic: fillPublic
   };
 })(typeof window !== 'undefined' ? window : globalThis);

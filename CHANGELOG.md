@@ -1,5 +1,14 @@
 # Changelog
 
+## Beta 0.14.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 6.0: Adventure Mode
+
+- **Adventures** (What do you want to do? → Adventures): the head of the house sets out (explore, look into a rumour, make a journey, seek someone out, do an errand) and the AI game master writes the adventure one scene at a time, three or four scenes, each following from what was chosen before. The last scene resolves it, and it is remembered (memory, chronicle, later requests).
+- **Your own deed**: in every scene the player may write what the head does instead of picking an option ("Or do something else"); it is screened like a wish (manipulation and demands refused at once) and the next scene follows from it. A deed of one's own on the last scene earns one more scene.
+- **Same rules as everything else**: a scene is an ordinary AI event (sizes, not amounts; risks; no free large gains), checked by the validator and refused if it does not fit the year, the age or this world's inventions; when a scene is refused or the server fails, the demo game master tells one, so an adventure never stops in the middle.
+- **Time**: setting out uses one action for the whole adventure in the classic year; with the living calendar each scene takes days (exploring or seeking someone a day, a rumour two, an errand three, a journey a week), and an adventure that runs out of days ends early. Two adventures a year.
+- **Server**: `POST /v1/adventure` (the events prompt with an adventure section and its own answer shape; the player's deed is screened on the server too; 1,500 output tokens).
+- **Tests**: `tests/ai-adventure.test.cjs` (new, 46 assertions), `tests/ai-server.test.cjs` 237.
+
 ## Beta 0.13.1 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Living Time, checked in the live game
 
 - **Checked by clicking in the live game**: Menu → Time switched a new game to the living calendar; the top shows the date and the days left, each tile its duration ("half a year", "1 week"); a gift to the Church moved the date from 1 to 8 January; letting a month pass to 7 February; a season of work to 8 August, after which a second season of work was switched off with "Takes half a year · 146 days left this year". On a phone-sized frame (390 px) nothing spills sideways.

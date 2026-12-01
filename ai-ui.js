@@ -1,4 +1,4 @@
-/* Heirs of the World AI: interface for the AI Director (Beta 0.13.0). Browser only.
+/* Heirs of the World AI: interface for the AI Director (Beta 0.14.0). Browser only.
    Draws the Living World AI sheet, keeps the player's connection details in this browser (never in the save, so a save code
    can be shared safely), talks to the game server when one is configured, and asks for new stories in the background.
    game.js calls: HOTWAI.attach(api), HOTWAI.menuRow(S), HOTWAI.lifeRow(S), HOTWAI.sheet(S, sheet), HOTWAI.click(a, v), HOTWAI.saved(S), HOTWAI.art(name). */
@@ -61,6 +61,9 @@
       return call('/v1/wish', { v: 1, ctx: ctx }).then(function (j) { return { wish: j.wish, usage: j.usage, usd: j.usd, model: j.model }; });
     },
     /* Heirs AI 4.0: an entry of the chronicle or a life, written by the model behind the server */
+    adventure: function (ctx) {
+      return call('/v1/adventure', { v: 1, ctx: ctx }).then(function (j) { return { adventure: j.adventure, usage: j.usage, usd: j.usd, model: j.model }; });
+    },
     chronicle: function (ctx) {
       return call('/v1/chronicle', { v: 1, ctx: ctx }).then(function (j) { return { chronicle: j.chronicle, usage: j.usage, usd: j.usd, model: j.model }; });
     }
@@ -96,8 +99,16 @@
       var sh = api.sheet(); if (sh && sh.type === 'ai' && (sh.view === 'annals' || sh.view === 'lives')) api.render();
     });
   }
+  /* 6.0: after a scene is answered, the next scene of the adventure is asked for and shown by itself */
+  function advNext(s) {
+    AI.adv.next(s, { provider: providerName() }).then(function (r) {
+      if (!api || api.S() !== s) return;
+      api.save(); api.render();
+    });
+  }
   function saved(s) {
     if (!api || !s || !AI.active(s)) return;
+    if (AI.adv && AI.adv.wantsNext(s)) { advNext(s); return; }
     if (!AI.wantsRefill(s)) { writeNext(s); return; }
     var mark = s.house + ':' + s.gen + ':' + s.year;
     if (mark === lastAuto) { writeNext(s); return; }
@@ -228,6 +239,7 @@
         w.projects.map(function (p) { var t = fillN(S, p.title); return row('ai-dropask', p.id, 'Give up ' + (/^(A|An|The) /.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t), 'What was spent is lost', undefined); }).join(''));
     }
     if (w.orgs.length) out += section('Your businesses, works and foundations', w.orgs.map(function (o) { return '<p class="entry"><b>' + h(fillN(S, o.name)) + '</b> · since ' + o.y + '<br><span class="small">' + h(W.gives(S, o.kind, o.size).filter(function (t) { return / a year$/.test(t); }).join(' · ') || 'Carries the name of your house') + '</span></p>'; }).join(''));
+    if (AI.adv) out += advSection(S);
     W.paths(S).forEach(function (P) {
       var rows = P.actions.map(function (a) { return row('ai-go', a.id, a.name, a.on ? a.det : (a.why || a.det), undefined, !a.on); }).join('') +
         P.kinds.map(function (k) { return row('ai-plan', k, 'Plan ' + ({ venture: 'a business', works: 'a public work', foundation: 'a foundation', expedition: 'an expedition', study: 'a study or great work', cause: 'a cause' })[k], W.KIND_TEXT[k]); }).join('');
@@ -257,6 +269,21 @@
     out += '<h3 class="v10-menu-heading">Stages</h3>' + kept.map(function (x, i) { return '<p class="entry small"><b>' + (i + 1) + '. ' + h(fillN(S, x.n)) + '</b>' + (x.t ? ' · ' + h(fillN(S, x.t)) : '') + '</p>'; }).join('');
     if (T.needs.length) out += '<p class="warn">' + T.needs.map(h).join('<br>') + '</p>';
     return out + '<button type="button" class="primary" data-a="ai-begin" data-v="' + size + '"' + (T.needs.length ? ' disabled' : '') + '>Begin this project</button>' + row('ai-view', 'will', 'Not now', '');
+  }
+  /* ---------- adventures (Heirs AI 6.0) ---------- */
+  var advMsg = '';
+  function advBox(S) {
+    var h = api.h, m = advMsg; advMsg = '';
+    return '<div class="v10-menu-section" style="margin-top:12px"><div class="field"><label for="ai-advtext">Or do something else</label><textarea id="ai-advtext" rows="2" maxlength="' + W.LIMITS.wish[1] + '" placeholder="Write what you do, in your own words" autocomplete="off"></textarea>' +
+      (m ? '<p class="note k-bad" role="status">' + h(m) + '</p>' : '<p class="note">The game master decides what comes of it in the next scene.</p>') + '</div>' +
+      '<div class="two"><button type="button" class="ghost" data-a="ai-advact">Do it</button><button type="button" class="ghost" data-a="ai-advgive">Give up the adventure</button></div></div>';
+  }
+  function advSection(S) {
+    var h = api.h, v = AI.adv.state(S), out = '';
+    if (v.cur) out += '<p class="entry"><b>' + h(fillN(S, v.cur.title)) + '</b><br><span class="small">Scene ' + Math.min(v.cur.at + 1, v.cur.of) + ' of ' + v.cur.of + (v.cur.wait ? ' · the next scene is being prepared' : '') + '</span></p>' + (v.cur.wait && !AI.adv.busy() ? row('ai-advcont', null, 'Continue the adventure', 'Ask the game master for the next scene') : '');
+    else out += AI.adv.ORDER.map(function (k) { var K = AI.adv.KINDS[k], why = AI.adv.can(S, k), cost = H.time && H.time.living(S) ? H.time.duration(H.time.deed(S, 'adv_' + k)) + ' a scene' : 'one action for the whole adventure'; return row('ai-advgo', k, K.name, why || fillN(S, K.text) + ' · ' + K.scenes + ' scenes · ' + cost, undefined, !!why); }).join('');
+    if (v.done.length) out += '<p class="small muted" style="margin-top:6px">Earlier: ' + v.done.slice(-3).reverse().map(function (d) { return h(fillN(S, d.t)) + ' (' + d.y + ')'; }).join(' · ') + '</p>';
+    return '<section class="v10-menu-section"><h3 class="v10-menu-heading">Adventures</h3><p class="small muted">Set out yourself: the AI game master writes each scene from what you choose or do.</p><div class="v10-menu-list">' + out + '</div></section>';
   }
   function dropView(S, sheet) {
     var w = W.state(S), p = w && w.projects.filter(function (x) { return x.id === Number(sheet.id); })[0];
@@ -348,6 +375,24 @@
       });
       return;
     }
+    if (a === 'ai-advgo') {
+      open('will', 'Setting out…');
+      AI.adv.start(S, v, { provider: providerName() }).then(function (r) {
+        if (!api || api.S() !== S) return;
+        api.save();
+        if (r.ok) { api.open(null); return; }
+        var sh = api.sheet(); if (sh && sh.type === 'ai') open('will', r.why, true);
+      });
+      return;
+    }
+    if (a === 'ai-advcont') { api.open(null); advNext(S); return; }
+    if (a === 'ai-advact') {
+      var tb = document.getElementById('ai-advtext'), r = AI.adv.act(S, tb ? tb.value : '');
+      if (!r.ok) { advMsg = r.why; api.render(); return; }
+      api.save(); api.render(); advNext(S);
+      return;
+    }
+    if (a === 'ai-advgive') { AI.adv.give(S); api.save(); api.open(null); return; }
     if (a === 'ai-will') { open('will'); return; }
     if (a === 'ai-close') { api.open(null); return; }
     if (a === 'ai-wish') {
@@ -432,5 +477,5 @@
     return { kind: kinds[name] ? name : 'general', visual: modern[name] || '' };
   }
 
-  window.HOTWAI = { attach: function (a) { api = a; }, menuRow: menuRow, lifeRow: lifeRow, sheet: sheetHTML, click: click, saved: saved, art: art, endpoint: endpoint, providerName: providerName };
+  window.HOTWAI = { attach: function (a) { api = a; }, menuRow: menuRow, lifeRow: lifeRow, advBox: advBox, sheet: sheetHTML, click: click, saved: saved, art: art, endpoint: endpoint, providerName: providerName };
 })();
