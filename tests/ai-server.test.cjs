@@ -214,6 +214,7 @@ const body=(s,k)=>({v:1,n:k||2,ctx:H.ai.context(s,k||2)});
     r=await call(A,'POST','/v1/events',{body:Object.assign(body(s),{ctx:Object.assign(H.ai.context(s,2),{wish:{text:'found a school'},actions:[{id:'treat',name:'T',on:true}]})})});
     ok(seen.messages[0].content.indexOf('"wish"')<0&&seen.messages[0].content.indexOf('"actions"')<0,'an events request never carries a wish');
   }finally{globalThis.fetch=realFetch;}
+  ok(W.extractWish('{"title":"T","text":"First paragraph.\n\nSecond paragraph."}').text==='First paragraph.  Second paragraph.','line breaks inside a text (seen from the real model) are read as spaces');
   ok(W.extractWish('nothing here')===null&&W.extractWish('{"verdict":')===null&&W.extractWish('[1,2]')===null&&W.extractWish('{"wish":{"verdict":"refuse"}}').verdict==='refuse','an answer to a wish is one object, or nothing');
 }
 // ---------- X: the chronicle (Heirs AI 4.0) ----------

@@ -73,6 +73,7 @@ const annals=(over)=>Object.assign({title:'Years of change',text:'Between the ye
   ok(V.validate(s,annals(),job).entry,'a plain entry of the annals is accepted');
   ok(V.validate(s,'```json\n'+JSON.stringify(annals())+'\n```',job).entry,'an answer in a code fence is read');
   ok(V.validate(s,{chronicle:annals()},job).entry,'an answer wrapped in {chronicle:…} is read');
+  ok(V.validate(s,'{"title":"Years","text":"The years passed in {place}.\n\nThen more years.","summary":"Years."}',job).entry,'a text with real line breaks inside (seen from the real model) is read');
   ok(V.validate(s,{title:'The life of {name}',text:'{name} was a smith in {place}, married, with three children: two sons and one daughter. {heir} took over.',summary:'{name} kept the forge.'},life).entry,'a life that counts the family right is accepted');
   const bad=(name,raw,j,why)=>{const r=V.validate(s,raw,j);ok(!r.entry,'must refuse: '+name);ok(r.why&&r.why.indexOf(why)>=0,name+': for the right reason (got "'+r.why+'")');};
   bad('no title',annals({title:''}),job,'title');bad('no text',annals({text:undefined}),job,'text');

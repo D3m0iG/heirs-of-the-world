@@ -235,7 +235,7 @@
       if (raw.length > LIMITS.raw) return { why: 'the answer is too long' };
       var t = raw.trim().replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/, ''), i = t.indexOf('{'), j = t.lastIndexOf('}');
       if (i < 0 || j < i) return { why: 'the answer holds no JSON' };
-      try { raw = JSON.parse(t.slice(i, j + 1)); } catch (e) { return { why: 'the answer is not valid JSON' }; }
+      try { raw = JSON.parse(t.slice(i, j + 1)); } catch (e) { try { raw = JSON.parse(t.slice(i, j + 1).replace(/\r?\n|\r|\t/g, ' ')); } catch (e2) { return { why: 'the answer is not valid JSON' }; } }
     }
     if (isObj(raw) && isObj(raw.wish)) raw = raw.wish;
     if (!isObj(raw)) return { why: 'the answer is not an object' };

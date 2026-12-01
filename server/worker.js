@@ -285,7 +285,8 @@ export function extractWish(answer) {
   if (typeof answer !== 'string') return null;
   const t = answer.trim().replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/, ''), i = t.indexOf('{'), j = t.lastIndexOf('}');
   if (i < 0 || j < i) return null;
-  let data; try { data = JSON.parse(t.slice(i, j + 1)); } catch (e) { return null; }
+  /* a model sometimes breaks a long text into paragraphs with real line breaks inside a JSON string, which JSON does not allow: read them as spaces */
+  let data; try { data = JSON.parse(t.slice(i, j + 1)); } catch (e) { try { data = JSON.parse(t.slice(i, j + 1).replace(/\r?\n|\r|\t/g, ' ')); } catch (e2) { return null; } }
   if (data && typeof data === 'object' && !Array.isArray(data) && data.wish && typeof data.wish === 'object') data = data.wish;
   return data && typeof data === 'object' && !Array.isArray(data) && JSON.stringify(data).length < 6000 ? data : null;
 }
@@ -303,7 +304,7 @@ export function chronSystemPrompt() {
     'Answer with JSON only, one object, no other text:',
     '{',
     `  "title": at most ${L.title} characters,`,
-    `  "text": at most ${L.text} characters, plain prose in one or two paragraphs, past tense,`,
+    `  "text": at most ${L.text} characters, plain prose in one paragraph (no line breaks), past tense,`,
     `  "summary": at most ${L.sum} characters, one sentence that sums it up,`,
     `  "houses": only for "annals", optional: for each house under "chron.houses" with "described": false, {"name": exactly as given, "traits": 1 or 2 of ${JSON.stringify(RULES.traits)}, "aim": at most ${L.aim} characters, what the house wants} (fit its "kind" and "temper")`,
     '}',
