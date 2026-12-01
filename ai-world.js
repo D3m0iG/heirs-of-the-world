@@ -385,7 +385,7 @@
   function names(s, e, life) {
     var anc = s.ancestors || [], at = function (g) { return g > 0 && g < s.gen && anc[g - 1] ? anc[g - 1].name : g === s.gen ? s.p.name : 'a forebear'; };
     var loc = H.geo && s.geography ? H.geo.current(s) : null;
-    return { name: at(e.g), heir: life ? at(e.g + 1) : '', house: s.house, spouse: 'their spouse', place: loc ? loc.name : H.PLACES[s.place].name, country: homeName(s) || 'Aldermere' };
+    return { name: at(e.g), heir: life ? at(e.g + 1) : '', house: s.house, spouse: !life && e.g === s.gen && s.spouse ? s.spouse.name : 'the spouse', place: loc ? loc.name : H.PLACES[s.place].name, country: homeName(s) || 'Aldermere' };
   }
   function read(s, e, life) { var n = names(s, e, life); return { t: ai.fill(e.t, n), x: e.x ? ai.fill(e.x, n) : '', sum: ai.fill(e.sum, n) }; }
 
