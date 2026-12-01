@@ -1,5 +1,10 @@
 # Changelog
 
+## Beta 0.17.1 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 6.0 to 9.0 checked in the live game
+
+- **Checked in the live game with the real model (Haiku 5.5)**, on a test dynasty founded in the Adventure way of playing (the owner's save was backed up first and put back afterwards): the chronicler proposed three aims in the family's words (0.0005 USD a request), one was taken and passes the engine's checks; a whole adventure was played with a real scene and a test of wits shown on the die card; four real stories for the Adventure way of playing were all accepted (0.002 USD). **Fixed from that check**: real adventure scenes were cut off at 1,500 output tokens (6 of 7 lost to the demo scenes): now 3,000; scenes that carried calendar years were refused: a scene now always happens in the present; the model sometimes put the reward of a test in its failure: the prompt now says it plainly, with an example (afterwards 4 of 6 real scenes accepted, the rest replaced by demo scenes); the chronicler wrote of a higher rank or a stone house while the target was the next step: aims now carry the words of each target; the proposals were hard to read on parchment.
+- **Tests**: `ai-legacy` 89 assertions, `ai-adventure` 67, `ai-server` 239.
+
 ## Beta 0.17.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 9.0: Unlimited History
 
 - **Three ways to play the same game** (Menu → How you play, and a new "How you play" choice when founding a dynasty): **Strategy** (the classic year of two actions, the default and every older save), **Life** (the living calendar of 5.0 with the needs of 8.0) and **Adventure** (the living calendar with the adventures of 6.0 in front: the Adventures card opens the Life page and four adventures a year are allowed instead of two; adventures need the Living World AI on). Switch between years whenever you like: the same game and the same save. Kept in `s.time`, so a Strategy game carries nothing new.
