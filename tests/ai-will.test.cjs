@@ -387,11 +387,11 @@ const Wk=await import(pathToFileURL(path.join(__dirname,'..','server','worker.js
   // an answer that arrives after the game moved on is dropped
   const s4=on(H,'empire',53,1000,2);let release;H.ai.providers.slow={paid:false,wish:()=>new Promise(res=>{release=()=>res({text:JSON.stringify(goodProject())});})};
   const job=W.ask(s4,'open a bakery',{provider:'slow'});ok((await W.ask(s4,'build a bridge',{provider:'slow'})).why.indexOf('already being read')>=0,'one wish at a time');
+  H.ai.enable(s4,false);release();ok((await job).why==='stale'&&!s4.ai.will.offer,'an answer after the AI was switched off is dropped');
   // seen in the live game: a wish while the game was fetching stories in the background must still work
   const s5=on(H,'empire',54,1000,2);let rel2;H.ai.providers.slowev={paid:false,request:()=>new Promise(res=>{rel2=()=>res({text:JSON.stringify({events:[]})});})};
   const evjob=H.ai.request(s5,{provider:'slowev'});ok(H.ai.busy(),'(stories are being fetched)');
   const wr=await W.ask(s5,'open a bakery',{provider:'fake'});ok(wr.ok&&s5.ai.will.offer,'a wish is read while stories are being fetched');rel2();await evjob;
-  H.ai.enable(s4,false);release();ok((await job).why==='stale'&&!s4.ai.will.offer,'an answer after the AI was switched off is dropped');
 }
 
 console.log(n+' assertions passed (AI off; first guard: '+ATTACKS.length+' attacks refused, '+HONEST.length+' honest wishes pass, server agrees; last guard; demo reading in five ages; projects; campaigns; privacy; hostile providers)');
