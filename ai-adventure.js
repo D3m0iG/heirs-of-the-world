@@ -22,7 +22,7 @@
     errand: { name: 'Do an errand', text: 'A task for someone that turns out more interesting than it looked', scenes: 3, days: 3 }
   };
   var ORDER = ['explore', 'rumour', 'journey', 'encounter', 'errand'];
-  var LIMITS = { perYear: 2, done: 12, notes: 6, title: 60, goal: 160, note: 120 };
+  var LIMITS = { perYear: 2, adventureYear: 4, done: 12, notes: 6, title: 60, goal: 160, note: 120 };
   if (H.time) ORDER.forEach(function (k) { H.time.DEEDS['adv_' + k] = KINDS[k].days; });
 
   function isObj(x) { return !!x && typeof x === 'object' && !Array.isArray(x); }
@@ -43,13 +43,15 @@
   function state(s) { var a = s && ai.ensure(s); if (!a) return null; if (!checked || !isObj(a.adv) || !checked.has(a.adv)) { repair(a); if (checked) checked.add(a.adv); } return a.adv; }
   function newYear(s, v) { var per = ai.time.period(s); if (v.y !== per) { v.y = per; v.n = 0; } }
 
+  /* 9.0: the Adventure way of playing allows four adventures a year instead of two */
+  function perYear(s) { return H.time && H.time.style && H.time.style(s) === 'adventure' ? LIMITS.adventureYear : LIMITS.perYear; }
   /* '' when the head may set out on this kind of adventure now, otherwise why not. */
   function can(s, kind) {
     if (!ai.active(s)) return 'Switch the Living World AI on first.';
     var v = state(s); newYear(s, v);
     if (kind !== undefined && !KINDS[kind]) return 'There is no such adventure.';
     if (v.cur) return 'An adventure is already under way.';
-    if (v.n >= LIMITS.perYear) return 'Two adventures a year are enough. Try again next year.';
+    var most = perYear(s); if (v.n >= most) return (most === 4 ? 'Four' : 'Two') + ' adventures a year are enough. Try again next year.';
     if (flight) return 'The game master is busy.';
     var what = H.time && H.time.living(s) ? 'adv_' + (kind || 'explore') : 'adventure';
     if (!ai.time.canAct(s, what)) return ai.time.actWhy(s, what);
@@ -199,5 +201,5 @@
   /* what every request carries: the adventure under way and the last ones */
   ai.extras.push(function (s, c) { var v = s.ai && isObj(s.ai.adv) ? state(s) : null; if (!v) return; if (v.done.length) c.adventures = v.done.slice(-3).map(function (d) { return ai.fillPublic(d.t, { place: c.place, country: c.country }); }); });
 
-  ai.adv = { KINDS: KINDS, ORDER: ORDER, LIMITS: LIMITS, state: state, can: can, start: start, next: next, wantsNext: wantsNext, act: act, give: give, check: check, demo: demo, busy: function () { return flight; }, abandon: function () { flight = false; } };
+  ai.adv = { KINDS: KINDS, ORDER: ORDER, LIMITS: LIMITS, state: state, can: can, perYear: perYear, start: start, next: next, wantsNext: wantsNext, act: act, give: give, check: check, demo: demo, busy: function () { return flight; }, abandon: function () { flight = false; } };
 })(typeof window !== 'undefined' ? window : globalThis);

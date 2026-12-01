@@ -64,6 +64,9 @@
     adventure: function (ctx) {
       return call('/v1/adventure', { v: 1, ctx: ctx }).then(function (j) { return { adventure: j.adventure, usage: j.usage, usd: j.usd, model: j.model }; });
     },
+    legacy: function (ctx) {
+      return call('/v1/legacy', { v: 1, ctx: ctx }).then(function (j) { return { legacy: j.legacy, usage: j.usage, usd: j.usd, model: j.model }; });
+    },
     chronicle: function (ctx) {
       return call('/v1/chronicle', { v: 1, ctx: ctx }).then(function (j) { return { chronicle: j.chronicle, usage: j.usage, usd: j.usd, model: j.model }; });
     }
@@ -153,7 +156,7 @@
         row('ai-view', 'memory', 'What the AI remembers', a.mem.facts.length + ' notes · ' + a.mem.people.filter(function (p) { return !p.gone; }).length + ' people' + (AI.threads(S).length ? ' · ' + AI.threads(S).length + ' open stor' + (AI.threads(S).length === 1 ? 'y' : 'ies') : '')));
       var alive = a.mem.people.filter(function (p) { return !p.gone; }).length;
       out += section('People', row('ai-view', 'people', 'People your family knows', alive ? alive + ' ' + (alive === 1 ? 'person' : 'people') + ' · talk to them, keep your promises' : 'Nobody yet: people appear in AI events'));
-      out += section('Free will', row('ai-view', 'will', 'What do you want to do?', willLine(S)));
+      out += section('Free will', row('ai-view', 'will', 'What do you want to do?', willLine(S)) + (L9 ? row('ai-view', 'story', 'The story of the house', storyLine(S)) : ''));
       if (AI.world) { var Wd = AI.world.state(S), waiting = AI.world.pending(S);
         out += section('Living world', row('ai-view', 'annals', 'Chronicle of the world', Wd.annals.length ? Wd.annals.length + ' entries · every ' + AI.world.LIMITS.annalYears + ' years' : 'The first entry is written after ' + AI.world.LIMITS.annalYears + ' years of play') +
           row('ai-view', 'lives', 'Lives of the house', Wd.lives.length ? Wd.lives.length + ' ' + (Wd.lives.length === 1 ? 'life' : 'lives') + ' written' : 'Written when a head of the house dies') + (waiting ? row('ai-writenow', null, 'Write what is waiting now', waiting + ' waiting · normally written by itself', undefined, AI.world.busy()) : '')); }
@@ -214,7 +217,8 @@
   }
   function lifeRow(S) {
     if (!api || !S || !W || !AI.active(S)) return '';
-    return '<section class="card compact ai-will-card">' + row('ai-will', null, 'What do you want to do?', willLine(S) + ' · the game decides what it takes') + '</section>';
+    var adv = H.time && H.time.style && H.time.style(S) === 'adventure' && AI.adv ? advSection(S) : '';
+    return (adv ? '<section class="card compact ai-will-card ai-adv-card">' + adv + '</section>' : '') + '<section class="card compact ai-will-card">' + row('ai-will', null, 'What do you want to do?', willLine(S) + ' · the game decides what it takes') + (AI.legacy ? row('ai-view', 'story', 'The story of the house', storyLine(S)) : '') + '</section>';
   }
   function fillN(S, t) { return AI.fill(t, W.names(S)); }
   var REASON_TEXT = { era: 'Not of this age', impossible: 'Impossible', unsupported: 'Not something your family can do in this game', manipulation: 'Set aside', unclear: 'Not clear' };
@@ -286,6 +290,53 @@
     if (v.done.length) out += '<p class="small muted" style="margin-top:6px">Earlier: ' + v.done.slice(-3).reverse().map(function (d) { return h(fillN(S, d.t)) + ' (' + d.y + ')'; }).join(' · ') + '</p>';
     return '<section class="v10-menu-section"><h3 class="v10-menu-heading">Adventures</h3><p class="small muted">Set out yourself: the AI game master writes each scene from what you choose or do.</p><div class="v10-menu-list">' + out + '</div></section>';
   }
+  /* ---------- Unlimited History (Heirs AI 9.0): the story of the house in one place, and its legacy aims ---------- */
+  var L9 = AI.legacy, END_TEXT = { done: 'reached', lapsed: 'lapsed', dropped: 'given up' }, SRC9 = { server: 'proposed by the AI chronicler', reserve: 'proposed by the game (the AI could not)', fake: 'proposed by the demo chronicler' };
+  function storyLine(S) {
+    var L = L9 && L9.state(S); if (!L) return 'Aims, adventures, works, chronicle and people';
+    var n = L.list.length;
+    return (n ? n + ' legacy aim' + (n === 1 ? '' : 's') : 'No legacy aim yet') + ' · adventures, works, chronicle and people';
+  }
+  function aimHTML(S, x, act) {
+    var h = api.h, w = L9.words(S, x);
+    return '<p class="entry"><b>' + h(w.title) + '</b><br><span class="small">' + h(w.text) + '</span><br><span class="small"><b>' + h(w.aim) + '</b> · ' + h(L9.deadline(S, x)) + ' · +' + x.rw + ' prestige</span></p>' + (act || '');
+  }
+  function legacySection(S) {
+    var h = api.h, L = L9.state(S), why = L9.canAsk(S), out = '';
+    out += L.list.length ? L.list.map(function (x) { return aimHTML(S, x); }).join('') : '<p class="small muted">No aim yet. Once a generation the chronicler proposes long aims for the house; the game decides what counts, the deadline and the reward.</p>';
+    if (L.offers && L.offers.g === S.gen && L.offers.items.length) out += row('ai-view', 'legacy', 'See the proposed aims', L.offers.items.length + ' waiting · ' + (SRC9[L.offers.src] || 'proposed'));
+    else out += row('ai-legask', null, L9.busy() ? 'Asking the chronicler…' : 'Ask the chronicler for aims', why || 'Up to three proposals; take one or two', undefined, !!why || L9.busy());
+    if (L.past.length) out += '<p class="small muted" style="margin-top:6px">Earlier: ' + L.past.slice(-4).reverse().map(function (p) { return h(AI.fill(p.t, W.names(S))) + ' (' + END_TEXT[p.end] + ', ' + p.y + ')'; }).join(' · ') + '</p>';
+    return section('Legacy aims', out);
+  }
+  function storyView(S, sheet) {
+    var h = api.h, a = AI.ensure(S), out = '<h2 id="sheet-title">The story of the house</h2><p class="v10-sheetnote">Everything the AI game master tells about House ' + h(S.house) + ', in one place: the aims that outlive one head, the adventures, the works, the chronicle and the people. The rules of the game decide every number.</p>' + msg(sheet);
+    if (!a || !AI.active(S)) return out + '<p class="warn">Switch the Living World AI on first.</p>' + api.closeBtn();
+    var style = H.time && H.time.style ? H.time.style(S) : 'strategy';
+    out += '<dl class="kv" style="margin:8px 0 14px"><dt>Generation</dt><dd>' + S.gen + ' · since ' + (S.start || '') + '</dd><dt>Way of playing</dt><dd>' + h(H.time && H.time.STYLES ? H.time.STYLES[style].name : 'Strategy') + '</dd>' +
+      (AI.SKILLS ? '<dt>Qualities</dt><dd>' + AI.SKILLS.map(function (k) { var q = AI.quality(S, k); return h(k) + ' ' + (q >= 0 ? '+' : '\u2212') + Math.abs(q); }).join(' · ') + '</dd>' : '') + '</dl>';
+    out += '<div class="v10-menu">';
+    if (L9) out += legacySection(S);
+    if (AI.adv) out += advSection(S);
+    var w = W && W.state(S);
+    if (w) out += section('Works and projects', row('ai-view', 'will', 'What do you want to do?', willLine(S)) + (w.done.length ? '<p class="small muted" style="margin-top:6px">Finished: ' + w.done.filter(function (d) { return d.st === 'done'; }).slice(-3).reverse().map(function (d) { return h(fillN(S, d.t)) + ' (' + d.y + ')'; }).join(' · ') + '</p>' : ''));
+    if (AI.world) {
+      var Wd = AI.world.state(S), last = Wd.annals[Wd.annals.length - 1], life = Wd.lives[Wd.lives.length - 1];
+      out += section('Chronicle', (last ? '<p class="entry small"><b>' + h(AI.world.read(S, last, false).t) + '</b> · ' + last.y0 + '\u2013' + last.y1 + '</p>' : '') + row('ai-view', 'annals', 'Chronicle of the world', Wd.annals.length ? Wd.annals.length + ' entries' : 'The first entry is written after ' + AI.world.LIMITS.annalYears + ' years') +
+        (life ? '<p class="entry small"><b>' + h(AI.world.read(S, life, true).t) + '</b></p>' : '') + row('ai-view', 'lives', 'Lives of the house', Wd.lives.length ? Wd.lives.length + ' written' : 'Written when a head of the house dies'));
+    }
+    var people = a.mem.people.filter(function (p) { return !p.gone; }).sort(function (x, y) { return Math.abs(y.bond) - Math.abs(x.bond); }), owed = AI.promises(S).length;
+    out += section('People', (people.length ? '<p class="small">' + people.slice(0, 4).map(function (p) { return h(p.name) + ' (' + bondWord(p.bond) + ')'; }).join(' · ') + '</p>' : '') + row('ai-view', 'people', 'People your family knows', (people.length ? people.length + ' known' : 'Nobody yet') + (owed ? ' · ' + owed + ' promise' + (owed === 1 ? '' : 's') + ' open' : '')));
+    return out + '</div>' + api.closeBtn();
+  }
+  function legacyView(S, sheet) {
+    var h = api.h, L = L9.state(S), out = '<h2 id="sheet-title">Aims for the house</h2><p class="v10-sheetnote">The chronicler proposes; the game sets the target from where your family stands, the deadline (one to three generations) and the prestige it brings. An aim not reached in time simply lapses.</p>' + msg(sheet);
+    var items = L.offers && L.offers.g === S.gen ? L.offers.items : [];
+    if (!items.length) return out + '<p class="small muted">Nothing is proposed right now.</p>' + row('ai-view', 'story', 'Back', '');
+    out += '<p class="small muted">' + h(SRC9[L.offers.src] || 'Proposed') + ' · you may hold ' + L9.LIMITS.active + ' aims at a time (now ' + L.list.length + ')</p>';
+    out += items.map(function (x) { return aimHTML(S, x, row('ai-legtake', x.id, 'Take up this aim', '', undefined, L.list.length >= L9.LIMITS.active)); }).join('');
+    return out + '<div class="sep" style="margin:14px 0"></div>' + row('ai-view', 'story', 'Back', '');
+  }
   function dropView(S, sheet) {
     var w = W.state(S), p = w && w.projects.filter(function (x) { return x.id === Number(sheet.id); })[0];
     if (!p) return '<h2 id="sheet-title">Nothing to give up</h2>' + row('ai-view', 'will', 'Back', '');
@@ -342,6 +393,7 @@
   function sheetHTML(S, sheet) {
     if (!api || !S) return '';
     var a = AI.ensure(S), v = a ? sheet.view : '';
+    if (L9 && (v === 'story' || v === 'legacy')) return v === 'story' ? storyView(S, sheet) : legacyView(S, sheet);
     if (AI.world && (v === 'annals' || v === 'lives')) return v === 'annals' ? annalsView(S, sheet) : livesView(S, sheet);
     if (W && (v === 'will' || v === 'offer' || v === 'drop')) return v === 'will' ? willView(S, sheet) : v === 'offer' ? offerView(S, sheet) : dropView(S, sheet);
     return v === 'people' ? peopleView(S, sheet) : v === 'talk' ? talkView(S, sheet) : v === 'memory' ? memoryView(S, sheet) : v === 'forget' ? forgetView(S) : v === 'log' ? logView(S, sheet) : v === 'server' ? serverView(S, sheet) : mainView(S, sheet);
@@ -395,6 +447,16 @@
     }
     if (a === 'ai-advgive') { AI.adv.give(S); api.save(); api.open(null); return; }
     if (a === 'ai-will') { open('will'); return; }
+    if (a === 'ai-legask') {
+      open('story', 'Asking the chronicler…');
+      L9.ask(S, { provider: providerName() }).then(function (r) {
+        if (!api || api.S() !== S) return;
+        api.save();
+        if (r.ok) open('legacy', r.src === 'reserve' ? 'The AI could not answer, so the game proposes these.' : ''); else if (r.why !== 'stale') open('story', r.why, true);
+      });
+      return;
+    }
+    if (a === 'ai-legtake') { var lw = L9.take(S, Number(v)); if (lw) { open('legacy', lw, true); return; } api.save(); open('story', 'The house has a new aim.'); return; }
     if (a === 'ai-close') { api.open(null); return; }
     if (a === 'ai-wish') {
       var box = document.getElementById('ai-wish'), text = box ? box.value : '';
@@ -478,5 +540,5 @@
     return { kind: kinds[name] ? name : 'general', visual: modern[name] || '' };
   }
 
-  window.HOTWAI = { attach: function (a) { api = a; }, menuRow: menuRow, lifeRow: lifeRow, advBox: advBox, sheet: sheetHTML, click: click, saved: saved, art: art, endpoint: endpoint, providerName: providerName };
+  window.HOTWAI = { attach: function (a) { api = a; }, menuRow: menuRow, lifeRow: lifeRow, storyLine: storyLine, advBox: advBox, sheet: sheetHTML, click: click, saved: saved, art: art, endpoint: endpoint, providerName: providerName };
 })();

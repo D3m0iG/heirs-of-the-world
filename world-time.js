@@ -103,7 +103,26 @@
       else { var share = Math.max(0, Math.min(YEAR, s.acts)) / YEAR; delete s.time; s.acts = Math.min(n, Math.ceil(share * n - 1e-9)); }
       return true;
     },
+    /* 9.0: three ways to play the same game. Strategy is the classic year; Life is the living calendar (with the needs of 8.0);
+       Adventure is the living calendar with adventures in front (more of them a year; they need the AI game master). Kept in s.time, so a
+       classic game carries nothing new. */
+    STYLES: {
+      strategy: { name: 'Strategy', text: 'Two actions a year: the classic game of fortune, rank and power over the centuries.' },
+      life: { name: 'Life', text: 'The living calendar: every deed takes its own time, and the head of the house has energy, hunger and spirits to look after.' },
+      adventure: { name: 'Adventure', text: 'The living calendar with adventures in front: up to four a year, told scene by scene by the AI game master, with tests of your qualities.' }
+    },
+    STYLE_ORDER: ['strategy', 'life', 'adventure'],
+    style: function (s) { return living(s) ? (s.time.style === 'adventure' ? 'adventure' : 'life') : 'strategy'; },
+    /* Changes the way of playing between years (or before the first deed of a new game); false when it cannot be changed now. */
+    setStyle: function (s, id) {
+      if (!s || s.phase !== 'year' || !T.STYLES[id]) return false;
+      if (T.style(s) === id) return true;
+      var want = id === 'strategy' ? 'classic' : 'living';
+      if ((want === 'living') !== living(s) && !T.set(s, want)) return false;
+      if (living(s)) { if (id === 'adventure') s.time.style = 'adventure'; else delete s.time.style; }
+      return true;
+    },
     /* A save read back: an unknown mode is the classic game. */
-    repair: function (s) { if (s && s.time !== undefined && !living(s)) { delete s.time; if (s.acts > classicActs(s)) s.acts = classicActs(s); } if (living(s)) { s.time.v = 1; if (s.acts > YEAR) s.acts = YEAR; } return s; }
+    repair: function (s) { if (s && s.time !== undefined && !living(s)) { delete s.time; if (s.acts > classicActs(s)) s.acts = classicActs(s); } if (living(s)) { s.time.v = 1; if (s.acts > YEAR) s.acts = YEAR; if (s.time.style !== undefined && s.time.style !== 'adventure') delete s.time.style; } return s; }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

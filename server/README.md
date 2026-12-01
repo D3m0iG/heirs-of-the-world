@@ -15,6 +15,8 @@ Status: **written and tested locally, not deployed. No AI provider has been call
 | `GET /v1/status` | `{ ok, provider, model, budget: { month, spent, cap } }` |
 | `POST /v1/events` | body `{ v: 1, n, ctx }` → `{ v: 1, events, usage: { input, output }, usd, model, budget }` |
 | `POST /v1/chronicle` | body `{ v: 1, ctx }` with `ctx.chron` (Heirs AI 4.0: `{kind:'annals', from, to, facts, family, houses}` or `{kind:'life', life}`) → `{ v: 1, chronicle, usage, usd, model, budget }` |
+| `POST /v1/adventure` | body `{ v: 1, ctx }` with `ctx.adv` (Heirs AI 6.0: the next scene of an adventure; the player's deed is screened like a wish) → `{ v: 1, adventure: { title, end, scene }, usage, usd, model, budget }` |
+| `POST /v1/legacy` | body `{ v: 1, ctx }` with `ctx.legacy.kinds` (Heirs AI 9.0: the kinds of aim the game can check now, with their ranges) → `{ v: 1, legacy: { aims }, usage, usd, model, budget }`; the game brings every target inside its range and sets the reward |
 | `POST /v1/wish` | body `{ v: 1, ctx }` with `ctx.wish.text` (Heirs AI 3.0) → `{ v: 1, wish, usage, usd, model, budget }`; a wish that reads like manipulation, a demand for gold or titles, or an impossible wish is refused with 400 and `refused: kind` before the provider is called (nothing is counted) |
 
 Headers from the game: `x-hotw-player` (anonymous id made by the browser), `x-hotw-code` (access code). Errors are `{ "error": "plain words" }` with 400, 401, 402 (limit reached), 403, 413, 429, 502 or 503 (not set up).

@@ -424,6 +424,9 @@ function modernPortraitEra(p){
           '<details class="fold fold-field free-only"><summary><b>Difficulty</b><small id="fs-diff">' + h((H.DIFF[sug.diff] || H.DIFF.normal).name) + '</small></summary><fieldset class="field"><legend>Difficulty</legend><div class="opts">' + H.DIFF_ORDER.map(function (id) {
             var D = H.DIFF[id];
             return '<input type="radio" name="diff" id="df-' + id + '" value="' + id + '"' + (sug.diff === id ? ' checked' : '') + '><label for="df-' + id + '"><b>' + h(D.name) + '</b><span>' + h(D.text) + '</span></label>'; }).join('') + '</div></fieldset></details>' +
+          (H.time && H.time.STYLE_ORDER ? '<details class="fold fold-field free-only"><summary><b>How you play</b><small id="fs-style">' + h(H.time.STYLES[sug.style || 'strategy'].name) + '</small></summary><fieldset class="field"><legend>How you play</legend><div class="opts">' + H.time.STYLE_ORDER.map(function (id) {
+            var St = H.time.STYLES[id];
+            return '<input type="radio" name="style" id="st-' + id + '" value="' + id + '"' + ((sug.style || 'strategy') === id ? ' checked' : '') + '><label for="st-' + id + '"><b>' + h(St.name) + '</b><span>' + h(St.text) + (id === 'adventure' ? ' Switch the Living World AI on in the Menu for adventures.' : '') + '</span></label>'; }).join('') + '</div><p class="note">You can change it later in the Menu.</p></fieldset></details>' : '') +
           '<div class="free-only">' + perkFields() + '</div>' +
           '<div class="card" style="border-color:#a68b55;padding:12px"><p class="tag">Your legacy starts here</p><p id="dynasty-preview" aria-live="polite" style="font-weight:600">'+h(dynastyPreview())+'</p><p class="small muted">Careers unlock as the ages advance. Modern political systems are still in development.</p></div>' +
           '<p class="form-error" id="start-error" role="alert" hidden></p>' +
@@ -1497,7 +1500,7 @@ function modernPortraitEra(p){
       '<div class="v10-menu">' +
       /* 0.8.1: the AI edition puts its game master first */
       (window.HOTWAI ? '<section class="v10-menu-section"><h3 class="v10-menu-heading">Game master</h3><div class="v10-menu-list">' + window.HOTWAI.menuRow(S) + '</div></section>' : '') +
-      (H.time ? '<section class="v10-menu-section"><h3 class="v10-menu-heading">Time</h3><div class="v10-menu-list"><button type="button" class="row" data-a="timemode"' + (S.phase === 'year' ? '' : ' disabled') + '><span class="rt"><span class="rn">Calendar: ' + (liv() ? 'living (days)' : 'classic (two actions a year)') + '</span><span class="rd">' + (liv() ? 'Every deed takes its own time; the year has 365 days. Tap to go back to two actions a year.' : 'Tap for the living calendar: every deed takes its own time, from a day to half a year.') + '</span></span><span class="go">›</span></button></div></section>' : '') +
+      (H.time ? '<section class="v10-menu-section"><h3 class="v10-menu-heading">How you play</h3><div class="v10-menu-list">' + (H.time.STYLE_ORDER || []).map(function (id) { var St = H.time.STYLES[id], on = H.time.style(S) === id, needAI = id === 'adventure' && !(window.HOTWAI && H.ai && H.ai.active(S)); return '<button type="button" class="row" data-a="style" data-v="' + id + '" aria-pressed="' + on + '"' + (S.phase === 'year' ? '' : ' disabled') + '><span class="rt"><span class="rn">' + h(St.name) + '</span><span class="rd">' + h(St.text + (needAI ? ' Adventures need the Living World AI on (Game master, below).' : '')) + '</span></span><span class="go" aria-hidden="true">' + (on ? '✓' : '') + '</span></button>'; }).join('') + '</div><p class="note">The same game and the same save: switch between years whenever you like.</p></section>' : '') +
       '<section class="v10-menu-section"><h3 class="v10-menu-heading">Campaign</h3><div class="v10-menu-list">' +
       '<button type="button" class="row" data-a="goals"><span class="rt"><span class="rn">Goals</span><span class="rd">Three aims for this generation</span></span><span class="go">›</span></button>' +
       '<button type="button" class="row" data-a="v9toggle"><span class="rt"><span class="rn">Annual reviews: '+(S.v9SkipReview?'off':'on')+'</span><span class="rd">Show the review after each year; latest remains in the chronicle</span></span><span class="go">›</span></button>' +
@@ -1584,6 +1587,7 @@ function modernPortraitEra(p){
     if (a === 'tab') { tab = v; render(); window.scrollTo(0, 0); return; }
     if (a === 'year') { pass(); return; }
     if (a === 'twait') { if (H.time && H.time.wait(S, v)) { save(); render(); } return; }
+    if (a === 'style') { if (H.time && H.time.setStyle && H.time.setStyle(S, v)) save(); sheet = { type: 'menu' }; render(); return; }
     if (a === 'timemode') { if (H.time && H.time.set(S, liv() ? 'classic' : 'living')) { save(); } sheet = { type: 'menu' }; render(); return; }
     if(a==='v9toggle'){S.v9SkipReview=!S.v9SkipReview;S.v9Unread=false;save();sheet={type:'menu'};render();return;}
     if(a==='v9dismiss'){S.v9Unread=false;sheet=null;save();render();return;}
@@ -1730,6 +1734,7 @@ function modernPortraitEra(p){
     if(!daily && geoCountry!=='legacy'){opts.history=worldHistory;if(worldHistory==='unique')opts.worldSeed=worldSeed;opts.geography=H.geo.create(geoCountry,geoBirth);if(!opts.geography){var q=document.getElementById('geo-query');startError(q&&q.value.trim()?'No birthplace matches your search. Clear the search, or pick another country.':'Choose a birthplace for your dynasty first.',q&&q.value.trim()?'geo-query':'geo-birth');return;}}
     startError('');
     S = H.newGame(opts); worldSeed = rollWorld();
+    var stl = document.querySelector('input[name="style"]:checked'); if (!daily && stl && H.time && H.time.setStyle) { sug.style = stl.value; H.time.setStyle(S, stl.value); }
     mark = S.n - 1; tab = 'life';
     save(); render(); window.scrollTo(0, 0);
   });
@@ -1746,6 +1751,7 @@ function modernPortraitEra(p){
     if(n==='geo-birth'){geoBirth=ev.target.value;refreshCareers();refreshWorld();return;}
     if(n==='hist'){worldHistory=ev.target.value==='recorded'?'recorded':'unique';refreshWorld();return;}
     if (n === 'career') {startCareer=ev.target.value;return;}
+    if (n === 'style' && H.time && H.time.STYLES[ev.target.value]) { sug.style = ev.target.value; var fst = document.getElementById('fs-style'); if (fst) fst.textContent = H.time.STYLES[sug.style].name; return; }
     if (n === 'origin' || n === 'diff') { sug[n] = ev.target.value; refreshCareers(); var sd2 = document.getElementById('fs-diff'); if (sd2) sd2.textContent = (H.DIFF[sug.diff] || H.DIFF.normal).name; return; }
     if (n === 'scn') { sug.scenario = ev.target.value; refreshCareers(); refreshWorld(); return; }
     if (n === 'mode') { sug.mode = ev.target.value; var fm = document.getElementById('f-start'); if (fm) fm.classList.toggle('daily', sug.mode === 'daily'); refreshWorld(); return; }
