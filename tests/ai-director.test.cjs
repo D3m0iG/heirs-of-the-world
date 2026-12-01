@@ -75,7 +75,8 @@ const good=()=>({title:'A quiet offer',text:'A neighbour in {place} offers House
   bad('a time already past',r=>{r.from=dev-200;r.to=dev-100;},'already passed');
   bad('a time too far ahead',r=>{r.from=dev+300;r.to=dev+400;},'too far');
   bad('a telephone in the Age of Empire',r=>{r.text='A telephone rings in {place}.';r.to=dev+20;},'does not exist');
-  bad('a bond with nobody',r=>{r.options[0].effects=[e('bond',G,'small')];},'person');
+  {const r=good();r.options[0].effects=[e('bond',G,'small'),e('gold',G,'small')];const v=H.ai.validate(s,[r]);
+   ok(v.events.length===1&&v.events[0].options[0].effects.length===1&&v.events[0].options[0].effects[0].what==='gold','a bond effect with nobody to bond with is dropped; the rest of the story is kept');}
   bad('a person the family never met',r=>{r.person={id:4242};},'never met');
   bad('a {person} who is not defined',r=>{r.text='{person} knocks at the door.';},'does not define');
   bad('trades that do not exist',r=>{r.needs={trades:['wizard']};},'trades');

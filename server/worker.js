@@ -69,7 +69,7 @@ export function systemPrompt() {
     '- Never write amounts of gold, prestige or health. You choose sizes; the engine rolls the numbers and shows them to the player.',
     '- No option may be a free gift: a large gain needs a cost or a real risk, and the bad outcome of a risk must be worse than the good one.',
     '- At least one option must have no cost, so a poor household can always answer.',
-    '- "xp" can only be gained. "rival" changes the standing with a rival house (use {rival} in the text). "bond" changes the standing with the event\'s person, so it needs "person".',
+    '- "xp" can only be gained. "rival" changes the standing with a rival house (use {rival} in the text). "bond" changes the standing with the event\'s person, so it needs "person". An event without a "person" must never have a "bond" effect.',
     '- An effect may appear once per outcome.',
     `- Do not write the names of the player's character, house or spouse: write ${RULES.placeholders.map(p => '{' + p + '}').join(', ')} and the engine fills them in. No other braces.`,
     '- No links, no markup, no lists inside strings. English only.',

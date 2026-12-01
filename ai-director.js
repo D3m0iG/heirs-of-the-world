@@ -265,7 +265,7 @@
       if (e.dir !== 'gain' && e.dir !== 'loss') return 'an effect needs dir "gain" or "loss"';
       if (SIZES.indexOf(e.size) < 0) return 'an effect needs size small, medium or large';
       if (e.what === 'xp' && e.dir === 'loss') return 'skill cannot be taken away';
-      if (e.what === 'bond' && !hasPerson) return 'a bond effect needs a person in the event';
+      if (e.what === 'bond' && !hasPerson) { flags.droppedBond = true; continue; }   // nobody to change the standing with: drop this one effect, keep the story
       if (seen[e.what]) return 'the same effect twice in one outcome';
       seen[e.what] = true;
       if (e.what === 'rival') flags.rival = true;
