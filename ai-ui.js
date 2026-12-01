@@ -195,7 +195,7 @@
     }
     if (a === 'ai-server-save') {
       var e = document.getElementById('ai-endpoint'), c = document.getElementById('ai-code');
-      var raw = e ? e.value.trim() : ''; ls('endpoint', raw); ls('code', c ? c.value.trim().slice(0, 80) : '');
+      var raw = e ? e.value.trim() : ''; lastFail = 0; ls('endpoint', raw); ls('code', c ? c.value.trim().slice(0, 80) : '');
       if (raw && !endpoint()) { ls('endpoint', ''); open('server', 'That address is not valid. It must start with https://', true); return; }
       open('server', raw ? 'Saved in this browser.' : 'Server address cleared. The demo provider is used.');
       return;
