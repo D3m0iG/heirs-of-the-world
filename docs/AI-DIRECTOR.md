@@ -1,4 +1,4 @@
-# AI Director — how it works (Beta 0.9.0, Heirs AI 1.0)
+# AI Director — how it works (Beta 0.10.0, Heirs AI 2.0)
 
 Branch `ai-director`. Plan and status: `docs/AI-ROADMAP.md`. Server: `server/README.md`.
 
@@ -102,6 +102,13 @@ Only stories that can appear now count as ready (`H.ai.live`): a story waiting f
 - **Demo provider.** Tells a generic chapter ("the matter comes back to your door") for an open story, so the path is tested without money.
 - **Re-checking at the moment of showing.** An event keeps the years it makes sense in; a word from another age narrows them (a story about serfs ends in 1799). `fits` and `usable` check those years every time, so an event made for one age is never shown in another, even from a save that carries it.
 
+## Living characters (Heirs AI 2.0)
+- **A person** (`s.ai.mem.people[]`) may now hold: `traits` (one or two of `TRAITS`), `wants` (a wish), `secret` `{ t, known }`, `rank` (0–4, the household's scale), `kin` `{ id, rel }` (a tie to another known person, `rel` from `KIN`) and `notes` (up to six, written by the engine each time an event with that person is answered). All optional; set when the AI introduces the person (an old character may be given traits once).
+- **Promises** (`s.ai.mem.promises[]`, at most 12): `{ id, p, t, by: 'you'|'them', y, due, st: 'open'|'kept'|'broken'|'void' }`. An option with `promise` opens one when chosen (and does not go badly); one with `keeps` settles an open promise of the event's person; one with `reveal` makes that person's secret known. Each year (`tidy`): a promise to someone gone becomes `void`; an open promise past its year is `broken`. A broken word of the family costs 20 bond, is written in the chronicle, in the person's notes and in the family's memory; a kept word earns 10 bond.
+- **What is sent**: each living person with nature, wish, rank, tie, secret and whether it is known; the last two notes of the six the family dealt with most recently (only with memory on); open promises. The prompt says a person knows only their own notes and common talk, and that an unknown secret may be hinted at, never stated, unless an option reveals it.
+- **Conversations**: `H.ai.canTalk(s, id, topic)` and `H.ai.talk(s, id, topic, { provider })`. Topics: `news`, `favour`, `deal`, `mend` (only with bad blood), `remind` (only when the person owes a promise). A conversation asks for one event with that person (`ctx.talk`), validates it with extra rules, and shows it at once as a deed (`act: true`): it uses one action, does not end the year, once per person per year, at most three a year. If the provider fails, the money limit is reached or the answer breaks the rules, `H.ai.reserve.talk` tells a plain one. Conversations do not count towards the quiet years between random AI events.
+- **Extra rules** (refused with a reason): unknown traits or ties; a tie to someone never met or gone; a promise with no person or not made by "you" or "them"; settling a promise that does not exist or concerns someone else; revealing a secret nobody keeps; a large gain from someone two or more ranks above the household; something for free from someone with bond below −30; in a conversation, another person than the one spoken to, a bargain where nothing is given in return, a reminder that cannot settle the promise.
+
 ## Asking for stories
 `H.ai.request(s, { provider, n })` resolves with a short report and never rejects. It asks for up to 6 when fewer than 3 usable stories wait, validates, stores, logs. If the provider fails, answers nothing usable, is unknown, or the monthly limit is reached, three reserve stories are stored instead. One request at a time; an answer for a game that was replaced meanwhile is thrown away. In the browser `ai-ui.js` calls it after a save, at most once per game year, and waits a minute after a server failure.
 
@@ -119,14 +126,15 @@ Written by the engine only: one `choice` note per AI event answered ("title: wha
 The demo provider is free. A paid provider's cost (`usd` in its answer, computed by the server from the provider's own token counts) is added to `s.ai.spent`; when the month's total reaches the player's limit (1, 2, 5, 10, 20 or 50 dollars, default 5) no paid request is sent. This is the game's own guard; the server enforces its limits independently, and the provider's own spending limit should be set as the last line.
 
 ## Tests and checks
-- `node tests/ai-director.test.cjs` — 1,944 assertions: AI off = same game (six ages, and against the engine loaded without the AI files); validator (every reserve story in every age, more than 30 kinds of bad proposal); engine-owned numbers; six 90-year campaigns with the demo provider; memory, people, succession, expiry, repair of damaged and doctored saves; spending, failure, stale answers; privacy; daily challenge.
-- `node tests/ai-server.test.cjs` — 138 assertions on the Worker's code in Node (in-memory storage, stubbed `fetch`).
+- `node tests/ai-director.test.cjs` — 1,990 assertions: AI off = same game (six ages, and against the engine loaded without the AI files); validator (every reserve story in every age, more than 30 kinds of bad proposal); engine-owned numbers; six 90-year campaigns with the demo provider; memory, people, succession, expiry, repair of damaged and doctored saves; spending, failure, stale answers; privacy; daily challenge.
+- `node tests/ai-server.test.cjs` — 161 assertions on the Worker's code in Node (in-memory storage, stubbed `fetch`).
 - `node tools/qa/ai.cjs` — 39 checks in Chrome by clicking only, including the game server path against the Worker's code on localhost (needs Playwright).
 - The whole suite: `node tests/run-all.cjs`.
 
-## Known limits (0.9.0)
+## Known limits (0.10.0)
 - Real invention goes through the game server (Haiku 5.5 so far); the demo provider tells hand-written stories. Real answers are not guaranteed: about 1 story in 10 is still refused by the balance rules, and one request in a hundred can take longer than 20 seconds (the game then uses reserve stories).
 - The anachronism list is short and only catches obvious words. In "historical" mode the prompt also asks the model to stay in its age; that is a request, not a guarantee.
+- Conversations are chosen from five topics; free typed dialogue is part of Heirs AI 3.0 (free actions), where protection against manipulation belongs. The family's own members (spouse, children) are not AI characters: their names stay private and the engine owns them.
 - A story runs at most three events and stays inside one head of house; stories across generations, conversations, free actions and a living world are later milestones (`docs/AI-ROADMAP.md`). A chapter's text depends on the model remembering what the note said; the note is short.
 - Reserve stories repeat their patterns after roughly a dozen events for one household.
 - Not checked: real phones, Safari, Firefox, screen readers. (Checked in headless Chrome: `tools/qa/ai.cjs`, `tools/qa/journey.cjs`, and `tools/qa/offline.cjs` both fresh and as an update from Beta 0.8.0.)
