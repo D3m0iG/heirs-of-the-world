@@ -104,7 +104,7 @@
   /* { ev, title, end } or { why }. The scene must fit the household now (no waiting for a later year or an invention). */
   function check(s, raw, cur) {
     var r = parse(raw); if (!r) return { why: 'the answer holds no scene' };
-    var sc = r.scene; if (sc.from === undefined) sc.from = H.dy(s); if (sc.to === undefined) sc.to = H.dy(s) + 10;
+    var sc = r.scene; sc.from = H.dy(s); sc.to = H.dy(s) + 10;      /* a scene happens now: its years are the game's (0.17.0: real scenes gave calendar years and were refused) */
     delete sc.continues; delete sc.needs;
     var v = ai.validate(s, [sc], null, { scene: true }); if (!v.events.length) return { why: v.rejected[0] ? v.rejected[0].why : 'the scene was refused' };
     var ev = v.events[0], dev = H.dy(s);

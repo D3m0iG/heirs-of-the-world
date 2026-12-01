@@ -125,5 +125,10 @@ module.exports={fresh,on,playOut,scene};
   ok(tested&&s3.notices.some(x=>x.type==='dice'),'adventure scenes can be decided by the die');
   H.setRng(H.seeded(1));
 }
+// 0.17.0: a scene happens now, whatever years the game master wrote on it
+{
+  const H=load(),s=on(H,'empire',99);const v=H.ai.adv.check(s,{end:false,scene:scene({from:s.year+300,to:s.year+340})},{at:0,title:'x'});
+  ok(v.ev&&v.ev.from===H.dy(s),'a scene with other years is taken as happening now');
+}
 console.log(n+' assertions passed (AI off; costs and limits; a whole adventure; own deeds; hostile game masters; saves; long games; tests with a die)');
 })().catch(e=>{console.error(e);process.exit(1);});
