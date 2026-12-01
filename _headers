@@ -1,0 +1,3 @@
+/reset-site.txt
+  Clear-Site-Data: "storage"
+  Cache-Control: no-store

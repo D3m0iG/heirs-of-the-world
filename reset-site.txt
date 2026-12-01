@@ -1,0 +1,1 @@
+This address clears the stored data and the service worker of this site (Clear-Site-Data header, see _headers). Open it only if the game shows an error page.
