@@ -6,8 +6,10 @@ const KNOWN = new Set(FILES.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener('install', event => {event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(url=>url.startsWith('./assets/img/')?new Request(url):new Request(url,{cache:'reload'})))));});
 self.addEventListener('message', event=>{if(event.data && event.data.type==='ACTIVATE_UPDATE') self.skipWaiting();});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{for(const key of await caches.keys()) if(key.startsWith(PREFIX)&&key!==CACHE) await caches.delete(key); await self.clients.claim();})());});
+/* Some hosts (Cloudflare Pages) redirect /index.html to /. A redirected response cannot answer a page navigation (the browser shows an error page), so hand out a plain copy. */
+function plain(r){return r.redirected?r.blob().then(b=>new Response(b,{status:200,statusText:'OK',headers:r.headers})):r;}
 self.addEventListener('fetch',event=>{
  if(event.request.method!=='GET'||new URL(event.request.url).origin!==self.location.origin) return;
- if(event.request.mode==='navigate'){event.respondWith(caches.open(CACHE).then(cache=>cache.match('./index.html')).then(r=>r||fetch(event.request)));return;}
+ if(event.request.mode==='navigate'){event.respondWith(caches.open(CACHE).then(cache=>cache.match('./index.html')).then(r=>r?plain(r):fetch(event.request)));return;}
  if(KNOWN.has(event.request.url)) event.respondWith(caches.open(CACHE).then(cache=>cache.match(event.request)).then(r=>r||fetch(event.request)));
 });
