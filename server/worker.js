@@ -51,7 +51,7 @@ export function systemPrompt() {
     `  "text": string, at most ${L.text} characters, second person ("you"), present tense, no outcome yet,`,
     `  "kind": one of ${JSON.stringify(RULES.kinds)},`,
     `  "art": optional, one of ${JSON.stringify(RULES.arts)} (the only pictures the game has; choose one only when it truly shows the scene, e.g. "crown" is a coronation at court and "war" a battle; otherwise leave it out),`,
-    '  "from": first year in which the event makes sense, "to": last year (development years; keep them within a few decades of "dev" in the request),',
+    '  "from": first year in which the event makes sense, "to": last year (development years). Unless the event truly belongs to a later time, make it available from "dev" itself and keep it open for 15 to 40 years after it, so it does not wait or expire unseen,',
     '  "needs": optional object; any of "spouse": true|false, "child": true|false (a child under 16), "adultChild": true|false, "minRank": 0-4, "maxRank": 0-4, "trades": [trade ids from the request],',
     `  "person": optional; either {"name": string (at most ${L.personName}), "role": string (at most ${L.personRole})} for someone new, or {"id": number} for someone listed under "people" in the request,`,
     '  "continues": optional number, the id of a story listed under "threads" in the request (see Writing),',

@@ -287,6 +287,11 @@ const good=()=>({title:'A quiet offer',text:'A neighbour in {place} offers House
   ok(z.ai.mem.facts.every(f=>f.id===undefined||(f.id>0&&f.id%1===0&&f.c>=1&&f.c<=L.chapters)),'doctored note ids are cleaned');ok(z.ai.seq>z.ai.mem.facts.reduce((m,f)=>Math.max(m,f.id||0),0),'and new ids never collide with old ones');
   const old=clone(d);old.ai.mem.facts.forEach(f=>{delete f.id;delete f.th;delete f.c;});old.ai.q=[];H.ai.ensure(old);
   ok(H.ai.threads(old).length===0&&!H.checkImport(clone(old)),'a save from before stories could continue loads, with no story open');
+  // a queue full of stories that do not suit the household now must not stop the game asking for more
+  const q=fresh(H,'empire',28);H.ai.enable(q,true);const dq=H.dy(q);
+  for(let i=0;i<L.queue;i++){const r=good();r.title='Far off story '+i;r.from=dq+40;r.to=dq+70;H.ai.enqueue(q,H.ai.validate(q,[r]).events,'test');}
+  ok(q.ai.q.length===L.queue&&H.ai.live(q)===0&&H.ai.wantsRefill(q),'twelve stories that wait for a later year do not count as ready, and more are wanted');
+  const rr=await H.ai.request(q);ok(rr.ok&&rr.added>0&&H.ai.live(q)>0&&q.ai.q.length<=L.queue,'the oldest of them make room and a new batch arrives ('+rr.added+' stories)');
   // an event made for one age cannot appear in another
   const early=good();early.title='The lord\'s serfs';early.text='The serfs of {place} ask House {house} for help.';early.from=1400;early.to=2200;
   const es=fresh(H,'empire',26);H.ai.enable(es,true);const ve=H.ai.validate(es,[early]).events;ok(ve.length===1&&ve[0].to===1799,'a story about serfs is limited to the ages that had them');

@@ -617,7 +617,18 @@
     note(s, { src: 'reserve', ok: added > 0, n: added, rej: v.rejected.length, why: why || '' });
     return added;
   }
-  function live(s) { var a = s.ai; return a.q.filter(function (e) { return usable(s, e); }).length; }
+  /* Stories that could appear now. Stories that wait for a later year or for another household do not count: they must not stop the game asking for more. */
+  function live(s) { var a = s.ai; return a.q.filter(function (e) { return fits(s, e); }).length; }
+  /* When the queue is nearly full of stories that do not suit the household now, the oldest of those make room for a new batch. */
+  function makeRoom(s, want) {
+    var a = s.ai;
+    while (a.q.length > LIMITS.queue - want) {
+      var drop = -1;
+      for (var i = 0; i < a.q.length; i++) if (!fits(s, a.q[i]) && !(a.q[i].continues !== undefined && usable(s, a.q[i]))) { drop = i; break; }
+      if (drop < 0) break;
+      a.q.splice(drop, 1);
+    }
+  }
   function wantsRefill(s) { return active(s) && !!ensure(s) && !flight && live(s) < LIMITS.low; }
 
   var flight = null;      // the s.ai a request is running for (never saved)
@@ -628,7 +639,7 @@
     var a = ensure(s);
     if (!active(s) || !a) return Promise.resolve({ ok: false, why: 'off', added: 0 });
     if (flight) return Promise.resolve({ ok: false, why: 'busy', added: 0 });
-    tidy(s);
+    tidy(s); makeRoom(s, Math.min(opts.n || LIMITS.ask, LIMITS.queue));
     var room = LIMITS.queue - a.q.length, n = Math.min(opts.n || LIMITS.ask, room);
     if (n <= 0) return Promise.resolve({ ok: true, why: 'full', added: 0 });
     var name = opts.provider || ai.provider, P = ai.providers[name];

@@ -1,4 +1,4 @@
-# AI Director — how it works (Beta 0.8.1)
+# AI Director — how it works (Beta 0.9.0, Heirs AI 1.0)
 
 Branch `ai-director`. Plan and status: `docs/AI-ROADMAP.md`. Server: `server/README.md`.
 
@@ -90,7 +90,17 @@ Each year, after the engine's own queue is built (`H.hooks.events`): if the AI i
 | high | 0.38 | 1 | 3–4 years |
 | veryhigh | 0.55 | 0 | 2 years |
 
-A waiting story is dropped after 40 years, when its last year has passed, when its person is no longer alive, or (personal, work, family and proposal stories) when the head of the house changes. `ai.event` is registered non-enumerable in `H.EVENTS`, so the engine's own random pick never sees it.
+Only stories that can appear now count as ready (`H.ai.live`): a story waiting for a later year or another household does not stop the game asking for more, and when the queue is nearly full of such stories the oldest make room for a new batch. A waiting story is dropped after 40 years, when its last year has passed, when its person is no longer alive, or (personal, work, family and proposal stories) when the head of the house changes. `ai.event` is registered non-enumerable in `H.EVENTS`, so the engine's own random pick never sees it.
+
+## Stories that continue (Heirs AI 1.0)
+- **Opening a story.** When the player picks an option that carries `remember` and it does not go badly, the engine writes a `fact` note. That note gets an id and is *open* (`id`, `th: 1`, `c: 1` in `s.ai.mem.facts`). The model is encouraged to give `remember` to options that start something that could come back (a promise, a debt, a rivalry, a stranger who may return).
+- **Offering it.** `H.ai.context` sends the open stories of the current head of house as `threads: [{ id, note }]` (at most 4, newest first kept). Notes keep `{name}`, `{house}`, `{spouse}` as blanks like all memory.
+- **Writing the next chapter.** An event may carry `continues: <id>`. The validator refuses an id that is not an open story of this house ("it continues a story the family does not have") and a second chapter for a story that already has one waiting or in the same answer ("another story already continues it"). A chapter is bound to the head of house.
+- **Showing it.** A chapter fits only in a year after its story began, and `ready` picks a chapter before a story that stands alone. If its story closes while it waits, it is dropped.
+- **Closing.** Playing the chapter closes the open note. If the option it carries `remember` and does not go badly, that opens the next note one chapter further. A story has at most `LIMITS.chapters` (3) events; it also closes after `LIMITS.threadLife` (25) years, when memory is switched off (no notes are kept), and the chapters of a house are dropped when the head of the house changes.
+- **Saves.** `id`, `th` and `c` are optional; saves from before 0.9.0 load with no story open. Doctored values are cleaned when the save is read (`ensure`), and a waiting chapter with a bad `continues` is removed.
+- **Demo provider.** Tells a generic chapter ("the matter comes back to your door") for an open story, so the path is tested without money.
+- **Re-checking at the moment of showing.** An event keeps the years it makes sense in; a word from another age narrows them (a story about serfs ends in 1799). `fits` and `usable` check those years every time, so an event made for one age is never shown in another, even from a save that carries it.
 
 ## Asking for stories
 `H.ai.request(s, { provider, n })` resolves with a short report and never rejects. It asks for up to 6 when fewer than 3 usable stories wait, validates, stores, logs. If the provider fails, answers nothing usable, is unknown, or the monthly limit is reached, three reserve stories are stored instead. One request at a time; an answer for a game that was replaced meanwhile is thrown away. In the browser `ai-ui.js` calls it after a save, at most once per game year, and waits a minute after a server failure.
@@ -98,7 +108,7 @@ A waiting story is dropped after 40 years, when its last year has passed, when i
 Providers: `H.ai.providers.fake` (demo: built in, no network, no cost, answers the way a model would, with token counts and an estimate at `SIM_PRICE`), `H.ai.providers.server` (the Worker, added by `ai-ui.js`). A provider is `{ paid, label, request(ctx, n) → Promise<{ text | events, usage: { input, output }, usd, model }> }`.
 
 ## What is sent (`H.ai.context`)
-Year and development year, age (era), country, town, world type, story setting; the head's age, sex, trade, rank, health band, wealth band, generation; whether there is a spouse and the children's ages; regime, office, war, occupation; rival houses (game-made names); trades that exist now; people the family met through the AI; the last 12 memory notes; titles to avoid. About 2,000 characters.
+Year and development year, age (era), country, town, world type, story setting; the head's age, sex, trade, rank, health band, wealth band, generation; whether there is a spouse and the children's ages; regime, office, war, occupation; rival houses (game-made names); trades that exist now; people the family met through the AI; the last 12 memory notes; the open stories (id and note); titles to avoid. About 2,000 characters.
 
 Never sent: the character's name, the house name, the spouse's name. Memory notes keep them as `{name}`, `{house}`, `{spouse}`; `H.ai.recall` writes them back for the player. Tested in part G.
 
@@ -109,14 +119,14 @@ Written by the engine only: one `choice` note per AI event answered ("title: wha
 The demo provider is free. A paid provider's cost (`usd` in its answer, computed by the server from the provider's own token counts) is added to `s.ai.spent`; when the month's total reaches the player's limit (1, 2, 5, 10, 20 or 50 dollars, default 5) no paid request is sent. This is the game's own guard; the server enforces its limits independently, and the provider's own spending limit should be set as the last line.
 
 ## Tests and checks
-- `node tests/ai-director.test.cjs` — 1,911 assertions: AI off = same game (six ages, and against the engine loaded without the AI files); validator (every reserve story in every age, more than 30 kinds of bad proposal); engine-owned numbers; six 90-year campaigns with the demo provider; memory, people, succession, expiry, repair of damaged and doctored saves; spending, failure, stale answers; privacy; daily challenge.
-- `node tests/ai-server.test.cjs` — 133 assertions on the Worker's code in Node (in-memory storage, stubbed `fetch`).
+- `node tests/ai-director.test.cjs` — 1,943 assertions: AI off = same game (six ages, and against the engine loaded without the AI files); validator (every reserve story in every age, more than 30 kinds of bad proposal); engine-owned numbers; six 90-year campaigns with the demo provider; memory, people, succession, expiry, repair of damaged and doctored saves; spending, failure, stale answers; privacy; daily challenge.
+- `node tests/ai-server.test.cjs` — 138 assertions on the Worker's code in Node (in-memory storage, stubbed `fetch`).
 - `node tools/qa/ai.cjs` — 39 checks in Chrome by clicking only, including the game server path against the Worker's code on localhost (needs Playwright).
 - The whole suite: `node tests/run-all.cjs`.
 
-## Known limits (0.8.1)
-- No real AI model has answered yet: no key, no spending authorised. The demo provider tells hand-written stories; real invention starts with the server.
+## Known limits (0.9.0)
+- Real invention goes through the game server (Haiku 5.5 so far); the demo provider tells hand-written stories. Real answers are not guaranteed: about 1 story in 10 is still refused by the balance rules, and one request in a hundred can take longer than 20 seconds (the game then uses reserve stories).
 - The anachronism list is short and only catches obvious words. In "historical" mode the prompt also asks the model to stay in its age; that is a request, not a guarantee.
-- Stories are single events. Stories that continue over several events, conversations, free actions and a living world are later milestones (`docs/AI-ROADMAP.md`).
+- A story runs at most three events and stays inside one head of house; stories across generations, conversations, free actions and a living world are later milestones (`docs/AI-ROADMAP.md`). A chapter's text depends on the model remembering what the note said; the note is short.
 - Reserve stories repeat their patterns after roughly a dozen events for one household.
 - Not checked: real phones, Safari, Firefox, screen readers. (Checked in headless Chrome: `tools/qa/ai.cjs`, `tools/qa/journey.cjs`, and `tools/qa/offline.cjs` both fresh and as an update from Beta 0.8.0.)
