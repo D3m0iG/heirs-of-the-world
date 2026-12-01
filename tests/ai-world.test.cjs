@@ -81,6 +81,7 @@ const annals=(over)=>Object.assign({title:'Years of change',text:'Between the ye
   bad('a brace the engine cannot fill',annals({text:'House {rival} rose.'}),job,'text');
   bad('a year that has not come',annals({text:'In '+(s.year+5)+' a great fair was held.'}),job,'not come yet');
   bad('a year far before the period',annals({text:'Since the year 1050 the house has stood.'}),job,'outside its period');
+  ok(V.validate(s,annals({text:'The monarchy had ruled since 1050, and still did.'}),Object.assign({since:1050},job)).entry,'the year the regime began (sent with the request) may be named (seen from the real model)');
   bad('something from a later age',annals({text:'Many people bought a television.'}),job,'does not exist yet');
   const s2=clone(s);delete s2.technology.discovered.rail;bad('an invention this world has not made',annals({text:'A railway reached {place}.'}),Object.assign({},job),'not discovered');
   ok(!V.validate(s2,annals({text:'A railway reached {place}.'}),job).entry,'(checked in the world without railways)');

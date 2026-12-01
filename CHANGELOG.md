@@ -1,5 +1,12 @@
 # Changelog
 
+## Beta 0.12.1 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Living World, fixes from the first real test
+
+- **Found with the real model and fixed**: (1) answers were cut at 1,200 output tokens and lost; the chronicle now asks for 80 to 140 words and allows 2,000 tokens. (2) Line breaks inside a JSON string (paragraphs) made answers unreadable; the server and the game now read them as spaces, and the prompt asks for one paragraph. (3) Straight quotation marks inside the prose broke the JSON; the server now reads a chronicle answer by its keys when that happens (the game still checks it), and the prompt asks for single quotes. (4) An entry was refused for naming the year its country's regime began, which the game itself sends; that year is now allowed. (5) In annals the spouse of the head is named; in a life the spouse is spoken of without a name.
+- **Chronicle screen**: the aim of each rival house is readable (it was pale text on parchment).
+- **Server**: when a chronicle answer cannot be read, the server says how long it was and whether it was cut (no text of the model is passed on).
+- **Tests**: `tests/ai-world.test.cjs` 162 assertions, `tests/ai-server.test.cjs` 228.
+
 ## Beta 0.12.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 4.0: Living World
 
 - **The AI as narrator of the world, not its ruler**: the game's simulation already runs the world without the player (regimes of 27 states, treaties and conflicts, inventions, towns, rival houses). The AI now reads what the engine recorded and puts it into words; it decides nothing.
@@ -13,6 +20,9 @@
 - **Prepared for Living Time (a planned 5.0), not implemented**: every AI feature now asks one small time layer (`H.ai.time`) instead of reading the year and the two actions itself: when something happened (memory notes, people's notes and promises now carry a date, year and season, ready for months and days), the span of "once per…" limits, whether the head can act and what a deed costs. An AI event may carry a duration (moment, days, weeks, months, seasons, years), validated and stored. A test swaps the layer for an hours budget and seasons, and conversations, wishes and projects follow without a change to their code. Saves from 0.11 load unchanged.
 - **Server**: new endpoint `POST /v1/chronicle` with its own prompt and an output limit of 1,200 tokens; the same limits as events and wishes.
 - **With the AI off** nothing of this exists or runs; the game is still Beta 0.7.1.
+- **Real results (Haiku 5.5, live server, 2026-12-01)**: four 60- to 100-year games played in the live page (events from the demo provider to save money, annals and lives from the model). First run: 8 of 14 texts accepted, 6 lost to the two reading problems fixed in 0.12.1. After the fixes: 13 of 14 accepted in two games (a recorded world from 1700, a world of its own from 1000), then 3 of 4 in a third (the refusal, for the year a regime began, is also fixed). The lives count the family exactly as the game does (for example "three children, two daughters and a son, and two grandchildren", the heir a daughter named by the game), and the annals keep to the engine's own history, including its alternative history (Portugal becoming a republic in 1763 in that world). Rival houses got a nature and an aim from the model ("ambitious, cunning: to grow its trade in Sacavém and beyond"). About 0.0008 US dollars per text; all 4.0 tests together about 0.03 dollars. The Chronicle of the world and Lives of the house screens were opened by clicking in the live game.
+- **Four centuries measured (demo provider, three worlds)**: after 400 years the AI part of the save is 29 to 32 KB (the whole save 119 to 164 KB, most of it the game itself), with 15 annals and 14 to 16 lives; each century took 0.4 to 0.6 seconds to play, the same at the end as at the start.
+- **Tests**: `tests/ai-world.test.cjs` (new, 160 assertions), `tests/ai-server.test.cjs` 224 (22 new), `tests/ai-director.test.cjs` 1,990 and `tests/ai-will.test.cjs` 795 (unchanged, including "AI off = the same game" with the new file loaded).
 
 ## Beta 0.11.1 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Free Will, fixes from the first real test
 

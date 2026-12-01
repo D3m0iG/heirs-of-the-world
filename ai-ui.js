@@ -274,7 +274,7 @@
     if (AI.world.pending(S)) out += '<p class="note">' + AI.world.pending(S) + ' waiting to be written.</p>';
     out += w.annals.length ? w.annals.slice().reverse().map(function (e) { return entryHTML(S, e, false); }).join('') : '<p class="small muted">Nothing yet. The first entry is written after ' + AI.world.LIMITS.annalYears + ' years of play with the AI on.</p>';
     var hs = S.rivals.filter(function (r) { return w.houses[r.name]; });
-    if (hs.length) out += '<h3 class="v10-menu-heading" style="margin-top:14px">The rival houses</h3>' + hs.map(function (r) { var x = w.houses[r.name]; return '<p class="entry"><b>House ' + h(r.name) + '</b> · ' + h(x.traits.join(', ')) + '<br><span class="small">Wants ' + h(x.aim.replace(/^to /, 'to ')) + '</span></p>'; }).join('');
+    if (hs.length) out += '<h3 class="v10-menu-heading" style="margin-top:14px">The rival houses</h3>' + hs.map(function (r) { var x = w.houses[r.name]; return '<p class="entry"><b>House ' + h(r.name) + '</b> · ' + h(x.traits.join(', ')) + '<br>Wants ' + h(x.aim.charAt(0).toLowerCase() + x.aim.slice(1)) + '</p>'; }).join('');
     return out + '<div class="sep" style="margin:14px 0"></div>' + row('ai-view', '', 'Back', '');
   }
   function livesView(S, sheet) {

@@ -1,4 +1,4 @@
-# AI Director — how it works (Beta 0.11.1, Heirs AI 3.0)
+# AI Director — how it works (Beta 0.12.1, Heirs AI 4.0)
 
 Branch `ai-director`. Plan and status: `docs/AI-ROADMAP.md`. Server: `server/README.md`.
 
@@ -11,12 +11,13 @@ The AI proposes; the engine decides. A provider returns event proposals as JSON.
 | `ai-director.js` | game and tests | State in the save, validator, the `ai.event` engine event, memory, context for providers, spending record, the request itself, the demo provider. No browser APIs. |
 | `ai-reserve.js` | game and tests | 24 hand-written story patterns told in the words of five ages. Used by the demo provider and whenever a real provider cannot be used. |
 | `ai-will.js` | game and tests | Free Will (Heirs AI 3.0): the menu of ambitions, projects and their tables, the wish screen, the wish validator, the demo reading of wishes, the `aiproject` engine action and the yearly income of finished works. No browser APIs. |
+| `ai-world.js` | game and tests | Living World (Heirs AI 4.0): world facts from the engine's records, annals and lives (jobs, validator, demo writer, compaction), inherited stories, rival natures, technology by world, what every request carries about the world. No browser APIs. |
 | `ai-config.js` | game | `window.HOTW_AI_CONFIG = { endpoint: '' }`: the address of the game server once it exists. |
 | `ai-ui.js` | browser only | The Living World AI sheet, the `server` provider (fetch), background refills. Keeps address, access code and an anonymous player id in this browser's storage, never in the save. |
 | `game.js` | browser | Seven small doors: a menu row, the "What do you want to do?" card on the Life page, the `ai` sheet type, clicks starting with `ai-`, a call after every save, the picture and label of an AI event, `HOTWAI.attach`. |
 | `server/worker.js` | Cloudflare (live) | Holds the key, writes the prompt, counts costs, enforces limits, talks to Anthropic, OpenAI or Google. |
 
-Script order in `index.html`: `… world-*.js, painterly packs, ai-director.js, ai-reserve.js, ai-will.js, ai-config.js, ai-ui.js, game.js, pwa.js`.
+Script order in `index.html`: `… world-*.js, painterly packs, ai-director.js, ai-reserve.js, ai-will.js, ai-world.js, ai-config.js, ai-ui.js, game.js, pwa.js`.
 
 ## State in the save: `s.ai`
 Absent until the player switches the AI on (Menu → Living World AI). Then:
@@ -122,6 +123,20 @@ The player says what the family wants to do, from a menu or in their own words. 
   When an answer is refused or the provider fails, the demo reading (`interpret`, keywords only) answers instead. Names typed by the player become {name}, {house} and {spouse} before sending (`privateText`). A plan too grand for the household is offered at the largest size it can begin, and the player can choose another size.
 - **Server**: `POST /v1/wish` with its own prompt and an output limit of 1,500 tokens; same access code, daily request limit and money limits as events. The context carries the wish, the engine's actions (ids and names), the projects and businesses, and the limits. Events requests also carry the household's projects and businesses, as background only.
 
+## Living world (Heirs AI 4.0, `ai-world.js`)
+The AI is the narrator of the world, not its ruler. The simulation already runs the world without the player; this file reads what the engine recorded and lets the AI put it into words. Nothing written here changes the game. State: `s.ai.world` (`annals`, `lives`, `houses`, waiting `jobs`, the family as it stood last year `fam`, the order of rival houses `rank`, the end of the last annals period `last`).
+- **Facts** (`facts`, `familyFacts`): regime changes (from the game's history), inventions of this world (`s.technology.history`), treaties and conflicts (`s.betaWorld.history`), conquests, the rise and fall of rival houses (compared with the order at the last entry), and the AI's own notes on the family. The home country weighs most. Nothing the player typed is used: family lines of the game's history are left out, and names stay as blanks.
+- **Annals**: every 25 calendar years with the AI on, a job for the period; **lives**: at each death, a job with the game's record of that life (years, age, trade, standing, wealth, spouse yes or no, children as sons and daughters, grandchildren, the heir by relation, notes, people met, works finished, promises kept or broken). Jobs are written one at a time in the background after a save (`write`); at most four wait.
+- **The last guard** (`validate`): title, text (at most 900 characters) and summary cleaned; years only from the material given and never after the period (a life: from 30 years before birth to death; annals: from a century before the period, the earliest fact, or the year the regime began); the age word list and this world's inventions; no member of the family given a name ("his son Pedro"); children, sons, daughters and grandchildren counted exactly; no spouse who did not exist; no amounts; rival houses only those that exist, with known traits. A refused text, a failure or the monthly limit: the demo writes the entry from the same facts.
+- **Compaction**: only the newest 24 annals and 12 lives keep their full text; older ones keep title and summary (80 annals and 100 lives at most).
+- **Inherited stories**: at a death the two newest unfinished stories pass to the heir (`leg: 1`, see `threadsOf` in `ai-director.js`) for one generation; the provider sees them as "inherited", with "the late head of the house" for {name}.
+- **Technology by world** (`techCheck`, `techNeeds`, `techKnown`): words for the engine's own inventions (printing press, steam, railways, electricity, aircraft, computers, satellites, the internet, robots, artificial intelligence, lunar and Martian settlements, fusion). An AI event that names one waits (`needs.tech`) until this world has discovered it; a wish or a chronicle text that names one too early is refused.
+- **What every request carries** (`ai.extras`): `now` (the home regime, since when, the economy, the latest world facts), `tech` (inventions this world has), `lives` (the last three summaries) and `houses` (rival natures). The older field `world` (classic, own or recorded) is unchanged.
+- **Server**: `POST /v1/chronicle` with its own prompt and 2,000 output tokens; an answer that JSON cannot read (line breaks, quotation marks in the prose) is read by its keys (`salvageChron`) and checked by the game like any other.
+
+## Time, prepared for Living Time (`H.ai.time` in `ai-director.js`)
+Every AI feature asks one small layer about time instead of reading `s.year` and `s.acts` itself: `stamp()` (when: `{ y, q }`, year and season, stored as `at` on memory notes, people's notes and promises), `year()` (reads a date or a plain year, so older saves work), `period()` (the span of "once per ..." limits: talks, wishes, a year of work on a project), `canAct()` and `spend(s, what)` (whether the head can act now, and the cost of a deed by kind), and `DURATIONS` (an AI event may carry `duration`: moment, days, weeks, months, seasons or years; validated and stored, not yet used by the engine). Today these give exactly what the game always did. A test replaces them with an hours budget and seasons, and conversations, wishes and projects follow without a change to their own code. What this does not do: the engine itself (`core.js`: incomes, ageing, prices, yearly events) still counts in years and two actions; changing that is the planned Living Time.
+
 ## Asking for stories
 `H.ai.request(s, { provider, n })` resolves with a short report and never rejects. It asks for up to 6 when fewer than 3 usable stories wait, validates, stores, logs. If the provider fails, answers nothing usable, is unknown, or the monthly limit is reached, three reserve stories are stored instead. One request at a time; an answer for a game that was replaced meanwhile is thrown away. In the browser `ai-ui.js` calls it after a save, at most once per game year, and waits a minute after a server failure.
 
@@ -140,17 +155,18 @@ The demo provider is free. A paid provider's cost (`usd` in its answer, computed
 
 ## Tests and checks
 - `node tests/ai-director.test.cjs` — 1,990 assertions: AI off = same game (six ages, and against the engine loaded without the AI files); validator (every reserve story in every age, more than 30 kinds of bad proposal); engine-owned numbers; six 90-year campaigns with the demo provider; memory, people, succession, expiry, repair of damaged and doctored saves; spending, failure, stale answers; privacy; daily challenge.
-- `node tests/ai-server.test.cjs` — 202 assertions on the Worker's code in Node (in-memory storage, stubbed `fetch`), including wishes.
+- `node tests/ai-server.test.cjs` — 228 assertions on the Worker's code in Node (in-memory storage, stubbed `fetch`), including wishes and the chronicle.
+- `node tests/ai-world.test.cjs` — 162 assertions on the Living World: AI off, facts from the engine, annals and lives, the last guard, the demo in six worlds, inherited stories, technology by world, hostile providers, four centuries (size and speed), what requests carry and privacy, and the time layer.
 - `node tests/ai-will.test.cjs` — 795 assertions on Free Will: 53 manipulation attempts refused by the game and the server, 40 honest wishes that pass, the validator, the demo reading in five ages, projects (numbers, setbacks, limits, succession, save and load, edited saves), five 100-year campaigns, privacy, hostile and failing providers.
 - `node tools/qa/ai.cjs` — 39 checks in Chrome by clicking only, including the game server path against the Worker's code on localhost (needs Playwright).
 - The whole suite: `node tests/run-all.cjs`.
 
-## Known limits (0.11.1)
-- Real invention goes through the game server (Haiku 5.5 so far); the demo provider tells hand-written stories and reads wishes by keywords only. Real answers are not guaranteed: about 1 story in 10 is still refused by the balance rules, and one request in a hundred can take longer than 20 seconds (the game then uses reserve stories).
-- The anachronism list is short and only catches obvious words. In "historical" mode the prompt also asks the model to stay in its age; that is a request, not a guarantee. The model's notes on adapting a wish are its own words and can be odd (one said a bridge over the Tagus "was built in later ages").
-- The wish guards are word lists and a model's judgement: a new wording can slip past the first two guards. What protects the game is the last guard, which only lets known pieces through and never lets an answer set a number; at worst a slipped wish gets an answer in the voice of the game and an ordinary project or a refusal.
-- Projects are abstract: they do not change the town, the map, the political states or the markets. A business does not move with the family, and a public work left behind after moving still pays. Projects are not yet the subject of AI events (the events prompt only knows they exist).
-- Conversations are chosen from five topics; free typed conversation with a person is not part of this block. The family's own members (spouse, children) are not AI characters: their names stay private and the engine owns them.
-- A story runs at most three events and stays inside one head of house; stories across generations and a living world are Heirs AI 4.0 (`docs/AI-ROADMAP.md`).
-- Reserve stories repeat their patterns after roughly a dozen events for one household.
-- Not checked: real phones, Safari, Firefox, screen readers. The full test battery was not run for 0.11.x (only the AI tests and the version test).
+## Known limits (0.12.1)
+- Real invention goes through the game server (Haiku 5.5 so far); the demo provider tells hand-written stories, reads wishes by keywords and writes plain annals and lives from the facts. Real answers are not guaranteed: about 1 story in 10 is still refused by the balance rules; about 1 chronicle text in 14 was still lost in the real test.
+- The chronicle checks years, the age, inventions, family names and numbers. It cannot check every claim: a text may still describe a mood or a small happening that the game did not record (the prompt forbids inventing events; that is a request, not a guarantee).
+- The world facts are those the engine records: regime changes, inventions, treaties and conflicts, conquests, rival houses. Prices and markets, town populations and the state's budget are not yet among them.
+- The anachronism and invention word lists only catch the words they know. The wish guards are word lists and a model's judgement; the last guard is what protects the game.
+- Projects are abstract (they do not change the town, the map or the markets) and are not yet subjects of AI events.
+- Rival houses get a nature and an aim, not a life of their own: their fortunes are still the engine's rival simulation.
+- Time: only the AI layer is ready for a calendar (see above); the engine still plays in years of two actions.
+- Not checked: real phones, Safari, Firefox, screen readers. The full test battery was not run for 0.11.x and 0.12.x (only the AI tests and the version test).

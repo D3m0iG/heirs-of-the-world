@@ -268,7 +268,7 @@
     if (!sum) { sum = (/^.*?[.!?](\s|$)/.exec(text) || [text])[0].trim(); if (sum.length > LIMITS.sum) sum = sum.slice(0, LIMITS.sum - 1).replace(/\s+\S*$/, '') + '…'; }
     var all = title + ' ' + text + ' ' + sum, d = job.k === 'life' ? job.d : null;
     if (/\{(spouse)\}/.test(all) && d && !d.spouse) return { why: 'it speaks of a spouse the head of the house did not have' };
-    var lo = d ? d.born - 30 : Math.min(job.from - 100, earliest((job.facts || []).concat(job.fam || []), job.from)), hi = d ? d.died : job.to;
+    var lo = d ? d.born - 30 : Math.min(job.from - 100, earliest((job.facts || []).concat(job.fam || []), job.from), typeof job.since === 'number' ? job.since : Infinity), hi = d ? d.died : job.to;      /* the year the regime began is given too */
     var why = yearsCheck(all, lo, hi) || ai.eraCheck(all, H.dy(s)) || techCheck(s, all) || familyCheck(all, d);
     if (why) return { why: why };
     if (/\d[\d,.\s]*\s*(gold|coins?|ducats?|florins?|prestige)\b/i.test(all)) return { why: 'it writes amounts, which belong to the game' };
@@ -358,7 +358,7 @@
     if (P && typeof P.chronicle !== 'function') P = null;
     if (P && P.paid && ai.budget(s).left <= 0) P = null;
     var ctx = ai.context(s, 1); ctx.chron = jobContext(s, w, job);
-    var vjob = job.k === 'annals' ? { k: job.k, from: job.from, to: job.to, facts: ctx.chron.facts, fam: ctx.chron.family } : job;
+    var vjob = job.k === 'annals' ? { k: job.k, from: job.from, to: job.to, facts: ctx.chron.facts, fam: ctx.chron.family, since: ctx.now && ctx.now.since } : job;
     flight = true;
     var src = P ? name : 'fake', jobP; try { jobP = Promise.resolve(P ? P.chronicle(ctx) : demo(s, ctx)); } catch (e) { jobP = Promise.reject(e); }
     return jobP.then(function (res) { return { res: res || {} }; }, function (err) { return { err: err }; }).then(function (x) {
