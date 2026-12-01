@@ -112,7 +112,7 @@
 
   /* ---------- saving (this browser only) ---------- */
   var saveFailed = false;
-  function save() { v83PinRoster(false); noteBest(); noteMeta(); noteDaily(); try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; } catch (e) { saveFailed = true; /* the game goes on, but the player is warned (see render) */ } }
+  function save() { v83PinRoster(false); noteBest(); noteMeta(); noteDaily(); try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; } catch (e) { saveFailed = true; /* the game goes on, but the player is warned (see render) */ } if (window.HOTWAI) window.HOTWAI.saved(S); /* 0.8.1: the AI Director may ask for new stories in the background */ }
   function load() {
     try { var t = localStorage.getItem(KEY); if (!t) return null; var o = JSON.parse(t); return H.valid(o) ? o : null; }
     catch (e) { return null; }
@@ -1173,6 +1173,7 @@ function modernPortraitEra(p){
     else if (t === 'ancestors') o = ancestorsSheet();
     else if (t === 'will') o = willSheet();
     else if (t === 'menu') o = menuSheet();
+    else if (t === 'ai') o = window.HOTWAI ? window.HOTWAI.sheet(S, sheet) : '';
     else if (t === 'newgame') o = newGameSheet();
     else if (t === 'legacy') o = legacySheet();
     else if (t === 'town') o = townSheet();
@@ -1191,8 +1192,9 @@ function modernPortraitEra(p){
 
   function betaEventArt(id){return window.HOTWVisual?window.HOTWVisual.event(id,H.eraOf(S).id):'';}
   function eventSheet() {
-    var e = S.event, k=v9Kind(e.title,'',e.id),modern=e.id.indexOf('beta_')===0;
-    return '<p class="pre">' + S.year + ' · ' + h(H.eraOf(S).short) + '</p><h2 id="sheet-title">' + h(e.title) + '</h2>' + (betaEventArt(e.id)||(modern||H.modernSociety(S)?'':v9Picture(k,e.pic))) +
+    /* 0.8.1: an event invented by the AI Director says so, and may only use pictures the game already has */
+    var e = S.event, ai = e.data && e.data.ai && window.HOTWAI ? window.HOTWAI.art(e.data.art) : null, k=ai?ai.kind:v9Kind(e.title,'',e.id),modern=e.id.indexOf('beta_')===0;
+    return '<p class="pre">' + S.year + ' · ' + h(H.eraOf(S).short) + (ai ? ' · Living World AI' : '') + '</p><h2 id="sheet-title">' + h(e.title) + '</h2>' + (betaEventArt(ai?ai.visual:e.id)||(modern||H.modernSociety(S)?'':v9Picture(k,e.pic))) +
       (e.text ? '<div class="v9-story">' + h(e.text) + '</div>' : '') +
       '<p class="v9-decision">Choose your response</p><div class="list v9-event-options">' + e.options.map(function (op, i) {
         var on = op.on !== false;
@@ -1470,6 +1472,8 @@ function modernPortraitEra(p){
   function menuSheet() {
     return '<h2 id="sheet-title">Menu</h2><p class="v10-sheetnote">Manage your campaign, review your dynasty and adjust how the journey is presented.</p>' +
       '<div class="v10-menu">' +
+      /* 0.8.1: the AI edition puts its game master first */
+      (window.HOTWAI ? '<section class="v10-menu-section"><h3 class="v10-menu-heading">Game master</h3><div class="v10-menu-list">' + window.HOTWAI.menuRow(S) + '</div></section>' : '') +
       '<section class="v10-menu-section"><h3 class="v10-menu-heading">Campaign</h3><div class="v10-menu-list">' +
       '<button type="button" class="row" data-a="goals"><span class="rt"><span class="rn">Goals</span><span class="rd">Three aims for this generation</span></span><span class="go">›</span></button>' +
       '<button type="button" class="row" data-a="v9toggle"><span class="rt"><span class="rn">Annual reviews: '+(S.v9SkipReview?'off':'on')+'</span><span class="rd">Show the review after each year; latest remains in the chronicle</span></span><span class="go">›</span></button>' +
@@ -1552,6 +1556,7 @@ function modernPortraitEra(p){
     var b = ev.target.closest('[data-a]');
     if (!b || b.disabled) return;
     var a = b.getAttribute('data-a'), v = b.getAttribute('data-v');
+    if (a.indexOf('ai-') === 0) { if (window.HOTWAI) window.HOTWAI.click(a, v); return; }
     if (a === 'tab') { tab = v; render(); window.scrollTo(0, 0); return; }
     if (a === 'year') { pass(); return; }
     if(a==='v9toggle'){S.v9SkipReview=!S.v9SkipReview;S.v9Unread=false;save();sheet={type:'menu'};render();return;}
@@ -1754,10 +1759,13 @@ function modernPortraitEra(p){
   });
 
   /* ---------- start up ---------- */
+  /* 0.8.1: the AI interface (ai-ui.js) draws its own sheet and saves through these few doors; it never touches S directly */
+  if (window.HOTWAI) window.HOTWAI.attach({ key: KEY, S: function () { return S; }, save: save, render: render, sheet: function () { return sheet; }, open: function (o) { sheet = o; render(); }, h: h, closeBtn: closeBtn });
   function boot(data) {
     S = data && data.S && H.valid(data.S) ? data.S : load();
     if (S) { H.geo.activate(S.geography); v9Finish(); v83PinRoster(!S.visualRoster); mark = S.n; if (S.seed) H.setRng(H.seeded(S.seed + S.n * 7919)); }
     render();
+    if (S && window.HOTWAI) window.HOTWAI.saved(S);
   }
   var hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(function () { return { S: S }; });

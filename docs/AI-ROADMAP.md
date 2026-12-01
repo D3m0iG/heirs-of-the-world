@@ -16,8 +16,8 @@ Engine line numbers (Beta 0.8.x) carry the infrastructure; "Heirs AI x.0" are th
 
 ### Stage 0 — Infrastructure (Beta 0.8.x)
 - 0.8.0 (done): isolation. Own save key `heirs-of-the-world-ai-v1`, cache `hotw-ai-`, install identity. (INF-02, part of INF-10)
-- 0.8.1 ★ AI Director core with a fake provider, zero cost: request/response format and schemas, response validator, limits, event queue, reserve content, storage inside the save, AI on/off settings menu, request and cost log (with fake numbers), offline behaviour, tests including "AI off = identical to 0.7.1" and old-save compatibility. Hooks into the existing `H.hooks.events`. (INF-01, 03, 05, 06, 07 local, 08, 09, 10) ★ Memory-lite (structured facts: relations, promises, decisions) starts here, not in 4.0.
-- 0.8.2: Cloudflare Workers proxy (key hidden, per-player limits, cache, monthly cap, provider switch). First real model tests with the authorised budget. Provider choice after these tests. (INF-04, INF-07 server)
+- 0.8.1 (done) ★ AI Director core with a fake provider, zero cost: request/response format and schemas, response validator, limits, event queue, reserve content, storage inside the save, AI on/off settings menu, request and cost log (with fake numbers), offline behaviour, tests including "AI off = identical to 0.7.1" and old-save compatibility. Hooks into the existing `H.hooks.events`. (INF-01, 03, 05, 06, 07 local, 08, 09, 10) ★ Memory-lite (structured facts: relations, promises, decisions) starts here, not in 4.0.
+- 0.8.2 (code written, not deployed): Cloudflare Workers proxy (key hidden, per-player limits, monthly cap, provider switch; shared answer cache deferred, see decisions below). First real model tests with the authorised budget. Provider choice after these tests. (INF-04, INF-07 server)
 
 ### Heirs AI 1.0 — Living Events (budget about 5 USD)
 Unseen events generated in batches and stored until their conditions are met: personal, professional, commercial, family, disasters, political, proposals, chance meetings, rare discoveries (AI1-01 to AI1-12). Each event carries requirements, probability, time validity, options and permitted consequences. An event made for 1250 cannot appear in 1900 without re-validation. Gates: works offline; invents unseen events; respects the era; rewards do not unbalance the economy; no contradiction with the player's state; old saves keep working.
@@ -49,13 +49,27 @@ AI on/off, event frequency (reduced, normal, high, very high), story type (histo
 - Whether AI is on by default in the AI line.
 - Merge of this line into `main`: never without the owner's word.
 
+## Decisions taken while building 0.8.1 (Claude, open to the owner's veto)
+- The prompt lives on the server, not in the game: the game sends only the game state, so the server address cannot be used as a free general-purpose AI.
+- The names the player typed (character, house) and the spouse's name are never sent to a provider; stories carry blanks that the game fills in.
+- The AI picks sizes (small, medium, large); the engine rolls every number from fixed tables. See `docs/AI-DIRECTOR.md`.
+- No shared cache of AI answers between players in this phase: stories depend on each family's memory and people, and one request already yields about six events (years of play). Revisit in the hardening phase.
+- Spending counters on the server use Cloudflare KV for now (simple to set up, exact for a single tester); a strictly consistent counter is a hardening task.
+- AI is off by default; the player switches it on per dynasty. (Open decision below.)
+
+## What the next block needs from the owner
+1. A Cloudflare account: a Pages project for this branch (the address where the AI edition is played) and the Worker from `server/` with `PROVIDER=mock` (costs nothing). Claude can do the clicking in the owner's browser once told to.
+2. Then, to hear a real model: which provider to try first, an API key created by the owner, and the first test budget (5 USD proposed) with the monthly cap.
+3. After the first real answers: Heirs AI 1.0 work proper (stories that continue over several events, more kinds of event, prompt tuning against the acceptance gates).
+
 ## Status
 | Block | State |
 |---|---|
 | 0.8.0 isolation | done, pushed (commit e5af5e1) |
-| 0.8.1 AI Director core, fake provider | not started |
-| 0.8.2 Cloudflare proxy and real model | not started |
-| Heirs AI 1.0 Living Events | not started |
+| 0.8.1 AI Director core, demo provider, settings menu, memory (first form), tests | done 2026-12-01, pushed to `ai-director` |
+| 0.8.2 Cloudflare proxy and real model | code written and tested locally with a mock provider (`server/`, `tests/ai-server.test.cjs`, `tools/qa/ai.cjs`); **not deployed, no real model called, no money spent** |
+| Cloudflare Pages preview of this branch | not created (needs the owner's account) |
+| Heirs AI 1.0 Living Events | not started (single AI events already work end to end with reserve stories) |
 | Heirs AI 2.0 Living Characters | not started |
 | Heirs AI 3.0 Free Will (3a, 3b, 3c) | not started |
 | Heirs AI 4.0 Living World | not started |
