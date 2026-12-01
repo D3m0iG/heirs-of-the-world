@@ -1,0 +1,24 @@
+# Heirs of the World AI: game server (Cloudflare Worker). See README.md in this folder before deploying.
+# Nothing here is secret. Keys and access codes are set with `wrangler secret put` or in the dashboard, never in this file.
+name = "heirs-ai"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[[kv_namespaces]]
+binding = "HOTW_KV"
+id = "REPLACE_WITH_THE_KV_NAMESPACE_ID"
+
+[vars]
+# "mock" answers with two fixed events and costs nothing: use it to try the whole path before any key exists.
+PROVIDER = "mock"
+# For a real provider set all three (prices in US dollars per million tokens, copied from the provider's price page on the day):
+# PROVIDER = "anthropic"
+# MODEL = "claude-haiku-5-5"
+# PRICE_IN = "0.10"
+# PRICE_OUT = "0.50"
+MONTHLY_CAP_USD = "5"
+PLAYER_MONTHLY_USD = "5"
+PLAYER_DAILY_REQUESTS = "40"
+MAX_OUTPUT_TOKENS = "2500"
+# The pages allowed to call this server (no trailing slash), separated by commas.
+ALLOWED_ORIGINS = "https://REPLACE-WITH-THE-GAME-ADDRESS.pages.dev"

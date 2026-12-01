@@ -1,0 +1,6 @@
+{
+  "name": "heirs-of-the-world-ai-server",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker between Heirs of the World AI and an AI provider. No dependencies."
+}
