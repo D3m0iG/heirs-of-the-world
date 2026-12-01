@@ -133,7 +133,7 @@
     /* 5.0: with the living calendar (world-time.js) a deed takes days instead of one of the year's actions */
     canAct: function (s, what) { if (s.phase !== 'year') return false; return H.time && H.time.living(s) ? s.acts >= Math.max(1, H.time.deed(s, what || 'talk')) : s.acts > 0; },
     actWhy: function (s, what) { return s.phase !== 'year' ? 'Finish what is happening first.' : H.time && H.time.living(s) ? 'Not enough days left this year (it takes ' + H.time.duration(H.time.deed(s, what || 'talk')) + ').' : 'You have used this year\'s actions.'; },
-    spend: function (s, what) { if (H.time && H.time.living(s)) s.acts -= H.time.deed(s, what); else s.acts--; return what; },
+    spend: function (s, what) { if (H.time && H.time.living(s)) { var d = H.time.deed(s, what); s.acts -= d; if (H.time.spent) H.time.spent(s, d, what); } else s.acts--; return what; },
     costText: function (s, what) { return H.time && H.time.living(s) ? 'takes ' + H.time.duration(H.time.deed(s, what)) : 'uses one action'; }
   };
 
@@ -1003,4 +1003,5 @@
     build: function (s, ev) { return build(s, s.ai, ev); }, logRow: function (s, row) { note(s, row); },
     cleanText: cleanText, worth: worth, eraCheck: eraCheck, fill: fill, fillPublic: fillPublic
   };
+  if (H.time && typeof H.time.qualityHook === 'function') ai.qualityBonus.push(H.time.qualityHook);      /* 8.0: spirits, hunger and energy */
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -354,7 +354,9 @@ function modernPortraitEra(p){
   function timeRow() {
     if (!liv()) return '';
     var on = S.phase === 'year' && S.acts > 0;
+    var nd = H.time.needs ? H.time.needs(S) : null, bar = function (k, label, v, bad) { return '<div class="v16-need"><span>' + label + ' <small>' + h(H.time.needWord(k, v)) + '</small></span><div class="k7-meter' + (bad ? ' v16-bad' : '') + '"><i style="width:' + Math.round(v) + '%"></i></div></div>'; };
     return '<section class="card compact v13-time"><div class="v13-date"><b>' + h(H.time.dateText(S)) + '</b><small>' + h(S.acts + ' day' + (S.acts === 1 ? '' : 's') + ' left this year · ' + H.season(S).name.toLowerCase()) + '</small></div>' +
+      (nd ? '<div class="v16-needs">' + bar('energy', 'Energy', nd.energy, nd.energy < 20) + bar('hunger', 'Hunger', nd.hunger, nd.hunger >= 60) + bar('spirits', 'Spirits', nd.spirits, nd.spirits <= 25) + '</div>' : '') +
       '<div class="v13-wait" role="group" aria-label="Let time pass"><span class="v13-label">Let pass</span>' + ['day', 'week', 'month'].map(function (k) { return '<button type="button" class="ghost small" data-a="twait" data-v="' + k + '" aria-label="Wait a ' + k + '"' + (on ? '' : ' disabled') + '>1 ' + k + '</button>'; }).join('') + '</div></section>';
   }
   function pips() {

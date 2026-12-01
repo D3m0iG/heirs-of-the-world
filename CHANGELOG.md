@@ -1,5 +1,14 @@
 # Changelog
 
+## Beta 0.16.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 8.0: Living Society
+
+- **Needs of the head of the house** (living calendar only; shown as three bars on the Life page): **energy** (hard work wears it down, rest and idle days restore it, a little comes back each new year), **hunger** (follows the purse: it rises when the family's gold falls below a year's upkeep) and **spirits** (drift towards what home life gives: a spouse, children, a good house, health, enough to eat).
+- **What they do**: below 20 energy hard deeds (work, a cargo run, building, lessons, voyages, long journeys, a year of work on a project) are switched off until the head rests ("Too tired for hard work: rest or let time pass first"); running out of energy costs health; a hungry year costs health at its end. With the AI on, spirits and hunger change the qualities used by tests (high spirits +1, low spirits −1; hunger and exhaustion weaken might).
+- **Everyday life**: two new deeds, a day each: an evening at the tavern (a little gold, lifts the spirits) and time with the family (needs a spouse or children).
+- **Relations that fade**: with the AI on, friendship and enmity with the people the family knows fade by a tenth a year when nobody has dealt with them for two years.
+- **Incomes are not changed**: the year's accounts are still the engine's. Checked: nine games of 100 years in each mode end with wealth and prestige in the same order; the classic year is untouched (the engine's determinism and identity-with-0.6.1 tests pass).
+- **Tests**: `tests/living-society.test.cjs` (new, 26 assertions).
+
 ## Beta 0.15.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 7.0: Game Master
 
 - **Tests with a die**: an option of an AI event, a conversation or an adventure scene may be a test of one of the head's qualities (might, wits, charm, craft, standing) at a difficulty (easy 8, normal 12, hard 16, heroic 20). The engine rolls a twenty-sided die plus the quality; a natural 20 always succeeds and a natural 1 always fails. The AI narrates; the engine rolls and decides, as always.

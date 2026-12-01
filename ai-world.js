@@ -189,6 +189,8 @@
     if (!ai.active(s) || !s.ai) return;
     var w = world(s); if (!w) return;
     w.fam = snapshot(s);
+    /* 8.0: friendship and enmity fade when nobody keeps them up (a tenth a year for people the family has not dealt with for two years) */
+    s.ai.mem.people.forEach(function (p) { if (!p.gone && typeof p.bond === 'number' && p.bond !== 0 && s.year - (p.last || p.met || 0) >= 2) p.bond = p.bond > 0 ? Math.floor(p.bond * 0.9) : Math.ceil(p.bond * 0.9); });
     if (w.last === null) { w.last = s.year; if (!w.rank.length) houseFacts(s, w); return; }
     if (s.year - w.last >= LIMITS.annalYears) { push(w, { k: 'annals', from: w.last + 1, to: s.year, houses: houseFacts(s, w) }); w.last = s.year; }
   });

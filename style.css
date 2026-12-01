@@ -834,3 +834,9 @@ body{background:radial-gradient(circle at top,#1d3227 0,#0e1c16 60%,#09120f 100%
 /* 0.15.0 Game Master: the die of a test */
 .v15-die{display:flex;justify-content:center;margin:var(--sp-3) 0}
 .v15-roll,.v15-result{text-align:center}
+
+/* 0.16.0 Living Society: needs of the head on the Life page (living calendar only) */
+.v16-needs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-3);width:100%}
+.v16-need span{display:block}
+.v16-need small{opacity:.75}
+.v16-bad i{filter:hue-rotate(300deg) saturate(1.6)}

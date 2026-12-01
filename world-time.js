@@ -1,4 +1,4 @@
-/* Heirs of the World: Living Time (Heirs AI 5.0, Beta 0.13.0). Engine side, no browser APIs, loaded by the tests too.
+/* Heirs of the World: Living Time (Heirs AI 5.0, Beta 0.13.0; hooks for 8.0 in 0.16.0). Engine side, no browser APIs, loaded by the tests too.
 
    A choice per game, in the Menu: the classic year of two actions, or the living calendar.
    - Classic (the default, and every save made before 0.13): nothing here changes anything; core.js asks H.time and gets back what it
@@ -76,6 +76,7 @@
         if (a.on && d > s.acts) { a.on = false; a.why = 'Takes ' + duration(d) + ' · ' + s.acts + ' day' + (s.acts === 1 ? '' : 's') + ' left this year'; }
         if (a.choice) a.choice.forEach(function (o) { var od = days(s, a.id, o.arg); if (o.on && od > s.acts) { o.on = false; o.why = 'Takes ' + duration(od) + ' · not enough days left this year'; } });
       });
+      T.markers.forEach(function (f) { f(s, L); });          /* 8.0: e.g. too tired for hard work */
     },
     /* ---------- for the screen ---------- */
     label: function (s, a) { return living(s) ? (a && a.dur ? a.dur : duration(days(s, a.id))) : '1 action'; },
@@ -83,12 +84,14 @@
     noneText: function (s) { return living(s) ? 'No days left this year' : 'No actions left this year'; },
     unusedText: function (s, n) { return living(s) ? n + ' day' + (n === 1 ? '' : 's') + ' unused' : n + ' unused'; },
     /* ---------- letting time pass ---------- */
-    waiters: [],
+    waiters: [], markers: [], onSpend: [],
+    /* Days spent on something (a deed, a wait, a deed of the AI layer): later blocks follow time through this (8.0: needs). */
+    spent: function (s, d, kind) { if (living(s) && d > 0) T.onSpend.forEach(function (f) { f(s, d, kind); }); },
     /* Lets a day, a week or a month pass. The AI game master (and later blocks) may interrupt it with an event (waiters). Returns true when time passed. */
     wait: function (s, kind) {
       if (!living(s) || s.phase !== 'year' || s.acts <= 0 || !WAITS[kind]) return false;
       var d = Math.min(WAITS[kind], s.acts);
-      s.acts -= d;
+      s.acts -= d; T.spent(s, d, 'wait');
       for (var i = 0; i < T.waiters.length && s.phase === 'year'; i++) T.waiters[i](s, d);
       return true;
     },
