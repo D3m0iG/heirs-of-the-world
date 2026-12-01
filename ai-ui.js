@@ -1,4 +1,4 @@
-/* Heirs of the World AI: interface for the AI Director (Beta 0.11.0). Browser only.
+/* Heirs of the World AI: interface for the AI Director (Beta 0.11.1). Browser only.
    Draws the Living World AI sheet, keeps the player's connection details in this browser (never in the save, so a save code
    can be shared safely), talks to the game server when one is configured, and asks for new stories in the background.
    game.js calls: HOTWAI.attach(api), HOTWAI.menuRow(S), HOTWAI.lifeRow(S), HOTWAI.sheet(S, sheet), HOTWAI.click(a, v), HOTWAI.saved(S), HOTWAI.art(name). */
@@ -198,11 +198,12 @@
       '<button type="button" class="primary" data-a="ai-wish"' + (left && !W.busy() ? '' : ' disabled') + '>' + (W.busy() ? 'Asking…' : left ? 'Ask the game master' : 'No wishes left this year') + '</button>' +
       (w.offer ? row('ai-view', 'offer', 'The game master\'s last answer', '“' + w.offer.wish + '”') : '') + '</section>';
     if (w.projects.length) {
+      var canWork = H.listActions(S).some(function (a) { return a.id === 'aiproject' && a.on; });
       out += section('Projects under way', w.projects.map(function (p) {
         var Z = W.SIZE[p.size], done = p.at * Z.per + p.step, all = p.stages.length * Z.per;
-        return '<div class="entry"><b>' + h(fillN(S, p.title)) + '</b><br><span class="small">Stage ' + (p.at + 1) + ' of ' + p.stages.length + ': ' + h(fillN(S, p.stages[p.at].n)) + ' · ' + RISK_TEXT[p.risk] + ' · about ' + Math.round(W.chance(S, p) * 100) + '% a year</span>' + bar(done, all) + '</div>' +
-          row('ai-dropask', p.id, 'Give up ' + fillN(S, p.title), 'What was spent is lost', undefined);
-      }).join('') + row('ai-go', 'aiproject', 'Work on a project', 'Uses one action and the year\'s cost', undefined, !H.listActions(S).some(function (a) { return a.id === 'aiproject' && a.on; })));
+        return '<div class="entry"><b>' + h(fillN(S, p.title)) + '</b><br><span class="small">Stage ' + (p.at + 1) + ' of ' + p.stages.length + ': ' + h(fillN(S, p.stages[p.at].n)) + ' · ' + RISK_TEXT[p.risk] + ' · about ' + Math.round(W.chance(S, p) * 100) + '% a year</span>' + bar(done, all) + '</div>';
+      }).join('') + row('ai-go', 'aiproject', 'Work on a project', canWork ? 'Uses one action and the year\'s cost' : 'Not now: already worked on this year, or no action or gold left', undefined, !canWork) +
+        w.projects.map(function (p) { var t = fillN(S, p.title); return row('ai-dropask', p.id, 'Give up ' + (/^(A|An|The) /.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t), 'What was spent is lost', undefined); }).join(''));
     }
     if (w.orgs.length) out += section('Your businesses, works and foundations', w.orgs.map(function (o) { return '<p class="entry"><b>' + h(fillN(S, o.name)) + '</b> · since ' + o.y + '<br><span class="small">' + h(W.gives(S, o.kind, o.size).filter(function (t) { return / a year$/.test(t); }).join(' · ') || 'Carries the name of your house') + '</span></p>'; }).join(''));
     W.paths(S).forEach(function (P) {

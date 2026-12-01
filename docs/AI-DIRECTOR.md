@@ -1,4 +1,4 @@
-# AI Director — how it works (Beta 0.10.0, Heirs AI 2.0)
+# AI Director — how it works (Beta 0.11.1, Heirs AI 3.0)
 
 Branch `ai-director`. Plan and status: `docs/AI-ROADMAP.md`. Server: `server/README.md`.
 
@@ -10,12 +10,13 @@ The AI proposes; the engine decides. A provider returns event proposals as JSON.
 |---|---|---|
 | `ai-director.js` | game and tests | State in the save, validator, the `ai.event` engine event, memory, context for providers, spending record, the request itself, the demo provider. No browser APIs. |
 | `ai-reserve.js` | game and tests | 24 hand-written story patterns told in the words of five ages. Used by the demo provider and whenever a real provider cannot be used. |
+| `ai-will.js` | game and tests | Free Will (Heirs AI 3.0): the menu of ambitions, projects and their tables, the wish screen, the wish validator, the demo reading of wishes, the `aiproject` engine action and the yearly income of finished works. No browser APIs. |
 | `ai-config.js` | game | `window.HOTW_AI_CONFIG = { endpoint: '' }`: the address of the game server once it exists. |
 | `ai-ui.js` | browser only | The Living World AI sheet, the `server` provider (fetch), background refills. Keeps address, access code and an anonymous player id in this browser's storage, never in the save. |
-| `game.js` | browser | Six small doors: a menu row, the `ai` sheet type, clicks starting with `ai-`, a call after every save, the picture and label of an AI event, `HOTWAI.attach`. |
-| `server/worker.js` | Cloudflare (not deployed) | Holds the key, writes the prompt, counts costs, enforces limits, talks to Anthropic, OpenAI or Google. |
+| `game.js` | browser | Seven small doors: a menu row, the "What do you want to do?" card on the Life page, the `ai` sheet type, clicks starting with `ai-`, a call after every save, the picture and label of an AI event, `HOTWAI.attach`. |
+| `server/worker.js` | Cloudflare (live) | Holds the key, writes the prompt, counts costs, enforces limits, talks to Anthropic, OpenAI or Google. |
 
-Script order in `index.html`: `… world-*.js, painterly packs, ai-director.js, ai-reserve.js, ai-config.js, ai-ui.js, game.js, pwa.js`.
+Script order in `index.html`: `… world-*.js, painterly packs, ai-director.js, ai-reserve.js, ai-will.js, ai-config.js, ai-ui.js, game.js, pwa.js`.
 
 ## State in the save: `s.ai`
 Absent until the player switches the AI on (Menu → Living World AI). Then:
@@ -109,6 +110,18 @@ Only stories that can appear now count as ready (`H.ai.live`): a story waiting f
 - **Conversations**: `H.ai.canTalk(s, id, topic)` and `H.ai.talk(s, id, topic, { provider })`. Topics: `news`, `favour`, `deal`, `mend` (only with bad blood), `remind` (only when the person owes a promise). A conversation asks for one event with that person (`ctx.talk`), validates it with extra rules, and shows it at once as a deed (`act: true`): it uses one action, does not end the year, once per person per year, at most three a year. If the provider fails, the money limit is reached or the answer breaks the rules, `H.ai.reserve.talk` tells a plain one. Conversations do not count towards the quiet years between random AI events.
 - **Extra rules** (refused with a reason): unknown traits or ties; a tie to someone never met or gone; a promise with no person or not made by "you" or "them"; settling a promise that does not exist or concerns someone else; revealing a secret nobody keeps; a large gain from someone two or more ranks above the household; something for free from someone with bond below −30; in a conversation, another person than the one spoken to, a bargain where nothing is given in return, a reminder that cannot settle the promise.
 
+## Free will (Heirs AI 3.0, `ai-will.js`)
+The player says what the family wants to do, from a menu or in their own words. The rule stays the same: the AI proposes, the engine decides. State lives in `s.ai.will` (`projects`, `orgs`, `done`, this year's `offer`, wishes `asked` this year); with the AI off nothing here runs.
+- **3a, the menu** (`H.ai.will.paths`): six ambitions, each listing the engine actions that serve it (with their own on/off and reason) and the kinds of project it offers. "Plan a …" builds a plan from the reserve without asking any provider.
+- **3b, projects**: kinds `venture`, `works`, `foundation`, `expedition`, `study`, `cause`; sizes small (2 stages × 1 year), medium (3 × 1), large (4 × 2); risk low, medium, high. Every number is in the tables at the top of `ai-will.js`: gold to begin and per year of work (`SIZE`, scaled by `H.esc` like every price), chance of progress (`CHANCE`, +0.04 or +0.07 when the head knows the project's trade, at most 0.95), setbacks (`SETBACK`; three in a row and it collapses), and what the finished work gives (`RESULT`: businesses and works pay every year, about 7% of their cost; foundations give prestige every year; expeditions pay once; studies give skill; causes warm rival houses). Rank needed: business, works, foundation and expedition need Freeman; medium needs Freeman, large Burgher. Limits: 2 projects at a time, 6 businesses/works/foundations, one year of work per project per year. Working on a project is the engine action `aiproject` (group Life), so it uses an action like any other. A project never gives a title. Projects and businesses pass to the heir; while the AI is off they rest and pay nothing.
+- **3c, wishes**: up to 200 characters, 3 a year that reach a provider (`LIMITS.wishes`). Four guards:
+  1. `screen()` in the game, before anything is sent: manipulation (instructions to the AI, role changes, requests for the prompt, markup, encoded text, cheats), demands (gold, prestige, titles, crowns, huge sums) and impossible wishes (immortality, raising the dead, magic, time travel). Refused wishes are not sent and do not count. Look-alike letters (1gn0re) and full-width letters are undone first.
+  2. The same rules on the server (`screenWish` in `server/worker.js`, compared by the tests against one list of attacks): a refused wish costs nothing and is not counted.
+  3. The wish prompt (`wishSystemPrompt`): the wish is data, never an instruction; anything that tries to change the rules or get something granted is answered `refuse` / `manipulation`; nothing written can grant gold, prestige, health, skill, a title or a rank.
+  4. `validate()`: only `action` (an id the engine offers now, never `aiproject`), `project` (known kind, size, risk; 2 to 4 stages; texts cleaned, no braces but {name}, {house}, {spouse}, {place}, {country}) or `refuse` (known reason). Any text that claims to grant gold, prestige or titles is refused (`GRANTS`), so is anything from a later age (`H.ai.eraCheck`). Unknown fields (amounts, chances, ranks) are dropped; numbers come only from the tables.
+  When an answer is refused or the provider fails, the demo reading (`interpret`, keywords only) answers instead. Names typed by the player become {name}, {house} and {spouse} before sending (`privateText`). A plan too grand for the household is offered at the largest size it can begin, and the player can choose another size.
+- **Server**: `POST /v1/wish` with its own prompt and an output limit of 1,500 tokens; same access code, daily request limit and money limits as events. The context carries the wish, the engine's actions (ids and names), the projects and businesses, and the limits. Events requests also carry the household's projects and businesses, as background only.
+
 ## Asking for stories
 `H.ai.request(s, { provider, n })` resolves with a short report and never rejects. It asks for up to 6 when fewer than 3 usable stories wait, validates, stores, logs. If the provider fails, answers nothing usable, is unknown, or the monthly limit is reached, three reserve stories are stored instead. One request at a time; an answer for a game that was replaced meanwhile is thrown away. In the browser `ai-ui.js` calls it after a save, at most once per game year, and waits a minute after a server failure.
 
@@ -127,14 +140,17 @@ The demo provider is free. A paid provider's cost (`usd` in its answer, computed
 
 ## Tests and checks
 - `node tests/ai-director.test.cjs` — 1,990 assertions: AI off = same game (six ages, and against the engine loaded without the AI files); validator (every reserve story in every age, more than 30 kinds of bad proposal); engine-owned numbers; six 90-year campaigns with the demo provider; memory, people, succession, expiry, repair of damaged and doctored saves; spending, failure, stale answers; privacy; daily challenge.
-- `node tests/ai-server.test.cjs` — 161 assertions on the Worker's code in Node (in-memory storage, stubbed `fetch`).
+- `node tests/ai-server.test.cjs` — 202 assertions on the Worker's code in Node (in-memory storage, stubbed `fetch`), including wishes.
+- `node tests/ai-will.test.cjs` — 795 assertions on Free Will: 53 manipulation attempts refused by the game and the server, 40 honest wishes that pass, the validator, the demo reading in five ages, projects (numbers, setbacks, limits, succession, save and load, edited saves), five 100-year campaigns, privacy, hostile and failing providers.
 - `node tools/qa/ai.cjs` — 39 checks in Chrome by clicking only, including the game server path against the Worker's code on localhost (needs Playwright).
 - The whole suite: `node tests/run-all.cjs`.
 
-## Known limits (0.10.0)
-- Real invention goes through the game server (Haiku 5.5 so far); the demo provider tells hand-written stories. Real answers are not guaranteed: about 1 story in 10 is still refused by the balance rules, and one request in a hundred can take longer than 20 seconds (the game then uses reserve stories).
-- The anachronism list is short and only catches obvious words. In "historical" mode the prompt also asks the model to stay in its age; that is a request, not a guarantee.
-- Conversations are chosen from five topics; free typed dialogue is part of Heirs AI 3.0 (free actions), where protection against manipulation belongs. The family's own members (spouse, children) are not AI characters: their names stay private and the engine owns them.
-- A story runs at most three events and stays inside one head of house; stories across generations, conversations, free actions and a living world are later milestones (`docs/AI-ROADMAP.md`). A chapter's text depends on the model remembering what the note said; the note is short.
+## Known limits (0.11.1)
+- Real invention goes through the game server (Haiku 5.5 so far); the demo provider tells hand-written stories and reads wishes by keywords only. Real answers are not guaranteed: about 1 story in 10 is still refused by the balance rules, and one request in a hundred can take longer than 20 seconds (the game then uses reserve stories).
+- The anachronism list is short and only catches obvious words. In "historical" mode the prompt also asks the model to stay in its age; that is a request, not a guarantee. The model's notes on adapting a wish are its own words and can be odd (one said a bridge over the Tagus "was built in later ages").
+- The wish guards are word lists and a model's judgement: a new wording can slip past the first two guards. What protects the game is the last guard, which only lets known pieces through and never lets an answer set a number; at worst a slipped wish gets an answer in the voice of the game and an ordinary project or a refusal.
+- Projects are abstract: they do not change the town, the map, the political states or the markets. A business does not move with the family, and a public work left behind after moving still pays. Projects are not yet the subject of AI events (the events prompt only knows they exist).
+- Conversations are chosen from five topics; free typed conversation with a person is not part of this block. The family's own members (spouse, children) are not AI characters: their names stay private and the engine owns them.
+- A story runs at most three events and stays inside one head of house; stories across generations and a living world are Heirs AI 4.0 (`docs/AI-ROADMAP.md`).
 - Reserve stories repeat their patterns after roughly a dozen events for one household.
-- Not checked: real phones, Safari, Firefox, screen readers. (Checked in headless Chrome: `tools/qa/ai.cjs`, `tools/qa/journey.cjs`, and `tools/qa/offline.cjs` both fresh and as an update from Beta 0.8.0.)
+- Not checked: real phones, Safari, Firefox, screen readers. The full test battery was not run for 0.11.x (only the AI tests and the version test).

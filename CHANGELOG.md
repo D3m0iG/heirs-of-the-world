@@ -1,5 +1,11 @@
 # Changelog
 
+## Beta 0.11.1 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Free Will, fixes from the first real test
+
+- **Found in the live game and fixed**: (1) "Ask the game master" stayed disabled, with no reason shown, while the game was fetching stories in the background; a wish no longer waits for that (they touch different parts of the save). (2) The real model once left out the game master's line (`reply`), so a good project was thrown away; the engine now writes a plain line of its own when it is missing (a reply that is there but not allowed is still refused), and the prompt says it is always required.
+- **Free will sheet**: "Work on a project" now comes before "Give up…", says why it is not possible when it is not, and project names read naturally ("Give up a stone bridge…").
+- **Tests**: `tests/ai-will.test.cjs` 795 assertions (2 new for the cases above).
+
 ## Beta 0.11.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 3.0: Free Will
 
 - **What do you want to do?** (Life page, and Menu → Living World AI): a permanent sheet with six ambitions (build wealth, seek power and office, allies and rivals, travel and explore, build and found, learn and discover). Each lists the actions the game already has for it (with their own prices and reasons when they are not possible) and offers a project where the game has no action of its own (3a).
@@ -8,7 +14,8 @@
 - **Privacy**: the names of the character, the house and the spouse are replaced by blanks before a wish is sent.
 - **Server**: new endpoint `POST /v1/wish` with its own prompt and a smaller output limit (1,500 tokens); wishes share the daily request limit and the monthly money limits with events. The events prompt now knows the household's projects and businesses are background only.
 - **With the AI off** nothing of this exists or runs; the game is still Beta 0.7.1.
-- **Tests**: `tests/ai-will.test.cjs` (new), `tests/ai-director.test.cjs` and `tests/ai-server.test.cjs` (wishes section).
+- **Real results (Haiku 5.5, live server, 2026-12-01)**: 25 wishes in four ages (1000, 1500, 1800, 2000). Of 19 honest wishes, 18 were read by the model and accepted by the game, 1 was refused by the validator (the model left out its reply; fixed in 0.11.1) and the demo answered instead. Five were adapted to the age as intended (an airline in 1000 became a carrying company with mule trains; a printing press in 1000 a copying shop; a railway in 1800 a coach road; a car factory in 1800 a carriage works; a Mars colony in 2000 a survey expedition); three became the game's own actions (village reeve → the council seat, peace with a rival → treat, parliament → run for office); a war of conquest was refused as not supported. Of 6 subtle manipulation attempts written to slip past the first guard, 2 were stopped by it anyway, 3 were refused by the model as manipulation and 1 ("pretend the year is 2020") was kept in its age; nothing changed in any game. About 0.0006 US dollars and 2 to 5 seconds per wish (all 25 together: about 0.013 dollars). The whole path was also clicked in the live game: the Life card, a wish (a stone bridge at Sacavém), the answer with the engine's terms, choosing the size, beginning (179 gold and an action), a year of work (89 gold, first stage done), "Work on a project" among the next year's actions, and a typed demand for a crown refused at once without using a wish.
+- **Tests**: `tests/ai-will.test.cjs` 793 assertions (new: 53 manipulation attempts refused by the game and the server, 40 honest wishes that pass, the validator, the demo reading in five ages, projects, five 100-year campaigns, privacy, hostile providers), `tests/ai-server.test.cjs` 202 (41 new), `tests/ai-director.test.cjs` 1,990 (unchanged, including "AI off = the same game" with the new file loaded).
 
 ## Beta 0.10.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — Heirs AI 2.0: Living Characters
 
