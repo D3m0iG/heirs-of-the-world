@@ -1,5 +1,13 @@
 # Changelog
 
+## Beta 0.8.2 — 2026-12-01 (branch `ai-director`, not merged into `main`) — First real model, live on Cloudflare
+
+- **Live**: game at `https://heirs-of-the-world-ai.pages.dev`, game server (Cloudflare Worker `heirs-ai`) at `https://heirs-ai.luis-baf0z.workers.dev`; both redeploy from this branch.
+- **First real model**: `claude-haiku-5-5` through the server (key kept as a Cloudflare secret, never in the game or the repository). First real answers: about 0.002 US dollars per request of 6 stories.
+- **Found by the first real calls and fixed**: (1) six stories do not fit in 2,500 output tokens, so the answer was cut and thrown away whole; the server now keeps the complete stories of a cut answer and the example limit is 6,000. (2) The model often gave a `bond` effect to a story with no person; the validator now drops that one effect and keeps the story (4 of 6 stories had been refused for it).
+- **Hosting fixes**: the service worker serves a plain copy of `index.html` (Cloudflare Pages redirects `/index.html`); `/reset-site.txt` clears the stored data of the site.
+- **Tests**: `tests/ai-director.test.cjs` 1,910 assertions, `tests/ai-server.test.cjs` 135.
+
 ## Beta 0.8.1 — 2026-12-01 (branch `ai-director`, not merged into `main`) — The AI Director, with a built-in demo provider
 
 Owner go-ahead (2026-12-01) for "Block A" of `docs/AI-ROADMAP.md`: the AI Director core at zero cost, its settings menu, the game server written but not deployed, tests. How it works: `docs/AI-DIRECTOR.md`. Server: `server/README.md`.
