@@ -6,7 +6,7 @@ compatibility_date = "2026-11-01"
 
 [[kv_namespaces]]
 binding = "HOTW_KV"
-id = "REPLACE_WITH_THE_KV_NAMESPACE_ID"
+id = "97c05b77d9bf4c6f90e173075952ea51"
 
 [vars]
 # "mock" answers with two fixed events and costs nothing: use it to try the whole path before any key exists.
@@ -21,4 +21,4 @@ PLAYER_MONTHLY_USD = "5"
 PLAYER_DAILY_REQUESTS = "40"
 MAX_OUTPUT_TOKENS = "2500"
 # The pages allowed to call this server (no trailing slash), separated by commas.
-ALLOWED_ORIGINS = "https://REPLACE-WITH-THE-GAME-ADDRESS.pages.dev"
+ALLOWED_ORIGINS = "https://heirs-of-the-world-ai.pages.dev"
