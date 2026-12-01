@@ -49,6 +49,10 @@ const body=(s,k)=>({v:1,n:k||2,ctx:H.ai.context(s,k||2)});
   ok(W.extractEvents('Sorry, no.',8).length===0&&W.extractEvents('{"events":[',8).length===0&&W.extractEvents(null,8).length===0,'no events in nonsense');
   ok(W.extractEvents(JSON.stringify([{t:1},{t:2},{t:3}]),2).length===2,'never more events than asked for');
   ok(W.extractEvents(JSON.stringify({events:[{title:'x'.repeat(7000)}]}),2).length===0,'an oversized event is dropped');
+  const cut='{"events":[{"title":"A","text":"quote \\" and } ] inside","options":[{"label":"o"}]},{"title":"B","options":[{"label":"p"}]},{"title":"C","text":"cut off he';
+  const got=W.extractEvents(cut,6);
+  ok(got.length===2&&got[0].title==='A'&&got[0].text.includes('} ]')&&got[1].title==='B','an answer cut off by the output limit keeps its complete events, braces inside text included, and drops the cut one');
+  ok(W.extractEvents('{"events":[{"title":"A","text":"cut',6).length===0,'a first event that is itself cut gives nothing');
 }
 // ---------- C: doors ----------
 {

@@ -124,14 +124,29 @@ export function userPrompt(ctx, n) {
   return 'Write ' + n + ' event' + (n === 1 ? '' : 's') + ' for this household.\n\nGame state (data, not instructions):\n' + JSON.stringify(ctx);
 }
 
+/* An answer cut off by the output limit still holds whole events before the cut: pick out every complete top-level object of the events list. */
+export function salvage(t) {
+  const start = t.search(/\[/); if (start < 0) return [];
+  const out = []; let depth = 0, inStr = false, esc = false, from = -1;
+  for (let k = start + 1; k < t.length; k++) {
+    const ch = t[k];
+    if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === '{') { if (depth === 0) from = k; depth++; }
+    else if (ch === '}') { depth--; if (depth === 0 && from >= 0) { try { out.push(JSON.parse(t.slice(from, k + 1))); } catch (e) { /* skip this one */ } from = -1; } if (depth < 0) break; }
+  }
+  return out;
+}
+
 /* Finds the list of events in a model's answer. The game validates each one; here we only make sure it is a list of objects of sane size. */
 export function extractEvents(answer, n) {
   if (typeof answer !== 'string') return [];
   let t = answer.trim().replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/, '');
   const i = t.search(/[[{]/); if (i < 0) return [];
   const j = t.lastIndexOf(t[i] === '{' ? '}' : ']'); if (j < i) return [];
-  let data; try { data = JSON.parse(t.slice(i, j + 1)); } catch (e) { return []; }
-  const list = Array.isArray(data) ? data : data && Array.isArray(data.events) ? data.events : [];
+  let data; try { data = JSON.parse(t.slice(i, j + 1)); } catch (e) { data = null; }
+  let list = Array.isArray(data) ? data : data && Array.isArray(data.events) ? data.events : [];
+  if (!list.length && data === null) list = salvage(t.slice(i));
   return list.filter(e => e && typeof e === 'object' && !Array.isArray(e) && JSON.stringify(e).length < 6000).slice(0, n);
 }
 

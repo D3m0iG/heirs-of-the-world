@@ -22,6 +22,6 @@ PRICE_OUT = "0.50"
 MONTHLY_CAP_USD = "20"
 PLAYER_MONTHLY_USD = "20"
 PLAYER_DAILY_REQUESTS = "40"
-MAX_OUTPUT_TOKENS = "2500"
+MAX_OUTPUT_TOKENS = "6000"
 # The pages allowed to call this server (no trailing slash), separated by commas.
 ALLOWED_ORIGINS = "https://heirs-of-the-world-ai.pages.dev"
