@@ -254,6 +254,7 @@ const good=()=>({title:'A quiet offer',text:'A neighbour in {place} offers House
   const two=H.ai.validate(s,[next(th[0].id,'Chapter two A'),next(th[0].id,'Chapter two B')]);ok(two.events.length===1&&/already continues/.test(two.rejected[0].why),'one story is continued once in an answer');
   const ev=H.ai.validate(s,[next(th[0].id)]).events[0];ok(ev&&ev.continues===th[0].id&&ev.bound===true,'a good chapter is accepted, names its story and belongs to this head of house');
   H.ai.enqueue(s,[ev],'test');refuse(next(th[0].id,'Chapter two C'),'already continues','and while one waits, another is refused');
+  ok(H.ai.context(s,2).threads.length===0,'a story that already has a chapter waiting is not offered again');
   // timing and priority
   s.year=th[0].y;ok(H.ai.fits(s,s.ai.q[0])===false,'a chapter never appears in the year its story began');
   s.year++;ok(H.ai.fits(s,s.ai.q[0])===true,'it can appear the year after');

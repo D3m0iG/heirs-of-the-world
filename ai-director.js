@@ -593,7 +593,7 @@
       trades: Object.keys(H.TRADES).filter(function (t) { return H.tradeAvailable(s, t); }),
       people: a.mem.people.filter(function (p) { return !p.gone; }).map(function (p) { return { id: p.id, name: p.name, role: p.role, bond: p.bond }; }),
       facts: a.set.memory ? a.mem.facts.slice(-12).map(function (f) { return f.y + ': ' + f.t; }) : [],
-      threads: a.set.memory ? threadsOf(s).slice(-LIMITS.threads).map(function (f) { return { id: f.id, note: f.t }; }) : [],
+      threads: a.set.memory ? threadsOf(s).filter(function (f) { return !a.q.some(function (q) { return q.continues === f.id; }); }).slice(-LIMITS.threads).map(function (f) { return { id: f.id, note: f.t }; }) : [],
       avoid: a.mem.recent.concat(a.q.map(function (e) { return e.title; })).slice(-20)
     };
     return c;
