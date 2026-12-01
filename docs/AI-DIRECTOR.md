@@ -119,7 +119,7 @@ Written by the engine only: one `choice` note per AI event answered ("title: wha
 The demo provider is free. A paid provider's cost (`usd` in its answer, computed by the server from the provider's own token counts) is added to `s.ai.spent`; when the month's total reaches the player's limit (1, 2, 5, 10, 20 or 50 dollars, default 5) no paid request is sent. This is the game's own guard; the server enforces its limits independently, and the provider's own spending limit should be set as the last line.
 
 ## Tests and checks
-- `node tests/ai-director.test.cjs` — 1,943 assertions: AI off = same game (six ages, and against the engine loaded without the AI files); validator (every reserve story in every age, more than 30 kinds of bad proposal); engine-owned numbers; six 90-year campaigns with the demo provider; memory, people, succession, expiry, repair of damaged and doctored saves; spending, failure, stale answers; privacy; daily challenge.
+- `node tests/ai-director.test.cjs` — 1,944 assertions: AI off = same game (six ages, and against the engine loaded without the AI files); validator (every reserve story in every age, more than 30 kinds of bad proposal); engine-owned numbers; six 90-year campaigns with the demo provider; memory, people, succession, expiry, repair of damaged and doctored saves; spending, failure, stale answers; privacy; daily challenge.
 - `node tests/ai-server.test.cjs` — 138 assertions on the Worker's code in Node (in-memory storage, stubbed `fetch`).
 - `node tools/qa/ai.cjs` — 39 checks in Chrome by clicking only, including the game server path against the Worker's code on localhost (needs Playwright).
 - The whole suite: `node tests/run-all.cjs`.

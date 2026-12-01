@@ -7,8 +7,9 @@
 - **Demo provider**: tells continuing chapters too, so the whole path is tested without money.
 - **Server**: the prompt explains `threads` and `continues`; the context sent to the model carries the open stories (ids and notes, no names).
 - **Found by a real 45-year campaign and fixed**: (1) stories that wait for a later year or another household counted as "ready", so with three or more of them waiting the game stopped asking for new stories and events dried up; now only stories that can appear count, and when the queue is nearly full of stories that do not suit the household the oldest of those make room; (2) one real request in a hundred took longer than 22 seconds, so the server now waits 40 s and the game 45 s; (3) the model rarely left memory notes, so no story opened; the prompt now asks for them on options that begin something, and asks for stories to be open from the current year for 15 to 40 years.
+- **Real results (Haiku 5.5, through the live server, 2026-12-01)**: a 45-year campaign played in the live game with the AI very frequent: 14 events, all from the model (no reserve story), 8 kinds, 4 of them later chapters of earlier stories (one story ran two chapters), 0 of 17 stories refused, about 0.01 US dollars, save valid at the end. Eight ages (1000 to 2000, one request each): 43 of 47 stories accepted, the 4 refusals were balance rules, none was about the age; titles fit their age.
 - **Checked again**: an event made for one age is never shown in another (a story about serfs ends in 1799 and is not shown in the modern age, even from a save that carries it).
-- **Tests**: `tests/ai-director.test.cjs` 1,943 assertions (33 new: stories that continue, a full queue), `tests/ai-server.test.cjs` 138.
+- **Tests**: `tests/ai-director.test.cjs` 1,944 assertions (34 new: stories that continue, a full queue), `tests/ai-server.test.cjs` 138.
 
 ## Beta 0.8.2 — 2026-12-01 (branch `ai-director`, not merged into `main`) — First real model, live on Cloudflare
 
