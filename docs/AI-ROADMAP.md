@@ -1,0 +1,61 @@
+# AI line roadmap — Heirs of the World AI (branch `ai-director`)
+
+Single source of truth for the AI version. Update the status table at the end of every block. Owner decisions (2026-12-01): separate line continuing from Beta 0.7.1 (0.4.2n and 0.7.1 are never edited); lives on branch `ai-director`; Cloudflare for the AI proxy; this line may use paid services (the 0.7.1 line stays free). Nothing below a finished block starts without the owner's word.
+
+## Principles
+1. The engine has the last word. The AI proposes content as structured data; a validator checks it; the engine applies it. The AI never edits saves directly, never runs code, never receives the API key in the browser.
+2. With the AI switched off, the game must behave exactly like Beta 0.7.1 (same seeded history, same tests). The AI is an optional layer on a paid line, with reserve content for offline play.
+3. Everything the AI invents is stored inside the save, so seeded history, import/export and replays stay coherent. A save never depends on a live AI call to load.
+4. The AI narrates, colours and proposes. It does not decide regimes, wars, borders or the economy: the existing simulation (27 political states, seeded history, recorded-identity tests) keeps deciding those.
+5. Historical mode gets a fixed list of facts from the game as reference, so the AI cannot invent contradicting history. Game text is English; the AI answers in English.
+6. Permanent Heirs rules still apply: no rebuild from scratch, keep saves and features, keep the painted art style, optimise for phones, tablets and computers, game continues after 2100, never present unrun tests as passed, keep docs and changelog updated.
+7. Spending needs the owner's explicit authorisation, with a monthly cap enforced on the server.
+
+## Milestones (owner's ChatGPT plan, adjusted by Claude — adjustments marked ★)
+Engine line numbers (Beta 0.8.x) carry the infrastructure; "Heirs AI x.0" are the player-visible milestones.
+
+### Stage 0 — Infrastructure (Beta 0.8.x)
+- 0.8.0 (done): isolation. Own save key `heirs-of-the-world-ai-v1`, cache `hotw-ai-`, install identity. (INF-02, part of INF-10)
+- 0.8.1 ★ AI Director core with a fake provider, zero cost: request/response format and schemas, response validator, limits, event queue, reserve content, storage inside the save, AI on/off settings menu, request and cost log (with fake numbers), offline behaviour, tests including "AI off = identical to 0.7.1" and old-save compatibility. Hooks into the existing `H.hooks.events`. (INF-01, 03, 05, 06, 07 local, 08, 09, 10) ★ Memory-lite (structured facts: relations, promises, decisions) starts here, not in 4.0.
+- 0.8.2: Cloudflare Workers proxy (key hidden, per-player limits, cache, monthly cap, provider switch). First real model tests with the authorised budget. Provider choice after these tests. (INF-04, INF-07 server)
+
+### Heirs AI 1.0 — Living Events (budget about 5 USD)
+Unseen events generated in batches and stored until their conditions are met: personal, professional, commercial, family, disasters, political, proposals, chance meetings, rare discoveries (AI1-01 to AI1-12). Each event carries requirements, probability, time validity, options and permitted consequences. An event made for 1250 cannot appear in 1900 without re-validation. Gates: works offline; invents unseen events; respects the era; rewards do not unbalance the economy; no contradiction with the player's state; old saves keep working.
+
+### Heirs AI 2.0 — Living Characters (5 to 10 USD)
+Personality, ambitions, free dialogue, political and commercial negotiation, dynamic family relations, rivalries, promises, secrets, new characters, individual memory, limited knowledge per character (AI2-01 to AI2-13). The AI may not retroactively invent facts that change the real game state. Gates: characters remember; own personality; negotiations respect money, status and resources; promises are stored; dead characters do not reappear alive; dialogue respects era limits.
+
+### Heirs AI 3.0 — Free Will (10 to 15 USD), in three steps ★
+- 3a: permanent "What do you want to do?" with categories mapped to systems the engine already has (found a company, a city, a university, an expedition, run for office, negotiate an alliance).
+- 3b: universal activity system (objective, requirements, investment, duration, stages, risks, entities, results, continuity); dynamic professions, organisations, businesses; multi-stage projects.
+- 3c: fully free text, protection against manipulation, adapting incompatible actions to the era, handling unsupported actions.
+Gates: the player can propose actions that are not in the menus; the AI cannot grant money or titles arbitrarily; activities need adequate resources and time; projects survive save and load; incompatible actions are explained or adapted; manipulation attempts are rejected.
+
+### Heirs AI 4.0 — Living World (10 to 20 USD) ★ narrator, not ruler
+Long-term memory, stories made of linked events, autonomous dynasties and companies, economic evolution, international diplomacy and crises, technology by era, alternative history, memory across generations, automatic biographies, a chronicle of the world, optimisation for multi-century games (AI4-01 to AI4-18). The AI colours and proposes; the simulation still decides regimes, wars and borders. Story modes: Historical, Alternative history, Fictional, Free (all inside the rules). Gates: the world evolves without the player; coherence over centuries; consistent family relations; no contradictory history; technology respects eras; save size stays controlled; performance does not degrade; stories continue across generations; API use respects the budget.
+
+### Later — reuse
+The communication, memory and generation parts are built as a reusable "Living World AI Engine" (event generator, character engine, action interpreter, memory engine, world director, rules validator, cost manager, provider gateway) for Life Unscripted and a possible AI Dungeon RPG. Each game keeps its own validation, economy and rules.
+
+## Budget (API tests only; not hosting, development, taxes or public use)
+Infrastructure 0; 1.0 about 5; 2.0 5 to 10; 3.0 10 to 15; 4.0 10 to 20; total 30 to 50 USD. Start with the first 5 USD only with the owner's authorisation. Monthly cap on the server from the first real call.
+
+## Settings menu (in the game)
+AI on/off, event frequency (reduced, normal, high, very high), story type (historical, alternative, fictional, free), smart conversations, free actions, persistent memory, monthly AI spending limit. Built in 0.8.1 with the fake provider; options become real as each milestone arrives.
+
+## Open decisions (owner)
+- AI provider and model (after 0.8.2 tests); spending budget and monthly cap.
+- Where the Cloudflare Pages preview of this branch lives (needs the owner's Cloudflare account).
+- Whether AI is on by default in the AI line.
+- Merge of this line into `main`: never without the owner's word.
+
+## Status
+| Block | State |
+|---|---|
+| 0.8.0 isolation | done, pushed (commit e5af5e1) |
+| 0.8.1 AI Director core, fake provider | not started |
+| 0.8.2 Cloudflare proxy and real model | not started |
+| Heirs AI 1.0 Living Events | not started |
+| Heirs AI 2.0 Living Characters | not started |
+| Heirs AI 3.0 Free Will (3a, 3b, 3c) | not started |
+| Heirs AI 4.0 Living World | not started |

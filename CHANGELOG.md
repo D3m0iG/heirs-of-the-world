@@ -2,7 +2,7 @@
 
 ## Beta 0.8.0 — 2026-12-01 (branch `ai-director`, not merged into `main`) — AI line, phase 1: isolation
 
-Owner decisions (2026-12-01): the AI version is a separate line that continues from Beta 0.7.1 without editing 0.4.2n or 0.7.1; it lives on branch `ai-director` of this repository; the AI proxy runs on Cloudflare; this line may use paid services (the 0.7.1 line stays free). Plan: `docs/AI-DIRECTOR-PLAN.md`.
+Owner decisions (2026-12-01): the AI version is a separate line that continues from Beta 0.7.1 without editing 0.4.2n or 0.7.1; it lives on branch `ai-director` of this repository; the AI proxy runs on Cloudflare; this line may use paid services (the 0.7.1 line stays free). Plan: `docs/AI-ROADMAP.md`.
 
 - **No gameplay change.** Same engine, same worlds, same art as Beta 0.7.1.
 - **Own save slot**: `heirs-of-the-world-ai-v1` (with `-backup`, `-meta`, `-daily`, `-best`). It never reads or writes the 0.7.1 save (`heirs-of-the-world-v1`). Export codes still use the `HOTW1:` prefix, so a code exported from 0.7.1 can be imported into the AI line on purpose.
