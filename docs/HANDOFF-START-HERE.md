@@ -1,5 +1,7 @@
 # Claude handoff — START HERE
 
+**Nota de 2026-12-02: o estado atual está em `docs/PROJECT_STATE.md`. A `main` é `b13e897` (Beta 0.7.1) e já inclui a `beta-0.7`; as referências abaixo a 3af41cc / 0.4.2n e a «não integrado» são históricas.**
+
 Date: 2026-11-28. Product: Heirs of the World (independent of Heirs of Aldermere).
 Repository: https://github.com/D3m0iG/heirs-of-the-world
 Live URL: https://d3m0ig.github.io/heirs-of-the-world/
